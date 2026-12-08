@@ -135,15 +135,54 @@ async function consumeBackupCode(userId, code) {
 }
 const ID_CARD_FORMAT_HINT =
   'Enter the number printed on your ID card — at least 6 digits; letters, spaces and dashes are fine.';
+/** Notification kinds map to the user's per-type setting; a type the
+    user turned off never creates a notification. No settings row yet
+    means "everything on" (the default for every account). */
+const NOTIF_PREF = {
+  message: 'messages',
+  new_job: 'new_listings', new_house: 'new_listings',
+  saved_search: 'saved_searches',
+  application: 'applications', application_accepted: 'applications', application_rejected: 'applications',
+};
+async function notifAllowed(userId, kind) {
+  try {
+    const { rows } = await pool.query('SELECT * FROM notification_settings WHERE user_id = $1', [userId]);
+    if (!rows[0]) return true;
+    const key = NOTIF_PREF[kind];
+    return key ? rows[0][key] !== false : true;
+  } catch (_) { return true; }
+}
 /** In-app notification (best-effort: a failed insert must never break
     the action that triggered it). */
 async function notify(userId, kind, title, body, linkType, linkId) {
   if (!userId) return;
   try {
+    if (!(await notifAllowed(userId, kind))) return;
     await pool.query(
       'INSERT INTO notifications (user_id, kind, title, body, link_type, link_id) VALUES ($1,$2,$3,$4,$5,$6)',
       [userId, kind, title, body || null, linkType || null, linkId || null]);
   } catch (e) { console.error('notify failed:', e.message); }
+}
+/** Saved-search alerts: when a new job/house is posted, tell every
+    seeker whose saved search actually matches it (same words, same
+    city, within their max price) — not just everyone in that city.
+    The city-wide 'new_job'/'new_house' alert still goes out as well;
+    this one is the precise match, kind 'saved_search'. */
+async function notifySavedSearchMatches(listing, type) {
+  try {
+    const { rows } = await pool.query("SELECT * FROM saved_searches WHERE listing_type IN ($1, 'both')", [type]);
+    const price = Number(type === 'house' ? listing.price_amount : listing.pay_amount);
+    for (const s of rows) {
+      if (s.user_id === listing.employer_id || s.user_id === listing.landlord_id) continue;
+      if (s.city && String(listing.city || '').toLowerCase() !== String(s.city).toLowerCase()) continue;
+      if (s.max_price != null && Number.isFinite(price) && price > Number(s.max_price)) continue;
+      const terms = askTerms(s.query || '');
+      if (terms.length && askScore(listing, terms, type) <= 0) continue;
+      await notify(s.user_id, 'saved_search',
+        type === 'house' ? 'A house matches your saved search' : 'A job matches your saved search',
+        listing.title, type, listing.id);
+    }
+  } catch (e) { console.error('notifySavedSearchMatches failed:', e.message); }
 }
 async function notifySeekersInCity(city, kind, title, body, linkType, linkId, exceptId) {
   if (!city) return;
@@ -1202,6 +1241,7 @@ app.delete('/api/auth/account', auth, async (req, res) => {
       await client.query('DELETE FROM saved_listings WHERE user_id = $1', [uid]);
       await client.query('DELETE FROM saved_searches WHERE user_id = $1', [uid]);
       await client.query('DELETE FROM notifications WHERE user_id = $1', [uid]);
+      await client.query('DELETE FROM notification_settings WHERE user_id = $1', [uid]);
       await client.query('DELETE FROM reports WHERE reporter_id = $1', [uid]);
       await client.query('DELETE FROM ratings WHERE rater_id = $1 OR rated_id = $1', [uid]);
       await client.query('DELETE FROM messages WHERE sender_id = $1 OR receiver_id = $1', [uid]);
@@ -1581,6 +1621,7 @@ app.post('/api/jobs', auth, requireRole('employer'), upload.single('photo'), asy
        b.company || null, b.id_required === 'true' || b.id_required === true,
        b.clean_record === 'true' || b.clean_record === true, coords.latitude, coords.longitude]);
     await notifySeekersInCity(rows[0].city, 'new_job', 'New job in ' + (rows[0].city || 'Cameroon'), rows[0].title, 'job', rows[0].id, req.user.id);
+    await notifySavedSearchMatches(rows[0], 'job');
     res.status(201).json(rows[0]);
   } catch (e) { sendUploadError(res, e); }
 });
@@ -1709,6 +1750,7 @@ app.post('/api/houses', auth, requireRole('landlord'), upload.single('photo'), a
        b.rooms ? Number(b.rooms) : null, b.conditions || null, b.requirements || null, photoUrl,
        b.house_type || b.type || null, coords.latitude, coords.longitude]);
     await notifySeekersInCity(rows[0].city, 'new_house', 'New house in ' + (rows[0].city || 'Cameroon'), rows[0].title, 'house', rows[0].id, req.user.id);
+    await notifySavedSearchMatches(rows[0], 'house');
     res.status(201).json(rows[0]);
   } catch (e) { sendUploadError(res, e); }
 });
@@ -1990,6 +2032,36 @@ app.post('/api/notifications/read-all', auth, async (req, res) => {
   try {
     await pool.query('UPDATE notifications SET is_read = true WHERE user_id = $1', [req.user.id]);
     res.json({ read: true });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// --- Notification settings -------------------------------------------------
+// One row per user; missing row = every type on, browser alerts off.
+// GET returns the row (defaults when none exists yet); PATCH updates
+// only the boolean fields sent, so the client can flip one switch.
+const NOTIF_SETTING_FIELDS = ['messages', 'new_listings', 'applications', 'saved_searches', 'browser'];
+app.get('/api/notification-settings', auth, async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM notification_settings WHERE user_id = $1', [req.user.id]);
+    res.json(rows[0] || { user_id: req.user.id, messages: true, new_listings: true, applications: true, saved_searches: true, browser: false });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.patch('/api/notification-settings', auth, async (req, res) => {
+  try {
+    const cur = (await pool.query('SELECT * FROM notification_settings WHERE user_id = $1', [req.user.id])).rows[0]
+      || { messages: true, new_listings: true, applications: true, saved_searches: true, browser: false };
+    const next = { ...cur };
+    for (const f of NOTIF_SETTING_FIELDS) {
+      if (req.body && typeof req.body[f] === 'boolean') next[f] = req.body[f];
+    }
+    if (cur.user_id) {
+      await pool.query('UPDATE notification_settings SET messages = $2, new_listings = $3, applications = $4, saved_searches = $5, browser = $6 WHERE user_id = $1',
+        [req.user.id, next.messages, next.new_listings, next.applications, next.saved_searches, next.browser]);
+    } else {
+      await pool.query('INSERT INTO notification_settings (user_id, messages, new_listings, applications, saved_searches, browser) VALUES ($1,$2,$3,$4,$5,$6)',
+        [req.user.id, next.messages, next.new_listings, next.applications, next.saved_searches, next.browser]);
+    }
+    res.json({ user_id: req.user.id, messages: next.messages, new_listings: next.new_listings, applications: next.applications, saved_searches: next.saved_searches, browser: next.browser });
   } catch (e) { sendError(res, 500, e.message); }
 });
 

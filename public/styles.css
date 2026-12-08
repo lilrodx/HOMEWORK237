@@ -585,6 +585,10 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 .dash-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
 .bell-btn { position: relative; flex: 0 0 auto; }
 .bell-badge { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; border-radius: 999px; background: var(--red); color: #fff; font-size: 0.7rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
+.notif-settings { border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 0.9rem; margin: 0.7rem 0 1rem; background: var(--surface); }
+.notif-settings h4 { margin: 0 0 0.4rem; }
+.notif-toggle { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; cursor: pointer; min-height: 44px; }
+.notif-toggle input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--accent); }
 .notif-row { border: 1px solid var(--border); border-radius: 12px; padding: 0.7rem 0.9rem; margin-bottom: 0.5rem; cursor: pointer; background: var(--surface); }
 .notif-row.unread { border-color: var(--accent); background: var(--accent-soft); }
 .notif-row p { margin: 0.2rem 0 0; }

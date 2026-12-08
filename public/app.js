@@ -178,6 +178,9 @@ const state = {
   myHouses: [],        // landlord's own houses (Home)
   notifications: [],  // in-app notifications (bell)
   unreadNotif: 0,
+  notifSettings: null, // per-type settings from /api/notification-settings
+  notifSeenIds: new Set(), // notification ids already shown — so a poll never re-alerts for an old one
+  notifPollStarted: false,
   savedSearches: [],  // saved searches / alerts
   mapMode: false,     // map view = listings grouped by place
   feedMode: 'list',   // 'list' (cards) or 'reel' (full-screen swipe, one by one)
@@ -726,6 +729,22 @@ Object.assign(I18N.en, {
   noNotifs: 'NO NOTIFICATIONS YET',
   noNotifsSub: 'New messages, applications and listings in your city will show here.',
   notifReadFail: 'Could not mark read: ',
+  notifSettingsTitle: 'NOTIFICATION SETTINGS',
+  notifSettingsLead: 'Choose what you want to be told about. New messages, new jobs and houses, and application updates arrive here in the app (bell + badge) as soon as they happen.',
+  notifMessages: 'New messages and replies',
+  notifListings: 'New jobs and houses in my city',
+  notifApplications: 'Application updates (accepted / not accepted)',
+  notifSavedSearches: 'Saved-search alerts — new listings that match a search I saved',
+  notifBrowserTitle: 'ALERTS ON MY PHONE',
+  notifBrowserBtn: 'TURN ON PHONE ALERTS',
+  notifBrowserOn: 'Phone alerts are on — you will get a pop-up while HomeWork237 is open.',
+  notifBrowserOff: 'Phone alerts are off.',
+  notifBrowserGranted: 'Phone alerts turned on.',
+  notifBrowserDenied: 'Phone alerts were blocked — allow notifications for this site in your browser settings, then try again.',
+  notifBrowserUnsupported: 'This browser cannot show phone alerts — try Chrome on your phone, with the site open.',
+  notifPhoneNote: 'Honest note: a website cannot wake your phone when it is closed — real push notifications like that need the mobile app, which comes later. With phone alerts on, you get a pop-up on your phone or computer while HomeWork237 is open, or after you add it to your home screen.',
+  notifSaved: 'Notification settings saved.',
+  notifSaveFail: 'Could not save notification settings: ',
   cancel: 'CANCEL',
   menuSettings: 'MENU / SETTINGS', theme: 'THEME',
   switchDark: 'SWITCH TO DARK', switchLight: 'SWITCH TO LIGHT',
@@ -1106,6 +1125,22 @@ Object.assign(I18N.fr, {
   noNotifs: 'AUCUNE NOTIFICATION POUR L’INSTANT',
   noNotifsSub: 'Les nouveaux messages, candidatures et annonces de votre ville apparaîtront ici.',
   notifReadFail: 'Impossible de marquer comme lu : ',
+  notifSettingsTitle: 'RÉGLAGES DES NOTIFICATIONS',
+  notifSettingsLead: 'Choisissez ce dont vous voulez être informé. Les nouveaux messages, les nouveaux emplois et logements, et les décisions sur vos candidatures arrivent ici dans l’application (cloche + badge) dès qu’ils se produisent.',
+  notifMessages: 'Nouveaux messages et réponses',
+  notifListings: 'Nouveaux emplois et logements dans ma ville',
+  notifApplications: 'Décisions sur mes candidatures (acceptée / refusée)',
+  notifSavedSearches: 'Alertes de mes recherches enregistrées — les nouvelles annonces qui correspondent à une recherche que j’ai enregistrée',
+  notifBrowserTitle: 'ALERTES SUR MON TÉLÉPHONE',
+  notifBrowserBtn: 'ACTIVER LES ALERTES TÉLÉPHONE',
+  notifBrowserOn: 'Les alertes téléphone sont activées — vous recevrez une fenêtre pop-up tant que HomeWork237 est ouvert.',
+  notifBrowserOff: 'Les alertes téléphone sont désactivées.',
+  notifBrowserGranted: 'Alertes téléphone activées.',
+  notifBrowserDenied: 'Les alertes téléphone ont été bloquées — autorisez les notifications pour ce site dans les réglages de votre navigateur, puis réessayez.',
+  notifBrowserUnsupported: 'Ce navigateur ne peut pas afficher les alertes téléphone — essayez Chrome sur votre téléphone, avec le site ouvert.',
+  notifPhoneNote: 'Pour être honnête : un site web ne peut pas réveiller votre téléphone quand il est fermé — les vraies notifications push comme ça ont besoin de l’application mobile, qui viendra plus tard. Avec les alertes téléphone activées, vous recevez une fenêtre pop-up sur votre téléphone ou votre ordinateur tant que HomeWork237 est ouvert, ou après l’avoir ajouté à votre écran d’accueil.',
+  notifSaved: 'Réglages des notifications enregistrés.',
+  notifSaveFail: 'Impossible d’enregistrer les réglages des notifications : ',
   cancel: 'ANNULER',
   menuSettings: 'MENU / RÉGLAGES', theme: 'THÈME',
   switchDark: 'PASSER AU SOMBRE', switchLight: 'PASSER AU CLAIR',
@@ -1510,6 +1545,22 @@ Object.assign(I18N.pidgin, {
   noNotifs: 'NO NOTIFICATION YET',
   noNotifsSub: 'New message, application and listing for your town go show here.',
   notifReadFail: 'E no fit mark read: ',
+  notifSettingsTitle: 'NOTIFICATION SETTINGS',
+  notifSettingsLead: 'Choose wetin you wan make dem tell you about. New message dem, new wok and haus dem, and wetin dem decide for your application go show here for di app (bell + badge) as e happen.',
+  notifMessages: 'New message dem and reply dem',
+  notifListings: 'New wok and haus dem for my town',
+  notifApplications: 'Application update dem (dem accept / dem no accept)',
+  notifSavedSearches: 'Saved-search alert dem — new listing wey match search wey I save',
+  notifBrowserTitle: 'ALERT DEM FOR MY PHONE',
+  notifBrowserBtn: 'ON PHONE ALERT DEM',
+  notifBrowserOn: 'Phone alert dem don on — you go get pop-up as HomeWork237 dey open.',
+  notifBrowserOff: 'Phone alert dem don off.',
+  notifBrowserGranted: 'Phone alert dem don on.',
+  notifBrowserDenied: 'Dem block phone alert dem — allow notification dem for dis site for your browser settings, den try again.',
+  notifBrowserUnsupported: 'Dis browser no fit show phone alert dem — try Chrome for your phone, with di site open.',
+  notifPhoneNote: 'Make I talk true: website no fit wake your phone when e close — real push notification like dat need di mobile app, wey go come later. With phone alert dem on, you go get pop-up for your phone or computer as HomeWork237 dey open, or afta you add am for your home screen.',
+  notifSaved: 'Notification settings don save.',
+  notifSaveFail: 'E no fit save notification settings: ',
   cancel: 'CANCEL',
   menuSettings: 'MENU / SETTING DEM', theme: 'THEME',
   switchDark: 'SWITCH TO DARK', switchLight: 'SWITCH TO LIGHT',
@@ -1668,7 +1719,7 @@ function showTab(tab) {
   // thread composer could never send again ("Pick a conversation
   // first"), which is exactly how a chat got stuck after one message.
   if (tab === 'messages' && !state.threadPartner) loadConversations();
-  if (tab === 'menu') { loadNotifications(); fillMenuProfile(); loadTwoFaStatus(); }
+  if (tab === 'menu') { loadNotifications(); loadNotifSettings(); fillMenuProfile(); loadTwoFaStatus(); }
 }
 
 /* ---------- landing: health + live stats ---------- */
@@ -1873,11 +1924,14 @@ function updateAuthUI() {
   } else {
     $('#rolePill').classList.add('hidden');
   }
-  if (loggedIn) loadNotifications();
+  if (loggedIn) { loadNotifications(); loadNotifSettings(); startNotifPolling(); }
 }
 
 function logout() {
   stopAllMsgPolling(); // no live chat refresh after signing out
+  stopNotifPolling();
+  state.notifSeenIds.clear();
+  state.notifSettings = null;
   state.token = null;
   state.user = null;
   state.twoFactorTemp = null;
@@ -3329,11 +3383,52 @@ function wireProfileGrid(scope, profile) {
 
 /* ---------- notifications / saved searches / map ---------- */
 
+/* Notifications polling + browser alerts.
+   The bell/badge only updated when the user opened Menu — a new message
+   sat invisible while they were on another tab. Notifications now
+   re-check every 30 s while logged in (never while the page is hidden,
+   never overlapping), so the badge updates by itself. A notification
+   that arrives during a poll also shows as a browser pop-up, but only
+   when the user turned phone alerts on AND granted browser permission —
+   a plain website cannot wake a phone when the site is closed; that
+   real push needs the mobile app later, and the settings text says so. */
+let notifPollTimer = null;
+function startNotifPolling() {
+  if (notifPollTimer) return;
+  notifPollTimer = setInterval(() => {
+    if (!state.user || document.hidden) return;
+    loadNotifications();
+  }, 30000);
+}
+function stopNotifPolling() {
+  if (notifPollTimer) { clearInterval(notifPollTimer); notifPollTimer = null; }
+}
+function showBrowserNotif(n) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!state.notifSettings || state.notifSettings.browser !== true) return;
+    new Notification(n.title || 'HomeWork237', { body: n.body || '', tag: 'hw237-' + n.id });
+  } catch (_) { /* a blocked pop-up must never break the page */ }
+}
+
 async function loadNotifications() {
   if (!state.user) return;
   try {
     const data = await api('/api/notifications');
-    state.notifications = itemsOf(data);
+    const fresh = itemsOf(data);
+    // Anything unread that was not there on the last check is new:
+    // pop it up in the browser (if the user turned phone alerts on)
+    // and show a small in-app toast for a new message.
+    fresh.forEach(n => {
+      if (!n.is_read && !state.notifSeenIds.has(n.id)) {
+        if (state.notifSeenIds.size) {
+          showBrowserNotif(n);
+          if (n.kind === 'message') toast(n.title + (n.body ? ' — ' + n.body : ''));
+        }
+        state.notifSeenIds.add(n.id);
+      }
+    });
+    state.notifications = fresh;
     state.unreadNotif = data.unread || 0;
   } catch (e) { state.notifications = []; state.unreadNotif = 0; }
   const badge = $('#notifBadge');
@@ -3354,6 +3449,57 @@ async function loadNotifications() {
     });
     list.appendChild(row);
   });
+}
+
+/** Notification settings (Menu): which kinds of alerts the user wants.
+    Each switch saves straight to the server, so it follows the account
+    to another phone; the server checks these before creating any
+    notification, so "off" really means off. */
+async function loadNotifSettings() {
+  if (!state.user) return;
+  try {
+    const d = await api('/api/notification-settings');
+    state.notifSettings = d;
+    const map = { notifSetMessages: 'messages', notifSetListings: 'new_listings', notifSetApplications: 'applications', notifSetSaved: 'saved_searches' };
+    Object.keys(map).forEach(id => { const el = document.getElementById(id); if (el) el.checked = d[map[id]] !== false; });
+    updateNotifBrowserStatus();
+  } catch (e) { /* settings stay at their defaults on screen */ }
+}
+function updateNotifBrowserStatus() {
+  const st = $('#notifBrowserStatus');
+  if (!st) return;
+  const granted = ('Notification' in window) && Notification.permission === 'granted';
+  const on = state.notifSettings && state.notifSettings.browser === true && granted;
+  st.textContent = t(on ? 'notifBrowserOn' : 'notifBrowserOff');
+  const btn = $('#notifBrowserBtn');
+  if (btn) btn.textContent = t('notifBrowserBtn');
+}
+async function saveNotifSettings(patch) {
+  const msg = $('#notifSettingsMsg');
+  try {
+    const d = await api('/api/notification-settings', { method: 'PATCH', body: patch });
+    state.notifSettings = d;
+    if (msg) msg.textContent = t('notifSaved');
+  } catch (e) {
+    if (msg) msg.textContent = t('notifSaveFail') + e.message;
+    await loadNotifSettings(); // put the switches back to the saved state
+  }
+}
+async function enableBrowserNotifs() {
+  const msg = $('#notifSettingsMsg');
+  if (!('Notification' in window)) { if (msg) msg.textContent = t('notifBrowserUnsupported'); return; }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      await saveNotifSettings({ browser: true });
+      updateNotifBrowserStatus();
+      if (msg) msg.textContent = t('notifBrowserGranted');
+    } else {
+      await saveNotifSettings({ browser: false });
+      updateNotifBrowserStatus();
+      if (msg) msg.textContent = t('notifBrowserDenied');
+    }
+  } catch (e) { if (msg) msg.textContent = t('notifBrowserDenied'); }
 }
 
 async function loadSavedSearches() {
@@ -4262,6 +4408,15 @@ function init() {
   if (bell) bell.addEventListener('click', () => { showTab('menu'); loadNotifications(); });
   const markAll = $('#markAllReadBtn');
   if (markAll) markAll.addEventListener('click', async () => { try { await api('/api/notifications/read-all', { method: 'POST' }); await loadNotifications(); } catch (e) { toast(t('notifReadFail') + e.message); } });
+
+  // Notification settings switches (Menu): each flip saves to the server.
+  const notifSwitches = { notifSetMessages: 'messages', notifSetListings: 'new_listings', notifSetApplications: 'applications', notifSetSaved: 'saved_searches' };
+  Object.keys(notifSwitches).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', () => saveNotifSettings({ [notifSwitches[id]]: el.checked }));
+  });
+  const notifBrowserBtn = $('#notifBrowserBtn');
+  if (notifBrowserBtn) notifBrowserBtn.addEventListener('click', enableBrowserNotifs);
 
   // Save this search (seeker Home).
   const saveSearchBtn = $('#saveSearchBtn');

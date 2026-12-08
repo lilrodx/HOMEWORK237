@@ -138,6 +138,23 @@ create table if not exists notifications (
 );
 create index if not exists notifications_user_idx on notifications (user_id, created_at desc);
 
+-- Notification settings: one row per user, all types ON by default
+-- except browser alerts (off until the user grants permission in the
+-- browser). The server checks these before inserting a notification,
+-- so turning a type off really stops that kind of alert. A real phone
+-- push when the site is closed needs the mobile app later — on the
+-- website, alerts arrive in-app (bell + badge) and, with permission,
+-- as browser notifications while the site is open or installed.
+create table if not exists notification_settings (
+  user_id uuid primary key references users(id) on delete cascade,
+  messages boolean default true,
+  new_listings boolean default true,
+  applications boolean default true,
+  saved_searches boolean default true,
+  browser boolean default false,
+  created_at timestamptz default now()
+);
+
 -- Saved searches / alerts: a seeker saves a search and sees matching
 -- new listings under it.
 create table if not exists saved_searches (

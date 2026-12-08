@@ -8,6 +8,7 @@
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="icon" type="image/png" sizes="512x512" href="favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0b6b3a">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="HomeWork237">
@@ -22,7 +23,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208f">
+  <link rel="stylesheet" href="styles.css?v=20261208g">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -509,6 +510,18 @@
         <h3 data-i18n="activityTitle">ACTIVITY</h3>
         <h3><span data-i18n="notifications">NOTIFICATIONS</span> <button class="btn btn-outline" type="button" id="markAllReadBtn" data-i18n="markAllRead">MARK ALL READ</button></h3>
         <div id="notifList"></div>
+        <div class="notif-settings" id="notifSettingsBox">
+          <h4 data-i18n="notifSettingsTitle">NOTIFICATION SETTINGS</h4>
+          <p class="dim" data-i18n="notifSettingsLead">Choose what you want to be told about. New messages, new jobs and houses, and application updates arrive here in the app (bell + badge) as soon as they happen.</p>
+          <label class="notif-toggle"><input type="checkbox" id="notifSetMessages" checked> <span data-i18n="notifMessages">New messages and replies</span></label>
+          <label class="notif-toggle"><input type="checkbox" id="notifSetListings" checked> <span data-i18n="notifListings">New jobs and houses in my city</span></label>
+          <label class="notif-toggle"><input type="checkbox" id="notifSetApplications" checked> <span data-i18n="notifApplications">Application updates (accepted / not accepted)</span></label>
+          <label class="notif-toggle"><input type="checkbox" id="notifSetSaved" checked> <span data-i18n="notifSavedSearches">Saved-search alerts — new listings that match a search I saved</span></label>
+          <div class="menu-row"><span data-i18n="notifBrowserTitle">ALERTS ON MY PHONE</span><button class="btn btn-outline" type="button" id="notifBrowserBtn" data-i18n="notifBrowserBtn">TURN ON PHONE ALERTS</button></div>
+          <p class="dim" id="notifBrowserStatus" data-i18n="notifBrowserOff">Phone alerts are off.</p>
+          <p class="dim" data-i18n="notifPhoneNote">Honest note: a website cannot wake your phone when it is closed — real push notifications like that need the mobile app, which comes later. With phone alerts on, you get a pop-up on your phone or computer while HomeWork237 is open, or after you add it to your home screen.</p>
+          <p class="form-msg" id="notifSettingsMsg" role="status"></p>
+        </div>
         <h3 data-i18n="securityTitle">SECURITY</h3>
         <div class="menu-list" id="securitySection">
           <div class="menu-row"><span data-i18n="twoFactorTitle">TWO-FACTOR AUTHENTICATION (2FA)</span><strong id="twoFaStatus">—</strong></div>
@@ -678,6 +691,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=20261208f"></script>
+  <script src="app.js?v=20261208g"></script>
 </body>
 </html>

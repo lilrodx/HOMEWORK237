@@ -506,6 +506,54 @@ async function main() {
     check('notifications can be marked all read', notifRead.json.read === true);
     const notifs2 = await req('GET', '/api/notifications', { token: empToken });
     check('unread count is zero after marking read', notifs2.json.unread === 0);
+
+    // --- Notification settings + saved-search alerts (2026-12-08) --------
+    // The founder asked for phone-style notifications. A plain website
+    // cannot push to a closed phone — that needs the mobile app later —
+    // so the website version is: in-app bell + badge, a 30 s live poll,
+    // browser pop-ups while the site is open (with permission), per-type
+    // on/off settings, and alerts when a new listing matches a saved
+    // search. Turning a type off must really stop that kind of alert.
+    const nsDefaults = await req('GET', '/api/notification-settings', { token: seekToken });
+    check('notification settings default to all types on, browser alerts off',
+      nsDefaults.status === 200 && nsDefaults.json.messages === true && nsDefaults.json.new_listings === true && nsDefaults.json.applications === true && nsDefaults.json.saved_searches === true && nsDefaults.json.browser === false, JSON.stringify(nsDefaults.json));
+    await req('POST', '/api/notifications/read-all', { token: seekToken });
+    const nsOff = await req('PATCH', '/api/notification-settings', { token: seekToken, body: { messages: false, saved_searches: false } });
+    check('seeker turns off message + saved-search alerts (other types stay on)',
+      nsOff.json.messages === false && nsOff.json.saved_searches === false && nsOff.json.new_listings === true, JSON.stringify(nsOff.json));
+    const ss2 = await req('POST', '/api/saved-searches', { token: seekToken, body: { query: 'plumber', city: 'Douala', listingType: 'job' } });
+    check('seeker saves a plumber search in Douala', ss2.status === 201);
+    const quietJob = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Plumber needed in Deido', description: 'Fix taps.', location: 'Deido', city: 'Douala', pay_amount: '25000', pay_period: 'per job' }) });
+    check('employer posts a matching plumber job', quietJob.status === 201);
+    const seekNotifsOff = await req('GET', '/api/notifications', { token: seekToken });
+    check('with saved-search alerts off, the matching job creates no saved_search notification',
+      !seekNotifsOff.json.items.some(n => n.kind === 'saved_search'), JSON.stringify(seekNotifsOff.json.items.map(n => n.kind)));
+    const nsOn = await req('PATCH', '/api/notification-settings', { token: seekToken, body: { saved_searches: true } });
+    check('seeker turns saved-search alerts back on', nsOn.json.saved_searches === true, JSON.stringify(nsOn.json));
+    const loudJob = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Plumber needed in Akwa', description: 'Fix a leaking pipe.', location: 'Akwa', city: 'Douala', pay_amount: '30000', pay_period: 'per job' }) });
+    check('employer posts a second matching plumber job', loudJob.status === 201);
+    const seekNotifsOn = await req('GET', '/api/notifications', { token: seekToken });
+    check('with saved-search alerts on, the matching job creates a saved_search notification',
+      seekNotifsOn.json.items.some(n => n.kind === 'saved_search' && (n.body || '').includes('Plumber needed in Akwa')), JSON.stringify(seekNotifsOn.json.items.map(n => [n.kind, n.body])));
+    await req('POST', '/api/notifications/read-all', { token: seekToken });
+    const quietMsg = await req('POST', '/api/messages', { token: empToken, body: { receiverId: seekId, body: 'Notification test — messages off.' } });
+    check('employer sends a message while message alerts are off', quietMsg.status === 201);
+    const seekNotifsMsgOff = await req('GET', '/api/notifications', { token: seekToken });
+    check('with message alerts off, the message creates no notification',
+      !seekNotifsMsgOff.json.items.some(n => n.kind === 'message' && (n.body || '').includes('messages off')), JSON.stringify(seekNotifsMsgOff.json.items.map(n => [n.kind, n.body])));
+    const nsMsgOn = await req('PATCH', '/api/notification-settings', { token: seekToken, body: { messages: true, browser: true } });
+    check('seeker turns message alerts + browser alerts back on', nsMsgOn.json.messages === true && nsMsgOn.json.browser === true, JSON.stringify(nsMsgOn.json));
+    const loudMsg = await req('POST', '/api/messages', { token: empToken, body: { receiverId: seekId, body: 'Notification test — messages on.' } });
+    check('employer sends a message while message alerts are on', loudMsg.status === 201);
+    const seekNotifsMsgOn = await req('GET', '/api/notifications', { token: seekToken });
+    check('with message alerts on, the message creates a notification',
+      seekNotifsMsgOn.json.items.some(n => n.kind === 'message' && (n.body || '').includes('messages on')), JSON.stringify(seekNotifsMsgOn.json.items.map(n => [n.kind, n.body])));
+    const notifPage = await req('GET', '/');
+    check('notification settings UI is on the page (settings box, 4 switches, phone-alerts button, honest closed-phone note, PWA manifest)',
+      notifPage.text.includes('id="notifSettingsBox"') && notifPage.text.includes('id="notifSetMessages"') && notifPage.text.includes('id="notifSetListings"') && notifPage.text.includes('id="notifSetApplications"') && notifPage.text.includes('id="notifSetSaved"') && notifPage.text.includes('id="notifBrowserBtn"') && notifPage.text.includes('data-i18n="notifPhoneNote"') && notifPage.text.includes('rel="manifest"') && notifPage.text.includes('manifest.webmanifest'),
+      notifPage.text.slice(0, 200));
+    const notifManifest = await req('GET', '/manifest.webmanifest');
+    check('PWA manifest serves (installable, for home-screen alerts later)', notifManifest.status === 200 && /HomeWork237/.test(notifManifest.text), notifManifest.text.slice(0, 120));
     check('message carries the sender avatar + name', empInbox.json.items[0].sender_name === 'Serge' && empInbox.json.items[0].sender_avatar_url === avatarUrl, JSON.stringify(empInbox.json.items[0]));
     const empApps = await req('GET', '/api/applications', { token: empToken });
     check('employer applications carry seeker city + ID badge', empApps.json.items.length >= 1 && empApps.json.items[0].seeker_city === 'Douala' && 'seeker_has_id_card' in empApps.json.items[0], JSON.stringify(empApps.json.items[0]));
@@ -648,6 +696,8 @@ async function main() {
     check('app.js serves and handles ?dashboard=1 + new-tab register', appJs.status === 200 && appJs.text.includes('dashboard') && appJs.text.includes("window.open('about:blank'") && appJs.text.includes('/api/ask'));
     check('log-in also opens the dashboard in a new tab (register + login both window.open about:blank, both go to /?dashboard=1)', (appJs.text.match(/window\.open\('about:blank'/g) || []).length >= 2 && appJs.text.includes("dashTab.location.href = '/?dashboard=1'") && appJs.text.includes("Login — POST /api/auth/login"));
     check('app.js wires endless scroll + near me + voice + forgot password', appJs.text.includes('IntersectionObserver') && appJs.text.includes('toggleNearMe') && appJs.text.includes('askByVoice') && appJs.text.includes('/api/auth/forgot-password') && appJs.text.includes('wa.me/?text='));
+    check('notifications poll live + browser alerts + per-type settings in all three languages (30 s poll, Notification API, settings endpoints, no fake closed-phone push)',
+      appJs.text.includes('startNotifPolling') && appJs.text.includes('30000') && appJs.text.includes('showBrowserNotif') && appJs.text.includes("new Notification(") && appJs.text.includes("Notification.requestPermission") && appJs.text.includes('/api/notification-settings') && appJs.text.includes('loadNotifSettings') && appJs.text.includes('saveNotifSettings') && appJs.text.includes('enableBrowserNotifs') && appJs.text.includes("notifSettingsTitle: 'NOTIFICATION SETTINGS'") && appJs.text.includes("notifSettingsTitle: 'RÉGLAGES DES NOTIFICATIONS'") && appJs.text.includes("notifBrowserBtn: 'TURN ON PHONE ALERTS'") && appJs.text.includes("notifBrowserBtn: 'ACTIVER LES ALERTES TÉLÉPHONE'") && appJs.text.includes("notifBrowserBtn: 'ON PHONE ALERT DEM'") && appJs.text.includes('cannot wake your phone when it is closed'));
     check('app.js calls the real /health endpoint and shows plain-words photo errors + a listing-photo preview', appJs.text.includes("api('/health')") && appJs.text.includes('Your photo could not be saved') && appJs.text.includes("postPhoto').addEventListener('change'"));
     check('social feed markers are on the page (featured row, reel, profile grid, ticks)', page.text.includes('featuredRow') && page.text.includes('reelFeed') && page.text.includes('feedModeReel') && appJs.text.includes('profileGridHtml') && appJs.text.includes('toggleLike') && appJs.text.includes('/api/likes/toggle') && appJs.text.includes('/api/featured') && appJs.text.includes('/api/messages/read') && appJs.text.includes('convo-unread'));
     check('language setting is on the page (top-bar select + menu buttons + dictionary)', page.text.includes('langSelectTop') && page.text.includes('data-lang-btn="fr"') && page.text.includes('data-lang-btn="pidgin"') && page.text.includes('data-i18n="languageSetting"') && appJs.text.includes('const I18N') && appJs.text.includes('setLanguage') && appJs.text.includes("localStorage.getItem('hw237_lang')") && appJs.text.includes("lang: currentLang"));
