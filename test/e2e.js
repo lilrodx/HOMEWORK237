@@ -197,7 +197,7 @@ async function main() {
 
 
     // --- Posting with photos ----------------------------------------------
-    const job = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Plumber needed in Akwa', description: 'Fix leaking pipes.', category: 'Plumbing', location: 'Akwa', city: 'Douala', pay_amount: '25000', pay_period: 'per job', requirements: 'ID card required. Clean record required.', conditions: 'Pay by MTN Mobile Money on completion.' }) });
+    const job = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Plumber needed in Akwa', description: 'Fix leaking pipes.', category: 'Plumbing', location: 'Akwa', city: 'Douala', pay_amount: '25000', pay_period: 'per job', requirements: 'ID card required. Clean record required.', conditions: 'Agree the amount in Messages before you start.' }) });
     check('employer posts a job with a photo', job.status === 201 && !!job.json.photo_url, JSON.stringify(job.json));
     const jobId = job.json.id;
 
@@ -330,16 +330,27 @@ async function main() {
     const idProfile = await req('GET', `/api/profile/${seekId}`);
     check('public profile shows the badge, never the number', idProfile.json.has_id_card === true && !JSON.stringify(idProfile.json).includes('CE123456789'), JSON.stringify(idProfile.json));
 
-    // --- Payments (test flow: no real money) ------------------------------
-    const payBad = await req('POST', '/api/payments', { token: seekToken, body: { listingType: 'job', listingId: jobId, amount: 5000, method: 'Cash' } });
-    check('payment with a bad method is rejected (400)', payBad.status === 400);
-    const pay = await req('POST', '/api/payments', { token: seekToken, body: { listingType: 'job', listingId: jobId, amount: 5000, method: 'MTN', phone: '690000002' } });
-    check('seeker starts a test MTN payment intent', pay.status === 201 && pay.json.status === 'pending', JSON.stringify(pay.json));
-    const payId = pay.json.id;
-    const payList = await req('GET', '/api/payments', { token: empToken });
-    check('employer sees the payment intent', payList.json.items.some(x => x.id === payId));
-    const payConfirm = await req('PATCH', `/api/payments/${payId}`, { token: empToken, body: { status: 'confirmed' } });
-    check('payee confirms the test payment', payConfirm.json.status === 'confirmed');
+    // --- Payments REMOVED (founder decision 2026-12-08) ----------------------
+    // Listings offer only APPLY and SEND MESSAGE. The /api/payments endpoints
+    // are gone (404), and no MTN / Orange Money text may remain in the served
+    // client files.
+    const payGone1 = await req('POST', '/api/payments', { token: seekToken, body: { listingType: 'job', listingId: jobId, amount: 5000, method: 'MTN', phone: '690000002' } });
+    check('POST /api/payments is gone (404)', payGone1.status === 404, JSON.stringify(payGone1.json));
+    const payGone2 = await req('GET', '/api/payments', { token: empToken });
+    check('GET /api/payments returns no payment list', payGone2.status === 404 || !(payGone2.json && Array.isArray(payGone2.json.items)), 'status=' + payGone2.status);
+    const payGone3 = await req('PATCH', '/api/payments/00000000-0000-0000-0000-000000000000', { token: empToken, body: { status: 'confirmed' } });
+    check('PATCH /api/payments/:id is gone (404)', payGone3.status === 404, JSON.stringify(payGone3.json));
+    const servedPage = await req('GET', '/');
+    const servedAppJs = await req('GET', '/app.js');
+    check('served app.js has no payment flow (no MTN / Orange Money / /api/payments / payForm / loadPayments)',
+      servedAppJs.status === 200 && !servedAppJs.text.includes('MTN') && !servedAppJs.text.includes('Orange Money') && !servedAppJs.text.includes('/api/payments') && !servedAppJs.text.includes('payForm') && !servedAppJs.text.includes('payBox') && !servedAppJs.text.includes('loadPayments') && !servedAppJs.text.includes('myPayments') && !servedAppJs.text.includes('payTitle'),
+      servedAppJs.text.slice(0, 200));
+    check('served index.html has no payment section (no MY PAYMENTS / paymentsList / MTN)',
+      servedPage.status === 200 && !servedPage.text.includes('MY PAYMENTS') && !servedPage.text.includes('paymentsList') && !servedPage.text.includes('MTN') && !servedPage.text.includes('Orange Money'),
+      servedPage.text.slice(0, 200));
+    check('listing detail still offers Apply and Send Message',
+      servedAppJs.text.includes("t('sendMessage')") && servedAppJs.text.includes('reelApply') && servedAppJs.text.includes("t('applyTitle')"),
+      'apply/message markers missing');
 
     // --- Saved searches ------------------------------------------------------
     const ss = await req('POST', '/api/saved-searches', { token: seekToken, body: { query: 'plumber', city: 'Douala', listingType: 'job' } });
@@ -551,7 +562,7 @@ async function main() {
     check('non-founder cannot open admin (403)', adminNo.status === 403);
     const admin = await req('GET', '/api/admin/overview', { token: ownerToken });
     check('founder admin sees users, jobs, houses', admin.status === 200 && admin.json.users.length >= 5 && admin.json.users.some(u => u.email === 'tfa@test.cm') && admin.json.houses.length >= 1, JSON.stringify(Object.keys(admin.json)));
-    check('founder admin sees reports + payments, and ID last-4 only (no hash)', admin.json.reports.length >= 1 && admin.json.payments.length >= 1 && !JSON.stringify(admin.json.users).includes('id_card_number_hash'), JSON.stringify(admin.json));
+    check('founder admin sees reports (no payments field), and ID last-4 only (no hash)', admin.json.reports.length >= 1 && !('payments' in admin.json) && !JSON.stringify(admin.json.users).includes('id_card_number_hash'), JSON.stringify(admin.json));
     const contact = await req('POST', '/api/contact', { body: { name: 'Visitor', email: 'v@test.cm', message: 'How do I join?' } });
     check('contact form saves a message', contact.status === 201);
     const delContact = await req('DELETE', `/api/contact/${contact.json.id}`, { token: ownerToken });

@@ -62,7 +62,7 @@ function timeAgo(value) {
 function statusLabel(s) {
   const m = { available: 'statusAvailable', reserved: 'statusReserved', taken: 'statusTaken',
     pending: 'statusPending', accepted: 'statusAccepted', rejected: 'statusRejected',
-    confirmed: 'payConfirmed', cancelled: 'payCancelled' };
+ };
   const k = m[String(s || '').toLowerCase()];
   return k ? t(k) : String(s || '');
 }
@@ -178,7 +178,6 @@ const state = {
   myHouses: [],        // landlord's own houses (Home)
   notifications: [],  // in-app notifications (bell)
   unreadNotif: 0,
-  payments: [],       // MTN/Orange test payment intents
   savedSearches: [],  // saved searches / alerts
   mapMode: false,     // map view = listings grouped by place
   feedMode: 'list',   // 'list' (cards) or 'reel' (full-screen swipe, one by one)
@@ -429,7 +428,7 @@ Object.assign(I18N.en, {
   contactFail: 'Could not send: ',
   contactPortfolio: 'Built by Marc Rodney — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">see Marc Rodney\u2019s portfolio</a>.',
   footerTag: '<strong>HOMEWORK237</strong> — Find work · Find home · Cameroon. Built by Marc Rodney at Saint Louis University Institute.',
-  footerPilot: 'Pilot city: Douala, Cameroon · Founded by Marc Rodney · Payments by MTN / Orange Money coming later.',
+  footerPilot: 'Pilot city: Douala, Cameroon · Founded by Marc Rodney.',
   askNoAnswer: 'No answer came back — please try again.',
   askTryAgain: ' Please try again.',
   hidden: 'HIDDEN', acceptBtn: 'ACCEPT', rejectBtn: 'REJECT',
@@ -438,7 +437,6 @@ Object.assign(I18N.en, {
   appUpdateFail: 'Could not update: ',
   matchNow: 'matching now', anyCity: 'any city', upTo: 'up to', runBtn: 'RUN',
   listingsSuffix: ' listing(s): ', searchWord: 'Search',
-  payPending: 'pending', payConfirmed: 'confirmed', payCancelled: 'cancelled',
   myJobsLoadFail: 'Could not load your jobs: ',
   myHousesLoadFail: 'Could not load your houses: ',
   newTabBlocked: 'Your browser blocked the new tab, so your dashboard opened here instead.',
@@ -559,7 +557,7 @@ Object.assign(I18N.en, {
   askChip3: 'Help me write a job post',
   askChip4: 'How do I avoid scams?',
   askChip5: 'About plumbing jobs',
-  askChip6: 'Before paying for a house',
+  askChip6: 'How do I check a house before moving in?',
   askPh: 'Ask the AI about a job or a house…', askBtn: 'ASK AI',
   askEmpty: 'Ask something first — for example "plumber in Douala", "plombier à Douala", or tap one of the suggestions above.',
   askThinking: 'Thinking…', askListening: 'Listening… speak now.',
@@ -653,11 +651,6 @@ Object.assign(I18N.en, {
   msgFail: 'Could not send: ', msgNoPoster: 'Could not find the poster to message.',
   msgPhJob: 'Hello, I am interested in your job: {title}.',
   msgPhHouse: 'Hello, I am interested in your house: {title}.',
-  payTitle: 'PAY / RESERVE — TEST', payLead: 'This only records a payment intent. No real money moves until a real merchant account is connected — agree the amount with the poster in Messages first.',
-  payAmount: 'AMOUNT (FCFA)', payMethod: 'METHOD', payPhone: 'YOUR MTN / ORANGE NUMBER',
-  startTestPayment: 'START TEST PAYMENT',
-  payRecorded: 'Test payment recorded (pending). The poster was notified and a message was added to your chat. No real money moved.',
-  payFail: 'Could not start payment: ',
   report: '🚩 REPORT THIS LISTING',
   reportPrompt: 'What is wrong with this listing? (scam, wrong information, offensive…)',
   reported: 'Reported — the founder will review it.', reportFail: 'Could not report: ',
@@ -733,18 +726,12 @@ Object.assign(I18N.en, {
   noNotifs: 'NO NOTIFICATIONS YET',
   noNotifsSub: 'New messages, applications and listings in your city will show here.',
   notifReadFail: 'Could not mark read: ',
-  myPayments: 'MY PAYMENTS', paymentsTag: 'TEST FLOW — NO REAL MONEY MOVES YET',
-  paymentsLead: 'MTN / Orange Money payments are a test flow until a real merchant account is connected. A payment here only records your intent — confirm with the other person in Messages before sending any real money.',
-  noPayments: 'No payments yet. Start one from a job or house — it is a test flow, no real money moves.',
-  testNoMoney: 'TEST — no real money has moved.',
-  confirmReceived: 'CONFIRM RECEIVED', cancel: 'CANCEL',
-  paymentConfirmed: 'Payment confirmed.', paymentCancelled: 'Payment cancelled.',
-  paymentConfirmFail: 'Could not confirm: ', paymentCancelFail: 'Could not cancel: ',
+  cancel: 'CANCEL',
   menuSettings: 'MENU / SETTINGS', theme: 'THEME',
   switchDark: 'SWITCH TO DARK', switchLight: 'SWITCH TO LIGHT',
   myRole: 'MY ROLE', signedInAs: 'SIGNED IN AS', ownerAdmin: 'OWNER ADMIN',
   openAdmin: 'OPEN ADMIN', account: 'ACCOUNT', logout: 'LOG OUT',
-  menuNote: 'HomeWork237 — pilot city Douala. MTN / Orange Money payments are in test mode: no real money moves yet.',
+  menuNote: 'HomeWork237 — pilot city Douala.',
   languageSetting: 'LANGUAGE',
   languageSaved: 'Language saved.',
   languageSaveFail: 'Could not save language: ',
@@ -860,7 +847,7 @@ Object.assign(I18N.fr, {
   contactFail: 'Impossible d’envoyer : ',
   contactPortfolio: 'Créé par Marc Rodney — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">voir le portfolio de Marc Rodney</a>.',
   footerTag: '<strong>HOMEWORK237</strong> — Trouver du travail · Trouver un logement · Cameroun. Créé par Marc Rodney à Saint Louis University Institute.',
-  footerPilot: 'Ville pilote : Douala, Cameroun · Fondé par Marc Rodney · Paiements par MTN / Orange Money à venir.',
+  footerPilot: 'Ville pilote : Douala, Cameroun · Fondé par Marc Rodney.',
   authLogin: 'SE CONNECTER', authRegister: 'CRÉER UN COMPTE',
   email: 'E-MAIL', password: 'MOT DE PASSE', forgot: 'Mot de passe oublié ?',
   resetTitle: 'RÉINITIALISER VOTRE MOT DE PASSE',
@@ -956,7 +943,7 @@ Object.assign(I18N.fr, {
   askChip3: 'Aide-moi à rédiger une annonce d’emploi',
   askChip4: 'Comment éviter les arnaques ?',
   askChip5: 'À propos des emplois de plomberie',
-  askChip6: 'Avant de payer pour un logement',
+  askChip6: 'Comment vérifier un logement avant d’emménager ?',
   askPh: 'Demandez à l’IA pour un emploi ou un logement…', askBtn: 'DEMANDER À L’IA',
   askEmpty: 'Posez d’abord une question — par exemple « plombier à Douala », « plombier à Douala », ou touchez une des suggestions ci-dessus.',
   askThinking: 'Réflexion…', askListening: 'J’écoute… parlez maintenant.',
@@ -1047,11 +1034,6 @@ Object.assign(I18N.fr, {
   msgFail: 'Impossible d’envoyer : ', msgNoPoster: 'Impossible de trouver l’auteur à contacter.',
   msgPhJob: 'Bonjour, je suis intéressé(e) par votre emploi : {title}.',
   msgPhHouse: 'Bonjour, je suis intéressé(e) par votre logement : {title}.',
-  payTitle: 'PAYER / RÉSERVER — TEST', payLead: 'Ceci enregistre seulement une intention de paiement. Aucun argent réel ne circule tant qu’aucun compte marchand réel n’est connecté — convenez du montant avec l’auteur dans Messages d’abord.',
-  payAmount: 'MONTANT (FCFA)', payMethod: 'MÉTHODE', payPhone: 'VOTRE NUMÉRO MTN / ORANGE',
-  startTestPayment: 'DÉMARRER LE PAIEMENT TEST',
-  payRecorded: 'Paiement test enregistré (en attente). L’auteur a été informé et un message a été ajouté à votre conversation. Aucun argent réel n’a circulé.',
-  payFail: 'Impossible de démarrer le paiement : ',
   report: '🚩 SIGNALER CETTE ANNONCE',
   reportPrompt: 'Qu’est-ce qui ne va pas avec cette annonce ? (arnaque, fausse information, offensant…)',
   reported: 'Signalé — le fondateur va l’examiner.', reportFail: 'Impossible de signaler : ',
@@ -1124,18 +1106,12 @@ Object.assign(I18N.fr, {
   noNotifs: 'AUCUNE NOTIFICATION POUR L’INSTANT',
   noNotifsSub: 'Les nouveaux messages, candidatures et annonces de votre ville apparaîtront ici.',
   notifReadFail: 'Impossible de marquer comme lu : ',
-  myPayments: 'MES PAIEMENTS', paymentsTag: 'FLUX TEST — AUCUN ARGENT RÉEL NE CIRCULE POUR L’INSTANT',
-  paymentsLead: 'Les paiements MTN / Orange Money sont un flux test tant qu’aucun compte marchand réel n’est connecté. Un paiement ici enregistre seulement votre intention — confirmez avec l’autre personne dans Messages avant d’envoyer de l’argent réel.',
-  noPayments: 'Aucun paiement pour l’instant. Commencez-en un depuis un emploi ou un logement — c’est un flux test, aucun argent réel ne circule.',
-  testNoMoney: 'TEST — aucun argent réel n’a circulé.',
-  confirmReceived: 'CONFIRMER LA RÉCEPTION', cancel: 'ANNULER',
-  paymentConfirmed: 'Paiement confirmé.', paymentCancelled: 'Paiement annulé.',
-  paymentConfirmFail: 'Impossible de confirmer : ', paymentCancelFail: 'Impossible d’annuler : ',
+  cancel: 'ANNULER',
   menuSettings: 'MENU / RÉGLAGES', theme: 'THÈME',
   switchDark: 'PASSER AU SOMBRE', switchLight: 'PASSER AU CLAIR',
   myRole: 'MON RÔLE', signedInAs: 'CONNECTÉ(E) EN TANT QUE', ownerAdmin: 'ADMIN PROPRIÉTAIRE',
   openAdmin: 'OUVRIR L’ADMIN', account: 'COMPTE', logout: 'SE DÉCONNECTER',
-  menuNote: 'HomeWork237 — ville pilote Douala. Les paiements MTN / Orange Money sont en mode test : aucun argent réel ne circule pour l’instant.',
+  menuNote: 'HomeWork237 — ville pilote Douala.',
   languageSetting: 'LANGUE',
   languageSaved: 'Langue enregistrée.',
   languageSaveFail: 'Impossible d’enregistrer la langue : ',
@@ -1201,7 +1177,6 @@ Object.assign(I18N.fr, {
   appUpdateFail: 'Impossible de mettre à jour : ',
   matchNow: 'correspondants maintenant', anyCity: 'n’importe quelle ville', upTo: 'jusqu’à', runBtn: 'LANCER',
   listingsSuffix: ' annonce(s) : ', searchWord: 'Recherche',
-  payPending: 'en attente', payConfirmed: 'confirmé', payCancelled: 'annulé',
   myJobsLoadFail: 'Impossible de charger vos emplois : ',
   myHousesLoadFail: 'Impossible de charger vos logements : ',
   newTabBlocked: 'Votre navigateur a bloqué le nouvel onglet, votre tableau de bord s’est donc ouvert ici.',
@@ -1276,7 +1251,7 @@ Object.assign(I18N.pidgin, {
   contactFail: 'E no fit send: ',
   contactPortfolio: 'Marc Rodney build am — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">see Marc Rodney portfolio</a>.',
   footerTag: '<strong>HOMEWORK237</strong> — Find wok · Find haus · Cameroon. Marc Rodney build am for Saint Louis University Institute.',
-  footerPilot: 'Pilot town: Douala, Cameroon · Marc Rodney na di founder · Payment by MTN / Orange Money go come later.',
+  footerPilot: 'Pilot town: Douala, Cameroon · Marc Rodney na di founder.',
   authLogin: 'ENTER', authRegister: 'MEK ACCOUNT',
   email: 'EMAIL', password: 'PASSWORD', forgot: 'You forget password?',
   resetTitle: 'RESET YOUR PASSWORD',
@@ -1372,7 +1347,7 @@ Object.assign(I18N.pidgin, {
   askChip3: 'Help me write wok post',
   askChip4: 'How I fit avoid scam?',
   askChip5: 'About plomba wok',
-  askChip6: 'Before I pay for haus',
+  askChip6: 'How I fit check haus before I move inside?',
   askPh: 'Ask di AI about wok or haus…', askBtn: 'ASK AI',
   askEmpty: 'Ask sometin first — for example "plumber in Douala", "plombier à Douala", or tap one of di suggestion dem above.',
   askThinking: 'E dey tink…', askListening: 'E dey listen… tok now.',
@@ -1463,11 +1438,6 @@ Object.assign(I18N.pidgin, {
   msgFail: 'E no fit send: ', msgNoPoster: 'E no fit find di poster to message.',
   msgPhJob: 'Hello, dis wok interest me: {title}.',
   msgPhHouse: 'Hello, dis haus interest me: {title}.',
-  payTitle: 'PAY / RESERVE — TEST', payLead: 'Dis one na only to record say you wan pay. No real moni dey move until real merchant account connect — agree di amount with di poster for Messages first.',
-  payAmount: 'AMOUNT (FCFA)', payMethod: 'METHOD', payPhone: 'YOUR MTN / ORANGE NUMBER',
-  startTestPayment: 'START TEST PAYMENT',
-  payRecorded: 'Test payment don record (e dey wait). Dem don tell di poster and dem add message for your chat. No real moni move.',
-  payFail: 'E no fit start payment: ',
   report: '🚩 REPORT DIS LISTING',
   reportPrompt: 'Wetin wrong with dis listing? (scam, wrong tori, bad tin…)',
   reported: 'E don report — di founder go check am.', reportFail: 'E no fit report: ',
@@ -1540,18 +1510,12 @@ Object.assign(I18N.pidgin, {
   noNotifs: 'NO NOTIFICATION YET',
   noNotifsSub: 'New message, application and listing for your town go show here.',
   notifReadFail: 'E no fit mark read: ',
-  myPayments: 'MA PAYMENT DEM', paymentsTag: 'TEST FLOW — NO REAL MONI DEY MOVE YET',
-  paymentsLead: 'MTN / Orange Money payment na test flow until real merchant account connect. Payment here na only to record your mind — confirm with di other pesin for Messages before you send any real moni.',
-  noPayments: 'No payment yet. Start one from wok or haus — e na test flow, no real moni dey move.',
-  testNoMoney: 'TEST — no real moni don move.',
-  confirmReceived: 'CONFIRM SAY YOU DON RECEIVE', cancel: 'CANCEL',
-  paymentConfirmed: 'Payment don confirm.', paymentCancelled: 'Payment don cancel.',
-  paymentConfirmFail: 'E no fit confirm: ', paymentCancelFail: 'E no fit cancel: ',
+  cancel: 'CANCEL',
   menuSettings: 'MENU / SETTING DEM', theme: 'THEME',
   switchDark: 'SWITCH TO DARK', switchLight: 'SWITCH TO LIGHT',
   myRole: 'MA ROLE', signedInAs: 'YOU DON ENTER AS', ownerAdmin: 'OWNER ADMIN',
   openAdmin: 'OPEN ADMIN', account: 'ACCOUNT', logout: 'COMOT',
-  menuNote: 'HomeWork237 — pilot town Douala. MTN / Orange Money payment dey test mode: no real moni dey move yet.',
+  menuNote: 'HomeWork237 — pilot town Douala.',
   languageSetting: 'LANGUAGE',
   languageSaved: 'Language don save.',
   languageSaveFail: 'E no fit save language: ',
@@ -1617,7 +1581,6 @@ Object.assign(I18N.pidgin, {
   appUpdateFail: 'E no fit update: ',
   matchNow: 'match now', anyCity: 'any town', upTo: 'up to', runBtn: 'RUN',
   listingsSuffix: ' listing(s): ', searchWord: 'Search',
-  payPending: 'e dey wait', payConfirmed: 'don confirm', payCancelled: 'don cancel',
   myJobsLoadFail: 'E no fit load your wok dem: ',
   myHousesLoadFail: 'E no fit load your haus dem: ',
   newTabBlocked: 'Your browser block di new tab, so your dashboard open here instead.',
@@ -1699,7 +1662,7 @@ function showTab(tab) {
   if (tab === 'home') { renderHome(); loadSavedSearches(); }
   if (tab === 'profile') loadProfileTab();
   if (tab === 'messages') loadConversations();
-  if (tab === 'menu') { loadNotifications(); loadPayments(); fillMenuProfile(); loadTwoFaStatus(); }
+  if (tab === 'menu') { loadNotifications(); fillMenuProfile(); loadTwoFaStatus(); }
 }
 
 /* ---------- landing: health + live stats ---------- */
@@ -2885,30 +2848,6 @@ async function openDetail(type, item) {
         $('#detailMsg').className = 'form-msg error';
       }
     });
-    // Test payment (MTN / Orange Money) — intent only, no real money moves.
-    const payBox = document.createElement('div');
-    payBox.innerHTML =
-      '<h3>' + esc(t('payTitle')) + ' <span class="helper-tag">MTN / ORANGE MONEY · TEST FLOW</span></h3>' +
-      '<p class="dim">' + esc(t('payLead')) + '</p>' +
-      '<form id="payForm" class="form">' +
-      '<label>' + esc(t('payAmount')) + ' <input type="number" id="payAmount" min="1" required value="' + esc(isJob ? (item.pay_amount || '') : (item.price_amount || '')) + '"></label>' +
-      '<label>' + esc(t('payMethod')) + ' <select id="payMethod"><option value="MTN">MTN Mobile Money</option><option value="Orange">Orange Money</option></select></label>' +
-      '<label>' + esc(t('payPhone')) + ' <input type="tel" id="payPhone" placeholder="e.g. 6XX XXX XXX"></label>' +
-      '<button class="btn btn-primary" type="submit">' + esc(t('startTestPayment')) + '</button>' +
-      '<p class="form-msg" id="payMsg"></p></form>';
-    actions.after(payBox);
-    payBox.querySelector('#payForm').addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      try {
-        await api('/api/payments', { method: 'POST', body: { listingType: type, listingId: item.id, amount: Number(payBox.querySelector('#payAmount').value), method: payBox.querySelector('#payMethod').value, phone: payBox.querySelector('#payPhone').value } });
-        payBox.querySelector('#payMsg').textContent = t('payRecorded');
-        payBox.querySelector('#payMsg').className = 'form-msg ok';
-        await loadPayments();
-      } catch (e) {
-        payBox.querySelector('#payMsg').textContent = t('payFail') + e.message;
-        payBox.querySelector('#payMsg').className = 'form-msg error';
-      }
-    });
     // Report this listing for the owner admin.
     addBtn(t('report'), 'btn-outline', async () => {
       const reason = window.prompt(t('reportPrompt'));
@@ -3381,7 +3320,7 @@ function wireProfileGrid(scope, profile) {
   });
 }
 
-/* ---------- notifications / payments / saved searches / map ---------- */
+/* ---------- notifications / saved searches / map ---------- */
 
 async function loadNotifications() {
   if (!state.user) return;
@@ -3406,36 +3345,6 @@ async function loadNotifications() {
       await loadNotifications();
       if (n.kind === 'message') { showTab('messages'); }
     });
-    list.appendChild(row);
-  });
-}
-
-async function loadPayments() {
-  if (!state.user) return;
-  try { state.payments = itemsOf(await api('/api/payments')); } catch (e) { state.payments = []; }
-  const list = $('#paymentsList');
-  if (!list) return;
-  if (!state.payments.length) { list.innerHTML = '<p class="dim">' + esc(t('noPayments')) + '</p>'; return; }
-  list.innerHTML = '';
-  state.payments.forEach(pay => {
-    const row = document.createElement('div');
-    row.className = 'pay-row';
-    const isPayer = String(pay.payer_id) === String(state.user.id);
-    row.innerHTML = '<strong>' + esc(pay.job_title || pay.house_title || (pay.listing_type + ' payment')) + '</strong> ' +
-      '<span class="badge badge-' + esc(pay.status) + '">' + esc(statusLabel(pay.status)) + '</span>' +
-      '<p class="dim">' + esc(pay.method) + ' Money · ' + esc(Number(pay.amount).toLocaleString('en-US')) + ' FCFA · ' + (isPayer ? 'you paid ' + esc(pay.payee_name || '') : esc(pay.payer_name || '') + ' paid you') + ' · ' + esc(timeAgo(pay.created_at)) + '</p>' +
-      '<p class="dim">' + esc(t('testNoMoney')) + '</p><div class="row-actions"></div>';
-    const acts = row.querySelector('.row-actions');
-    if (pay.status === 'pending' && !isPayer) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = t('confirmReceived');
-      b.addEventListener('click', async () => { try { await api('/api/payments/' + encodeURIComponent(pay.id), { method: 'PATCH', body: { status: 'confirmed' } }); toast(t('paymentConfirmed')); await loadPayments(); } catch (e) { toast(t('paymentConfirmFail') + e.message); } });
-      acts.appendChild(b);
-    }
-    if (pay.status === 'pending') {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-outline'; b.textContent = t('cancel');
-      b.addEventListener('click', async () => { try { await api('/api/payments/' + encodeURIComponent(pay.id), { method: 'PATCH', body: { status: 'cancelled' } }); toast(t('paymentCancelled')); await loadPayments(); } catch (e) { toast(t('paymentCancelFail') + e.message); } });
-      acts.appendChild(b);
-    }
     list.appendChild(row);
   });
 }

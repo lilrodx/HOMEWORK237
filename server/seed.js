@@ -25,8 +25,8 @@ async function main() {
     }
   }
   const jobs = [
-    ['SAMPLE — Plumber needed in Akwa', 'Fix leaking pipes in a 3-room flat. Tools provided on site.', 'Plumbing', 'Akwa', 'Douala', 25000, 'per job', 'Own tools an advantage. ID card required. Clean record required.', 'Work 8:00–16:00. Pay by MTN Mobile Money on completion.'],
-    ['SAMPLE — Electrician for a shop in Bonanjo', 'Wire a small shop and fit 6 lights and 4 sockets.', 'Electrical', 'Bonanjo', 'Douala', 40000, 'per job', 'Must show previous electrical work. ID card required.', 'Pay half upfront by Orange Money, half on completion.'],
+    ['SAMPLE — Plumber needed in Akwa', 'Fix leaking pipes in a 3-room flat. Tools provided on site.', 'Plumbing', 'Akwa', 'Douala', 25000, 'per job', 'Own tools an advantage. ID card required. Clean record required.', 'Work 8:00–16:00. Agree the amount in Messages before you start.'],
+    ['SAMPLE — Electrician for a shop in Bonanjo', 'Wire a small shop and fit 6 lights and 4 sockets.', 'Electrical', 'Bonanjo', 'Douala', 40000, 'per job', 'Must show previous electrical work. ID card required.', 'Agree the amount in Messages before you start.'],
   ];
   for (const [title, desc, cat, loc, city, pay, period, req, cond] of jobs) {
     await pool.query(

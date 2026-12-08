@@ -1202,7 +1202,6 @@ app.delete('/api/auth/account', auth, async (req, res) => {
       await client.query('DELETE FROM saved_listings WHERE user_id = $1', [uid]);
       await client.query('DELETE FROM saved_searches WHERE user_id = $1', [uid]);
       await client.query('DELETE FROM notifications WHERE user_id = $1', [uid]);
-      await client.query('DELETE FROM payments WHERE payer_id = $1 OR payee_id = $1', [uid]);
       await client.query('DELETE FROM reports WHERE reporter_id = $1', [uid]);
       await client.query('DELETE FROM ratings WHERE rater_id = $1 OR rated_id = $1', [uid]);
       await client.query('DELETE FROM messages WHERE sender_id = $1 OR receiver_id = $1', [uid]);
@@ -1994,67 +1993,6 @@ app.post('/api/notifications/read-all', auth, async (req, res) => {
   } catch (e) { sendError(res, 500, e.message); }
 });
 
-// --- Payments (TEST / DEMO flow only) --------------------------------------
-// No real money moves and no payment API is called until a real MTN /
-// Orange Money merchant account is connected. A payment intent is a
-// record: payer asks to pay, payee confirms it was received (or cancels).
-app.post('/api/payments', auth, async (req, res) => {
-  const { listingType, listingId, amount, method, phone, purpose, applicationId } = req.body || {};
-  if (!['job', 'house'].includes(listingType) || !listingId) return sendError(res, 400, 'Choose a job or house to pay for.');
-  const amt = Number(amount);
-  if (!Number.isFinite(amt) || amt <= 0) return sendError(res, 400, 'Enter an amount in FCFA.');
-  if (!['MTN', 'Orange'].includes(method)) return sendError(res, 400, 'Choose MTN or Orange Money.');
-  try {
-    const table = listingType === 'job' ? 'jobs' : 'houses';
-    const ownerCol = listingType === 'job' ? 'employer_id' : 'landlord_id';
-    const listing = (await pool.query(`SELECT * FROM ${table} WHERE id = $1`, [listingId])).rows[0];
-    if (!listing) return sendError(res, 404, 'Listing not found.');
-    const payeeId = listing[ownerCol];
-    if (payeeId === req.user.id) return sendError(res, 400, 'You cannot pay yourself.');
-    const { rows } = await pool.query(
-      `INSERT INTO payments (payer_id, payee_id, listing_type, listing_id, application_id, amount, method, phone, purpose)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [req.user.id, payeeId, listingType, listingId, applicationId || null, amt, method, phone ? String(phone).trim() : null, purpose ? String(purpose).trim() : null]);
-    const pay = rows[0];
-    await notify(payeeId, 'payment', 'Test payment intent: ' + amt.toLocaleString('en-US') + ' FCFA via ' + method, (req.user.name || 'Someone') + ' started a test payment for "' + listing.title + '". No real money has moved.', listingType, listingId);
-    // Also show it in the chat with the payee, so both sides see it.
-    await pool.query(
-      `INSERT INTO messages (sender_id, receiver_id, listing_type, listing_id, body)
-       VALUES ($1,$2,$3,$4,$5)`,
-      [req.user.id, payeeId, listingType, listingId, 'Test payment intent: ' + amt.toLocaleString('en-US') + ' FCFA via ' + method + ' Money for "' + listing.title + '". This is a test — no real money has moved yet.']);
-    res.status(201).json(pay);
-  } catch (e) { sendError(res, 500, e.message); }
-});
-app.get('/api/payments', auth, async (req, res) => {
-  try {
-    const { rows } = await pool.query(
-      `SELECT p.*, j.title AS job_title, h.title AS house_title,
-         pu.name AS payer_name, pe.name AS payee_name
-       FROM payments p
-       LEFT JOIN jobs j ON j.id = p.listing_id AND p.listing_type = 'job'
-       LEFT JOIN houses h ON h.id = p.listing_id AND p.listing_type = 'house'
-       JOIN users pu ON pu.id = p.payer_id JOIN users pe ON pe.id = p.payee_id
-       WHERE p.payer_id = $1 OR p.payee_id = $1 ORDER BY p.created_at DESC`,
-      [req.user.id]);
-    res.json({ items: rows });
-  } catch (e) { sendError(res, 500, e.message); }
-});
-app.patch('/api/payments/:id', auth, async (req, res) => {
-  const { status } = req.body || {};
-  if (!['confirmed', 'cancelled'].includes(status)) return sendError(res, 400, 'Status must be confirmed or cancelled.');
-  try {
-    const cur = (await pool.query('SELECT * FROM payments WHERE id = $1', [req.params.id])).rows[0];
-    if (!cur) return sendError(res, 404, 'Payment not found.');
-    if (status === 'confirmed' && cur.payee_id !== req.user.id && !isOwner(req.user)) return sendError(res, 403, 'Only the person receiving the payment can confirm it was received.');
-    if (status === 'cancelled' && cur.payer_id !== req.user.id && cur.payee_id !== req.user.id && !isOwner(req.user)) return sendError(res, 403, 'Only the payer or payee can cancel this payment.');
-    if (cur.status !== 'pending') return sendError(res, 400, 'This payment is already ' + cur.status + '.');
-    const { rows } = await pool.query('UPDATE payments SET status = $1 WHERE id = $2 RETURNING *', [status, req.params.id]);
-    const otherId = status === 'confirmed' ? cur.payer_id : (cur.payer_id === req.user.id ? cur.payee_id : cur.payer_id);
-    await notify(otherId, 'payment', 'Test payment ' + status + ': ' + Number(cur.amount).toLocaleString('en-US') + ' FCFA via ' + cur.method, 'No real money has moved — this is a test flow.', cur.listing_type, cur.listing_id);
-    res.json(rows[0]);
-  } catch (e) { sendError(res, 500, e.message); }
-});
-
 // --- Saved searches / alerts -----------------------------------------------
 app.get('/api/saved-searches', auth, async (req, res) => {
   try {
@@ -2111,7 +2049,7 @@ app.post('/api/reports', auth, async (req, res) => {
 // --- Founder admin ---------------------------------------------------------
 app.get('/api/admin/overview', auth, requireOwner, async (_req, res) => {
   try {
-    const [users, jobs, houses, applications, messages, ratings, contact, reports, payments, resetRequests] = await Promise.all([
+    const [users, jobs, houses, applications, messages, ratings, contact, reports, resetRequests] = await Promise.all([
       pool.query('SELECT id, name, email, role, phone, city, has_id_card, id_card_last4, created_at FROM users ORDER BY created_at DESC'),
       pool.query('SELECT * FROM jobs ORDER BY created_at DESC'),
       pool.query('SELECT * FROM houses ORDER BY created_at DESC'),
@@ -2120,14 +2058,13 @@ app.get('/api/admin/overview', auth, requireOwner, async (_req, res) => {
       pool.query('SELECT * FROM ratings ORDER BY created_at DESC'),
       pool.query('SELECT * FROM contact_messages ORDER BY created_at DESC'),
       pool.query('SELECT * FROM reports ORDER BY created_at DESC'),
-      pool.query('SELECT * FROM payments ORDER BY created_at DESC'),
       pool.query("SELECT prt.id, prt.created_at, prt.expires_at, u.id AS user_id, u.name, u.email FROM password_reset_tokens prt JOIN users u ON u.id = prt.user_id WHERE prt.used_at IS NULL AND prt.expires_at > now() ORDER BY prt.created_at DESC"),
     ]);
     res.json({
       users: users.rows, jobs: jobs.rows, houses: houses.rows,
       applications: applications.rows, messages: messages.rows,
       ratings: ratings.rows, contact_messages: contact.rows,
-      reports: reports.rows, payments: payments.rows,
+      reports: reports.rows,
       reset_requests: resetRequests.rows,
     });
   } catch (e) { sendError(res, 500, e.message); }

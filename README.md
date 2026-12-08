@@ -62,7 +62,7 @@ so set the Supabase keys before sharing the link.
 
 - Google/Facebook sign-in (needs a Google Cloud OAuth client — free, but it
   needs the founder's Google account)
-- MTN / Orange Money payments (needs a payment aggregator / operator agreement)
+- In-app payments: removed by the founder's decision (2026-12-08) — listings only offer Apply and Send Message.
 - A custom domain (about $10–15/year, only with the founder's say-so)
 
 ## Files

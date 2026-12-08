@@ -1,5 +1,30 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## ALL PAYMENT / MOBILE-MONEY REMOVED — done locally, NOT live yet (parent handles the push)
+
+The founder said on a voice call, twice: "And remove this for mobile money I told you. Anything concerning payment." Then, clarified: "Remove everything concerning payment. In the app, just leave apply. Apply and send message. That's all."
+
+**Scope applied.** On a listing, the only actions left are **APPLY** and **SEND MESSAGE**. Removed, in EN/FR/Pidgin:
+- The **PAY / RESERVE — TEST** box on the listing detail (MTN / Orange Money method picker, phone field, START TEST PAYMENT button) and its `payForm`/`payBox` code.
+- **MY PAYMENTS** in Menu (section, lead, list, confirm/cancel buttons) and `loadPayments()` + `state.payments`.
+- The server **`/api/payments` endpoints** (POST / GET / PATCH) — POST and PATCH now 404; GET returns no payment list (unknown GET routes serve the SPA page, as before).
+- The **`payments` table** from `db/schema.sql` (live DB still has the old table, now unused — no live data was deleted), the payments row in the founder admin overview, and the payments delete in the delete-account cascade.
+- The footer note **"Payments by MTN / Orange Money coming later"** and the Menu note **"MTN / Orange Money payments are in test mode"** (all three languages).
+- The Ask HomeWork AI suggestion chip **"Before paying for a house"** → now "How do I check a house before moving in?" (EN/FR/Pidgin).
+- Sample seed job conditions that named MTN/Orange Money as the way to be paid → now "Agree the amount in Messages before you start."
+- The `.pay-row` style and the "MTN / Orange Money payments" line in `README.md` (now says payments were removed by the founder's decision).
+
+**What was deliberately KEPT (not a payment feature).**
+- The listing's **price itself** — PAY AMOUNT (FCFA) / PAY PERIOD on the post form and the pay/rent pill on cards. That is the job's salary / the house's rent, shown so nobody is cheated on price; removing it would remove the price from every listing. Apply and Send Message are the actions; the amount is information.
+- The **scam warnings** ("Never pay before you have seen the job or house in person. Never pay an agent fee upfront."), the hero/problem text about agents who "only want their money", and Ask HomeWork AI's scam advice (including its "send MTN/Orange Money first" scam flag in `server/index.js`, server-side only, never shown as a payment option). These warn *against* paying — they are the protection against the agents the founder described, not a payment flow. If he wants even those words gone, say so and they go too.
+- Everything else is untouched: jobs, houses, feed, messaging, Ask HomeWork AI, profile, security (2FA, strong passwords, reset/delete account).
+
+**Files changed:** `public/index.html`, `public/app.js`, `public/styles.css`, `server/index.js`, `server/seed.js`, `db/schema.sql`, `test/e2e.js`, `README.md`, `PORT_STATUS.md`. Cache-buster bumped `v=20261208d` → `v=20261208e` (app.js + styles.css) so a phone cannot keep serving the payment build.
+
+**Verification done here.** `node --check` clean on all changed JS; `npm test` **240 passed, 0 failed** (was 238; the old payment tests were replaced with removal checks: POST/PATCH /api/payments → 404, GET returns no payment list, served app.js has no MTN / Orange Money / /api/payments / payForm / payBox / loadPayments / myPayments / payTitle, served index.html has no MY PAYMENTS / paymentsList / MTN, and the detail still offers Apply + Send Message). A grep of the served files finds zero MTN / Orange Money / payment-method mentions.
+
+**NOT live yet — parent action required.** No git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route, as in all previous passes: `public/index.html`, `public/app.js`, `public/styles.css`, `server/index.js`, `server/seed.js`, `db/schema.sql`, `test/e2e.js`, `README.md`, `PORT_STATUS.md`) and wait for the Render redeploy. No binary files changed, so no browser upload is needed. **Live verification still needed after the deploy, in a real browser:** open a job card and a house card — the only actions must be APPLY and SEND MESSAGE (no PAY / RESERVE box, no MTN/Orange picker); open Menu — no MY PAYMENTS section; search the live page for MTN / Orange Money / payment and confirm nothing payment-related remains except the scam warning and the salary/rent amount. Do not tell the user payments are gone live until that fresh live check passes.
+
 ## FEED REGRESSION FIXED — "Featured updates but the real feed shows nothing" (root cause found live)
 
 The founder said on a voice call: "Even on the web when I post. Update a featured new today but on the real place for the jobs and houses not showing. Meanwhile it was showing before. What happened?"

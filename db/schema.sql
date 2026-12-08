@@ -138,27 +138,6 @@ create table if not exists notifications (
 );
 create index if not exists notifications_user_idx on notifications (user_id, created_at desc);
 
--- MTN / Orange Money payment intents. TEST/DEMO flow only until a real
--- merchant account is connected: no real money moves, no payment API is
--- called. Status: pending -> confirmed | cancelled.
-create table if not exists payments (
-  id uuid primary key default gen_random_uuid(),
-  payer_id uuid references users(id) not null,
-  payee_id uuid references users(id) not null,
-  listing_type text check (listing_type in ('job','house')) not null,
-  listing_id uuid not null,
-  application_id uuid references applications(id),
-  amount numeric not null,
-  currency text default 'XAF',
-  method text check (method in ('MTN','Orange')) not null,
-  phone text,
-  purpose text,
-  status text check (status in ('pending','confirmed','cancelled')) default 'pending',
-  created_at timestamptz default now()
-);
-create index if not exists payments_payer_idx on payments (payer_id, created_at desc);
-create index if not exists payments_payee_idx on payments (payee_id, created_at desc);
-
 -- Saved searches / alerts: a seeker saves a search and sees matching
 -- new listings under it.
 create table if not exists saved_searches (
