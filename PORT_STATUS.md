@@ -42,8 +42,9 @@ follows the prototype's exact section order and copy:
   asked for on the live site is kept (it is not in the prototype).
 - **Footer:** the prototype tagline ("Find work · Find home ·
   Cameroon. Built by Marc Rodney at Saint Louis University
-  Institute.") plus the flag stripe; photo credit line for the
-  Wikimedia Commons photographs.
+  Institute.") plus the flag stripe. No photo-credit line on the page
+  (removed 2026-12-08 at the user's request — sources and licences are
+  recorded in `IMAGE_SOURCES.md` in the repo root instead).
 
 **Deliberate additions (not in the prototype — the prototype has no
 bubbles, no scroll reveals and no hover motion; its only animation is a
@@ -55,9 +56,9 @@ cards and How-it-works cards, a "What are you looking for?" photo-card
 pair (Find Work / Find a Home), and a "Douala, Cameroon" real-photo
 strip (Bonabéri, road worker, Yaoundé neighbourhoods). All photos are
 real captured photographs from Wikimedia Commons — no AI images. The
-five photos are also saved locally under `public/images/` (not pushed:
-the snapshot push is text-only; the live site hotlinks the Commons
-thumbnail URLs, which are stable and free-licence).
+five photos are hosted locally under `public/images/` and referenced
+from the page as `/images/...` (no hotlinks, so the page loads faster;
+sources and licences are recorded in `IMAGE_SOURCES.md`).
 - Tests: `npm test` still **49 checks, 0 failed**; local serve
   verified (200, all prototype markers present, old landing copy gone).
 
