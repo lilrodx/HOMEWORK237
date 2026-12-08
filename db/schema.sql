@@ -78,3 +78,16 @@ create index if not exists applications_job_idx on applications (job_id);
 create index if not exists applications_seeker_idx on applications (seeker_id);
 create index if not exists messages_receiver_idx on messages (receiver_id, created_at);
 create index if not exists ratings_rated_idx on ratings (rated_id);
+
+-- Columns added after the first live deploy (prototype parity: profile
+-- photo + skills + ID-card badge, job company + ID/clean-record flags,
+-- house type). ALTER ... IF NOT EXISTS is idempotent, so this file can
+-- still run safely on every server start against a database that already
+-- has these columns.
+alter table users add column if not exists avatar_url text;
+alter table users add column if not exists skills text;
+alter table users add column if not exists has_id_card boolean default false;
+alter table jobs add column if not exists company text;
+alter table jobs add column if not exists id_required boolean default false;
+alter table jobs add column if not exists clean_record boolean default false;
+alter table houses add column if not exists house_type text;

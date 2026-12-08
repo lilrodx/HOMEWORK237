@@ -141,14 +141,31 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/auth/me', auth, (req, res) => res.json(publicUser(req.user)));
 
-app.patch('/api/profile', auth, async (req, res) => {
-  const { name, phone, city, bio } = req.body || {};
+app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
+  const { name, phone, city, bio, skills, hasIdCard, has_id_card, removeAvatar } = req.body || {};
   try {
+    let avatarUrl;
+    if (removeAvatar === 'true' || removeAvatar === true) {
+      await deletePhoto(req.user.avatar_url);
+      avatarUrl = null;
+    }
+    if (req.file) {
+      await deletePhoto(req.user.avatar_url);
+      avatarUrl = await processPhoto(req.file); // gallery photo, stored like listing photos
+    }
+    const idCard = hasIdCard !== undefined ? hasIdCard : has_id_card;
     const { rows } = await pool.query(
       `UPDATE users SET name = COALESCE($1, name), phone = COALESCE($2, phone),
-       city = COALESCE($3, city), bio = COALESCE($4, bio) WHERE id = $5 RETURNING *`,
+       city = COALESCE($3, city), bio = COALESCE($4, bio),
+       skills = COALESCE($5, skills),
+       has_id_card = COALESCE($6, has_id_card),
+       avatar_url = COALESCE($7, avatar_url)
+       WHERE id = $8 RETURNING *`,
       [name ? String(name).trim() : null, phone ? String(phone).trim() : null,
-       city ? String(city).trim() : null, bio ? String(bio).trim() : null, req.user.id]);
+       city ? String(city).trim() : null, bio ? String(bio).trim() : null,
+       skills !== undefined ? String(skills).trim() : null,
+       idCard === 'true' || idCard === true ? true : (idCard === 'false' || idCard === false ? false : null),
+       avatarUrl === undefined ? req.user.avatar_url : avatarUrl, req.user.id]);
     res.json(publicUser(rows[0]));
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -164,11 +181,15 @@ app.get('/api/profile/:id', async (req, res) => {
       pool.query('SELECT COALESCE(AVG(stars),0)::float AS avg, COUNT(*)::int AS n FROM ratings WHERE rated_id = $1', [user.id]),
     ]);
     const reviews = await pool.query(
-      `SELECT r.stars, r.comment, r.created_at, u.name AS rater_name
+      `SELECT r.stars, r.comment, r.created_at, u.name AS rater_name, j.title AS job_title
        FROM ratings r JOIN users u ON u.id = r.rater_id
+       LEFT JOIN applications a ON a.id = r.application_id
+       LEFT JOIN jobs j ON j.id = a.job_id
        WHERE r.rated_id = $1 ORDER BY r.created_at DESC LIMIT 20`, [user.id]);
     res.json({
       id: user.id, name: user.name, role: user.role, city: user.city, bio: user.bio,
+      avatar_url: user.avatar_url || null, skills: user.skills || null,
+      has_id_card: !!user.has_id_card,
       created_at: user.created_at, jobs_posted: jc.rows[0].n, houses_posted: hc.rows[0].n,
       rating_avg: Number(r.rows[0].avg), rating_count: r.rows[0].n, reviews: reviews.rows,
     });
@@ -239,11 +260,14 @@ app.post('/api/jobs', auth, requireRole('employer'), upload.single('photo'), asy
     const photoUrl = await processPhoto(req.file);
     const { rows } = await pool.query(
       `INSERT INTO jobs (employer_id, title, description, category, location, city,
-        pay_amount, pay_period, requirements, conditions, photo_url)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+        pay_amount, pay_period, requirements, conditions, photo_url,
+        company, id_required, clean_record)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [req.user.id, b.title, b.description || null, b.category || null, b.location || null,
        b.city || null, b.pay_amount ? Number(b.pay_amount) : null, b.pay_period || null,
-       b.requirements || null, b.conditions || null, photoUrl]);
+       b.requirements || null, b.conditions || null, photoUrl,
+       b.company || null, b.id_required === 'true' || b.id_required === true,
+       b.clean_record === 'true' || b.clean_record === true]);
     res.status(201).json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -269,10 +293,15 @@ app.patch('/api/jobs/:id', auth, requireRole('employer'), upload.single('photo')
        category = COALESCE($3,category), location = COALESCE($4,location), city = COALESCE($5,city),
        pay_amount = COALESCE($6,pay_amount), pay_period = COALESCE($7,pay_period),
        requirements = COALESCE($8,requirements), conditions = COALESCE($9,conditions),
-       photo_url = $10 WHERE id = $11 RETURNING *`,
+       photo_url = $10, company = COALESCE($11,company),
+       id_required = COALESCE($12,id_required), clean_record = COALESCE($13,clean_record)
+       WHERE id = $14 RETURNING *`,
       [b.title || null, b.description || null, b.category || null, b.location || null, b.city || null,
        b.pay_amount ? Number(b.pay_amount) : null, b.pay_period || null, b.requirements || null,
-       b.conditions || null, photoUrl, req.params.id]);
+       b.conditions || null, photoUrl, b.company || null,
+       b.id_required !== undefined ? (b.id_required === 'true' || b.id_required === true) : null,
+       b.clean_record !== undefined ? (b.clean_record === 'true' || b.clean_record === true) : null,
+       req.params.id]);
     res.json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -324,11 +353,12 @@ app.post('/api/houses', auth, requireRole('landlord'), upload.single('photo'), a
     const photoUrl = await processPhoto(req.file);
     const { rows } = await pool.query(
       `INSERT INTO houses (landlord_id, title, description, location, city,
-        price_amount, price_period, rooms, conditions, requirements, photo_url)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+        price_amount, price_period, rooms, conditions, requirements, photo_url, house_type)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
       [req.user.id, b.title, b.description || null, b.location || null, b.city || null,
        b.price_amount ? Number(b.price_amount) : null, b.price_period || 'month',
-       b.rooms ? Number(b.rooms) : null, b.conditions || null, b.requirements || null, photoUrl]);
+       b.rooms ? Number(b.rooms) : null, b.conditions || null, b.requirements || null, photoUrl,
+       b.house_type || b.type || null]);
     res.status(201).json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -354,11 +384,12 @@ app.patch('/api/houses/:id', auth, requireRole('landlord'), upload.single('photo
        location = COALESCE($3,location), city = COALESCE($4,city),
        price_amount = COALESCE($5,price_amount), price_period = COALESCE($6,price_period),
        rooms = COALESCE($7,rooms), conditions = COALESCE($8,conditions),
-       requirements = COALESCE($9,requirements), photo_url = $10 WHERE id = $11 RETURNING *`,
+       requirements = COALESCE($9,requirements), photo_url = $10,
+       house_type = COALESCE($11,house_type) WHERE id = $12 RETURNING *`,
       [b.title || null, b.description || null, b.location || null, b.city || null,
        b.price_amount ? Number(b.price_amount) : null, b.price_period || null,
        b.rooms ? Number(b.rooms) : null, b.conditions || null, b.requirements || null,
-       photoUrl, req.params.id]);
+       photoUrl, b.house_type || b.type || null, req.params.id]);
     res.json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -416,11 +447,17 @@ app.delete('/api/listings/:type/:id', auth, async (req, res) => {
 app.get('/api/applications', auth, async (req, res) => {
   try {
     const rows = (await pool.query(
-      `SELECT a.*, j.title AS job_title, j.employer_id, s.name AS seeker_name, e.name AS employer_name
+      `SELECT a.*, j.title AS job_title, j.employer_id, s.name AS seeker_name, e.name AS employer_name,
+        s.city AS seeker_city, s.bio AS seeker_bio, s.has_id_card AS seeker_has_id_card,
+        s.avatar_url AS seeker_avatar_url,
+        COALESCE(sr.avg, 0)::float AS seeker_rating_avg,
+        COALESCE(sr.n, 0)::int AS seeker_rating_count
        FROM applications a
        JOIN jobs j ON j.id = a.job_id
        JOIN users s ON s.id = a.seeker_id
        JOIN users e ON e.id = a.employer_id
+       LEFT JOIN (SELECT rated_id, AVG(stars) AS avg, COUNT(*) AS n FROM ratings GROUP BY rated_id) sr
+         ON sr.rated_id = s.id
        WHERE a.seeker_id = $1 OR a.employer_id = $1 ORDER BY a.created_at DESC`, [req.user.id])).rows;
     res.json({ items: rows });
   } catch (e) { sendError(res, 500, e.message); }
@@ -496,7 +533,8 @@ app.post('/api/saved/toggle', auth, async (req, res) => {
 app.get('/api/messages', auth, async (req, res) => {
   try {
     const rows = (await pool.query(
-      `SELECT m.*, s.name AS sender_name, r.name AS receiver_name
+      `SELECT m.*, s.name AS sender_name, r.name AS receiver_name,
+         s.avatar_url AS sender_avatar_url, r.avatar_url AS receiver_avatar_url
        FROM messages m JOIN users s ON s.id = m.sender_id JOIN users r ON r.id = m.receiver_id
        WHERE (m.sender_id = $1 OR m.receiver_id = $1) AND NOT (m.sender_id = $1 AND m.deleted_by_sender = true)
        ORDER BY m.created_at ASC`, [req.user.id])).rows;

@@ -1,5 +1,45 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Home / Messages / Profile rebuilt to match the prototype (2026-12-08)
+
+The user said the live Home, Messages and Profile pages "didn't come out
+like the prototype". The prototype (Muse artifact `homework237`) was
+inspected and the port was rebuilt page-by-page against it:
+
+- **Home is role-specific now.** Seeker: search (filters instantly as you
+  type) + Ask HomeWork hint box + Jobs/Houses pills + feed + My
+  applications below the feed. Employer: Post a new job + Jobs you posted
+  (status controls, Edit/Delete) + Applications received. Landlord: List a
+  new house + Houses you listed with availability. Employer/landlord Home
+  has **no public browse feed** — that was the main visible difference.
+- **Messages is a conversation list + thread now** (avatar, name, last
+  message, time-ago; tap to open green/sand bubbles with a reply
+  composer; delete your own messages). The old flat list and the
+  "paste a user ID" form are gone. Conversations start from a listing
+  or an application, as in the prototype. No call button — the prototype
+  has none either.
+- **Profile matches the prototype**: photo header (name in caps, role ·
+  city · member since, email/phone, ID badge), edit form (name, phone,
+  town select, About me, ID-card checkbox, Save profile), My ratings &
+  reviews (with job titles), Saved listings with a red Remove button.
+  The old ratings bug is fixed — the page was reading the wrong field
+  names, so it always said "No ratings yet".
+- **Profile picture upload (new, at the user's request — the prototype
+  has only an initial-letter avatar):** pick a photo from the gallery on
+  the Profile tab; it is stored in the `listing-photos` bucket, shown on
+  Profile, on public profiles, in listing details and in Messages, with
+  the initial-letter circle as the fallback. Remove-photo is supported.
+  A Skills field was also added (comma-separated, shown as chips) — the
+  prototype has no dedicated skills field, only a bio placeholder.
+- **Listing detail matches the prototype:** photo first, Check-profile
+  button, Requirements & Conditions in a green-bordered box with
+  ID-required / clean-record chips, inline Apply (message box) and
+  Message boxes instead of pop-up prompts. Jobs carry a company name;
+  houses carry a type; both are set on the post form.
+- Tests: `npm test` now **49 checks, 0 failed** (was 43), including
+  avatar upload, skills/ID badge, company/flags/house-type, message
+  avatars and application seeker details.
+
 ## What is built and verified
 
 Portable app in `~/workspace/homework237-port/` (388 KB excluding node_modules):

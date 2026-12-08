@@ -131,12 +131,31 @@ async function main() {
     const profile = await req('GET', `/api/profile/${empId}`);
     check('employer profile shows the rating', profile.json.rating_avg === 5 && profile.json.rating_count === 1, JSON.stringify(profile.json));
 
+    // --- Profile picture, skills, ID badge (prototype parity) --------------
+    const avatarForm = new FormData();
+    avatarForm.append('skills', 'Plumbing, Driving');
+    avatarForm.append('hasIdCard', 'true');
+    avatarForm.append('avatar', new Blob([PNG], { type: 'image/png' }), 'avatar.png');
+    const avatar = await req('PATCH', '/api/profile', { token: seekToken, form: avatarForm });
+    check('seeker uploads a profile picture + skills + ID badge', avatar.status === 200 && !!avatar.json.avatar_url && avatar.json.skills === 'Plumbing, Driving' && avatar.json.has_id_card === true, JSON.stringify(avatar.json));
+    const seekProfile = await req('GET', `/api/profile/${seekId}`);
+    check('public profile returns the photo, skills and ID badge', seekProfile.json.avatar_url && seekProfile.json.skills === 'Plumbing, Driving' && seekProfile.json.has_id_card === true, JSON.stringify(seekProfile.json));
+
+    // --- Job with company + ID/clean-record flags, house with type ---------
+    const jobFlags = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Driver needed', description: 'Drive a delivery van.', company: 'Akwa Logistics', location: 'Akwa', city: 'Douala', pay_amount: '30000', pay_period: 'day', id_required: 'true', clean_record: 'true' }) });
+    check('job stores company + ID/clean-record flags', jobFlags.status === 201 && jobFlags.json.company === 'Akwa Logistics' && jobFlags.json.id_required === true && jobFlags.json.clean_record === true, JSON.stringify(jobFlags.json));
+    const houseType = await req('POST', '/api/houses', { token: landToken, form: photoForm({ title: 'Studio in Akwa', description: 'Small studio.', location: 'Akwa', city: 'Douala', price_amount: '45000', price_period: 'month', rooms: '1', house_type: 'Studio' }) });
+    check('house stores its type', houseType.status === 201 && houseType.json.house_type === 'Studio', JSON.stringify(houseType.json));
+
     // --- Messages + delete rules ------------------------------------------
     const msg = await req('POST', '/api/messages', { token: seekToken, body: { receiverId: empId, listingType: 'job', listingId: jobId, body: 'Hello, I applied for the plumbing job.' } });
     check('seeker messages the employer', msg.status === 201);
     const msgId = msg.json.id;
     const empInbox = await req('GET', '/api/messages', { token: empToken });
     check('employer sees the message', empInbox.json.items.length === 1);
+    check('message carries the sender avatar + name', empInbox.json.items[0].sender_name === 'Serge' && 'sender_avatar_url' in empInbox.json.items[0], JSON.stringify(empInbox.json.items[0]));
+    const empApps = await req('GET', '/api/applications', { token: empToken });
+    check('employer applications carry seeker city + ID badge', empApps.json.items.length >= 1 && empApps.json.items[0].seeker_city === 'Douala' && 'seeker_has_id_card' in empApps.json.items[0], JSON.stringify(empApps.json.items[0]));
     const empDeleteMsg = await req('DELETE', `/api/messages/${msgId}`, { token: empToken });
     check('employer cannot delete the seeker’s message (403)', empDeleteMsg.status === 403);
     const seekDeleteMsg = await req('DELETE', `/api/messages/${msgId}`, { token: seekToken });
@@ -146,9 +165,9 @@ async function main() {
     const taken = await req('PATCH', `/api/houses/${houseId}/status`, { token: landToken, body: { status: 'taken' } });
     check('landlord marks house taken', taken.json.status === 'taken');
     const houseFeed = await req('GET', '/api/houses');
-    check('taken house is hidden from the public feed', houseFeed.json.items.length === 0);
+    check('taken house is hidden from the public feed', !houseFeed.json.items.some(h => h.id === houseId));
     const myHouses = await req('GET', '/api/houses?mine=true', { token: landToken });
-    check('landlord still sees their own taken house', myHouses.json.items.length === 1);
+    check('landlord still sees their own taken house', myHouses.json.items.some(h => h.id === houseId));
 
     // Photo remove on edit.
     const noPhoto = await req('PATCH', `/api/houses/${houseId}`, { token: landToken, form: (() => { const fd = new FormData(); fd.append('removePhoto', 'true'); return fd; })() });
@@ -164,7 +183,7 @@ async function main() {
     const savedAfter = await req('GET', '/api/saved', { token: seekToken });
     check('deleting the job removed its saved copies', savedAfter.json.items.length === 0);
     const feedAfter = await req('GET', '/api/jobs');
-    check('deleted job is gone from the feed', feedAfter.json.items.length === 0);
+    check('deleted job is gone from the feed', !feedAfter.json.items.some(j => j.id === jobId));
 
     // Seeker withdraws an application (second job, to test the path).
     const job2 = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Painter needed', description: 'Paint two rooms.', location: 'Deïdo', city: 'Douala', pay_amount: '20000', pay_period: 'per job' }) });
@@ -177,7 +196,7 @@ async function main() {
     const adminNo = await req('GET', '/api/admin/overview', { token: seekToken });
     check('non-founder cannot open admin (403)', adminNo.status === 403);
     const admin = await req('GET', '/api/admin/overview', { token: ownerToken });
-    check('founder admin sees users, jobs, houses', admin.status === 200 && admin.json.users.length === 4 && admin.json.houses.length === 1, JSON.stringify(Object.keys(admin.json)));
+    check('founder admin sees users, jobs, houses', admin.status === 200 && admin.json.users.length === 4 && admin.json.houses.length >= 1, JSON.stringify(Object.keys(admin.json)));
     const contact = await req('POST', '/api/contact', { body: { name: 'Visitor', email: 'v@test.cm', message: 'How do I join?' } });
     check('contact form saves a message', contact.status === 201);
     const delContact = await req('DELETE', `/api/contact/${contact.json.id}`, { token: ownerToken });

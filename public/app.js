@@ -39,6 +39,32 @@ function fcfa(amount) {
   return n.toLocaleString('en-US') + ' FCFA';
 }
 
+/** "2 hours ago" style time — used on cards and in messages. */
+function timeAgo(value) {
+  const t = new Date(value || 0).getTime();
+  if (!t) return '';
+  const s = Math.floor((Date.now() - t) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+  if (s < 86400 * 7) return Math.floor(s / 86400) + ' d ago';
+  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** First initial of a name, for avatar circles. */
+function initialOf(name) {
+  const n = String(name || '?').trim();
+  return (n[0] || '?').toUpperCase();
+}
+
+/** Avatar circle: the user's photo when set, otherwise the first initial
+    in a green circle — exactly like the prototype's fallback. */
+function avatarHtml(name, photoUrl, cls) {
+  const c = 'avatar ' + (cls || '');
+  if (photoUrl) return '<img class="' + c + '" src="' + esc(photoUrl) + '" alt="">';
+  return '<span class="' + c + '" aria-hidden="true">' + esc(initialOf(name)) + '</span>';
+}
+
 /** Short toast message at the bottom of the screen. */
 let toastTimer = null;
 function toast(msg) {
@@ -66,12 +92,15 @@ const state = {
   saved: new Set(),    // "job:12" / "house:7" ids the user saved
   applications: [],    // the user's applications (seeker) or received ones
   messages: [],        // messages from GET /api/messages
-  feedFilter: 'all',   // all | job | house
+  feedFilter: 'job',   // job | house (seeker Jobs/Houses pills)
   feedShown: 9,        // how many feed cards are visible (Load more)
   feedQuery: '',
   roleChoice: null,    // 'work' | 'home', picked on the role screen
   currentListing: null,// { type: 'job'|'house', data } open in the detail view
   adminData: null,     // GET /api/admin/overview result
+  threadPartner: null, // { id, name, avatar_url } — open Messages thread
+  myJobs: [],          // employer's own jobs (Home)
+  myHouses: [],        // landlord's own houses (Home)
 };
 
 const OWNER_EMAIL = 'marcrodneyxx@gmail.com';
@@ -130,7 +159,7 @@ function toggleTheme() {
 
 /* ---------- view switching (no page reloads) ---------- */
 
-const VIEWS = ['landing', 'auth', 'role', 'app', 'detail', 'post', 'admin'];
+const VIEWS = ['landing', 'auth', 'role', 'app', 'detail', 'userprofile', 'post', 'admin'];
 function showView(name) {
   VIEWS.forEach(v => {
     const el = $('#view-' + v);
@@ -149,10 +178,19 @@ function showTab(tab) {
     if (panel) panel.classList.toggle('hidden', t !== tab);
   });
   $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  const titles = { home: 'HOME', profile: 'MY PROFILE', messages: 'MESSAGES', menu: 'MENU / SETTINGS' };
+  const titles = {
+    home: state.user && state.user.role === 'employer' ? 'YOUR JOBS & APPLICATIONS'
+      : state.user && state.user.role === 'landlord' ? 'YOUR HOUSES & AVAILABILITY'
+      : 'FIND WORK OR FIND A HOME',
+    profile: 'MY PROFILE', messages: 'MESSAGES', menu: 'MENU / SETTINGS',
+  };
   $('#dashTitle').textContent = titles[tab] || 'HOME';
+  $('#dashSub').textContent = tab === 'home' && (!state.user || state.user.role === 'seeker')
+    ? 'Near ' + (state.user && state.user.city ? state.user.city : 'Douala') + ' and across Cameroon — newest first'
+    : '';
+  if (tab === 'home') renderHome();
   if (tab === 'profile') loadProfileTab();
-  if (tab === 'messages') loadMessages();
+  if (tab === 'messages') loadConversations();
 }
 
 /* ---------- landing: health + live stats ---------- */
@@ -225,9 +263,15 @@ function updateAuthUI() {
   chip.classList.toggle('hidden', !loggedIn);
   if (loggedIn) {
     chip.textContent = 'Hi, ' + (state.user.name || state.user.email);
+    const pill = $('#rolePill');
+    const roleLabel = { seeker: 'JOB SEEKER', employer: 'EMPLOYER', landlord: 'LANDLORD' }[(state.user.role || 'seeker')] || 'JOB SEEKER';
+    pill.textContent = roleLabel;
+    pill.classList.remove('hidden');
     $('#menuRole').textContent = (state.user.role || 'seeker').toUpperCase();
     $('#menuEmail').textContent = state.user.email || '';
     $('#adminRow').classList.toggle('hidden', !isOwner());
+  } else {
+    $('#rolePill').classList.add('hidden');
   }
 }
 
@@ -264,7 +308,9 @@ async function loadFeed() {
   await loadSaved(); // refresh the saved markers after the feed loads
 }
 
-/** One listing card. Photo first, then title, pay/price, location, badge. */
+/** One listing card, like the prototype: photo first, title, status badge,
+    company, location + time-ago, FCFA pay/rent pill, Save toggle in the
+    footer. Tapping the card opens the detail view. */
 function listingCard(item, type) {
   const isJob = type === 'job';
   const id = item.id;
@@ -275,86 +321,150 @@ function listingCard(item, type) {
   const status = (item.status || 'available').toLowerCase();
   const photo = item.photo_url || item.photoUrl || item.photo || '';
   const saved = state.saved.has(type + ':' + id);
+  const company = isJob ? (item.company || item.employer_name || '') : (item.house_type || item.landlord_name || '');
 
   const card = document.createElement('article');
   card.className = 'listing-card';
+  card.tabIndex = 0;
   card.innerHTML =
     (photo
       ? '<img src="' + esc(photo) + '" alt="" loading="lazy">'
-      : '<div class="listing-photo-placeholder">NO PHOTO YET</div>') +
+      : '<div class="listing-photo-placeholder">' + (isJob ? '💼' : '🏠') + ' ' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</div>') +
     '<div class="listing-body">' +
       '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? 'JOB' : 'HOUSE') + '</span> ' +
       '<span class="badge badge-' + esc(status) + '">' + esc(status) + '</span>' +
       '<h3>' + esc(title) + '</h3>' +
-      '<p class="listing-price">' + esc(price) + (period ? ' <span class="dim">/ ' + esc(period) + '</span>' : '') + '</p>' +
-      '<p class="listing-meta">' + esc(location || 'Douala') + '</p>' +
-      (item.category ? '<p class="listing-meta">' + esc(item.category) + '</p>' : '') +
+      (company ? '<p class="listing-company">' + esc(company) + '</p>' : '') +
+      '<p class="listing-meta">' + esc(location || 'Douala') + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
+      '<p><span class="price-pill">' + esc(price) + (period ? ' / ' + esc(period) : '') + '</span></p>' +
+      (item.category && isJob ? '<p class="listing-meta">' + esc(item.category) + '</p>' : '') +
       (item.rooms != null && !isJob ? '<p class="listing-meta">' + esc(item.rooms) + ' room(s)</p>' : '') +
     '</div>' +
     '<div class="card-actions">' +
-      '<button type="button" class="btn btn-primary btn-view">VIEW</button>' +
       '<button type="button" class="btn btn-outline btn-save">' + (saved ? '★ SAVED' : '☆ SAVE') + '</button>' +
     '</div>';
-  card.querySelector('.btn-view').addEventListener('click', () => openDetail(type, item));
   card.querySelector('.btn-save').addEventListener('click', (ev) => {
     ev.stopPropagation();
     toggleSave(type, id);
   });
   card.addEventListener('click', () => openDetail(type, item));
+  card.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') openDetail(type, item); });
   return card;
 }
 
 function renderFeed() {
   const feed = $('#feed');
   feed.innerHTML = '';
-  let all = [];
-  if (state.feedFilter !== 'house') state.jobs.forEach(j => all.push({ type: 'job', data: j }));
-  if (state.feedFilter !== 'job') state.houses.forEach(h => all.push({ type: 'house', data: h }));
-  // Newest first when the API gives us a date.
-  all.sort((a, b) => new Date(b.data.created_at || 0) - new Date(a.data.created_at || 0));
+  // Seeker Home shows one feed at a time (Jobs or Houses pill), newest first.
+  const list = state.feedFilter === 'house' ? state.houses : state.jobs;
+  const type = state.feedFilter === 'house' ? 'house' : 'job';
+  const sorted = list.slice().sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+  const visible = sorted.slice(0, state.feedShown);
+  visible.forEach(item => feed.appendChild(listingCard(item, type)));
 
-  // Seekers see everything; employers/landlords also see the public feed,
-  // plus their own posts at the top of their Home tab (see renderOwnerHome).
-  const visible = all.slice(0, state.feedShown);
-  visible.forEach(entry => feed.appendChild(listingCard(entry.data, entry.type)));
-
-  if (!all.length) {
-    $('#feedStatus').textContent = state.feedQuery
-      ? 'No listings match "' + state.feedQuery + '" yet. Try a different search.'
-      : 'No listings yet — be the first to post one!';
-  } else if (all.length > state.feedShown) {
-    $('#feedStatus').textContent = 'Showing ' + visible.length + ' of ' + all.length + ' listings.';
+  if (!sorted.length) {
+    feed.innerHTML = '<div class="empty-state">' +
+      (state.feedQuery
+        ? '<p><strong>NO MATCHING ' + esc(type.toUpperCase()) + 'S YET</strong></p><p>Try a different search — a job, a quarter, or a budget.</p>'
+        : '<p><strong>NO ' + esc(type.toUpperCase()) + 'S POSTED YET…</strong></p><p>Check back soon — or be the first to post one.</p>') +
+      '</div>';
+    $('#feedStatus').textContent = '';
+    $('#loadMoreBtn').classList.add('hidden');
+  } else if (sorted.length > state.feedShown) {
+    $('#feedStatus').textContent = 'Showing ' + visible.length + ' of ' + sorted.length + ' listings.';
     $('#loadMoreBtn').classList.remove('hidden');
   } else {
-    $('#feedStatus').textContent = 'Showing all ' + all.length + ' listings.';
+    $('#feedStatus').textContent = 'Showing all ' + sorted.length + ' listings.';
     $('#loadMoreBtn').classList.add('hidden');
   }
-  renderOwnerHome();
 }
 
-/** Employer Home shows their jobs + applications; landlord Home shows houses. */
-function renderOwnerHome() {
-  const role = state.user && state.user.role;
-  const bar = $('#ownerPostBar');
-  if (role === 'employer' || role === 'landlord') {
-    bar.classList.remove('hidden');
-    const kind = role === 'employer' ? 'job' : 'house';
-    $('#newPostBtn').textContent = '+ POST A NEW ' + kind.toUpperCase();
-    $('#ownerPostNote').textContent = role === 'employer'
-      ? 'Your posted jobs appear below. Seekers apply; you accept or reject.'
-      : 'Your houses appear below, with their availability status.';
-    $('#newPostBtn').onclick = () => openPostForm(kind);
-  } else {
-    bar.classList.add('hidden');
-  }
-  // Applications received (employers) live under the feed.
-  const appsWrap = $('#employerApps');
-  if (role === 'employer') {
-    appsWrap.classList.remove('hidden');
+/** Home tab, role-specific like the prototype. */
+function renderHome() {
+  const role = state.user && state.user.role ? state.user.role : 'seeker';
+  $('#homeSeeker').classList.toggle('hidden', role !== 'seeker');
+  $('#homeEmployer').classList.toggle('hidden', role !== 'employer');
+  $('#homeLandlord').classList.toggle('hidden', role !== 'landlord');
+  if (role === 'seeker') {
+    renderFeed();
+    renderSeekerApplicationsHome();
+  } else if (role === 'employer') {
+    loadMyJobs();
     renderEmployerApplications();
-  } else {
-    appsWrap.classList.add('hidden');
+  } else if (role === 'landlord') {
+    loadMyHouses();
   }
+}
+
+/** Employer's own jobs, with status controls, edit and delete. */
+async function loadMyJobs() {
+  const list = $('#myJobsList');
+  try {
+    state.myJobs = itemsOf(await api('/api/jobs?mine=true'));
+  } catch (e) {
+    $('#myJobsStatus').textContent = 'Could not load your jobs: ' + e.message;
+    return;
+  }
+  list.innerHTML = '';
+  if (!state.myJobs.length) {
+    $('#myJobsStatus').textContent = 'You have not posted a job yet. Tap “Post a new job” above.';
+    return;
+  }
+  $('#myJobsStatus').textContent = state.myJobs.length + ' job(s) posted.';
+  state.myJobs.forEach(job => list.appendChild(myListingCard(job, 'job')));
+}
+
+/** Landlord's own houses, with their availability status. */
+async function loadMyHouses() {
+  const list = $('#myHousesList');
+  try {
+    state.myHouses = itemsOf(await api('/api/houses?mine=true'));
+  } catch (e) {
+    $('#myHousesStatus').textContent = 'Could not load your houses: ' + e.message;
+    return;
+  }
+  list.innerHTML = '';
+  if (!state.myHouses.length) {
+    $('#myHousesStatus').textContent = 'You have not listed a house yet. Tap “List a new house” above.';
+    return;
+  }
+  $('#myHousesStatus').textContent = state.myHouses.length + ' house(s) listed.';
+  state.myHouses.forEach(house => list.appendChild(myListingCard(house, 'house')));
+}
+
+/** A card for one of the owner's own listings, with status controls. */
+function myListingCard(item, type) {
+  const card = listingCard(item, type);
+  const controls = document.createElement('div');
+  controls.className = 'card-actions owner-controls';
+  const status = (item.status || 'available').toLowerCase();
+  ['available', 'reserved', 'taken'].forEach(s => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn ' + (s === status ? 'btn-primary' : 'btn-outline');
+    b.textContent = s.toUpperCase() + (s === 'taken' ? ' (HIDDEN)' : '');
+    b.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      try {
+        const path = type === 'job' ? '/api/jobs/' + item.id + '/status' : '/api/houses/' + item.id + '/status';
+        await api(path, { method: 'PATCH', body: { status: s } });
+        toast('Status updated to ' + s + (s === 'taken' ? ' — hidden from the public feed.' : '.'));
+        if (type === 'job') loadMyJobs(); else loadMyHouses();
+        loadFeed();
+      } catch (e) { toast('Could not update status: ' + e.message); }
+    });
+    controls.appendChild(b);
+  });
+  const editBtn = document.createElement('button');
+  editBtn.type = 'button'; editBtn.className = 'btn btn-outline'; editBtn.textContent = 'EDIT POST';
+  editBtn.addEventListener('click', (ev) => { ev.stopPropagation(); openPostForm(type, item); });
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button'; delBtn.className = 'btn btn-danger'; delBtn.textContent = 'DELETE POST';
+  delBtn.addEventListener('click', (ev) => { ev.stopPropagation(); deleteListing(type, item.id); });
+  controls.appendChild(editBtn);
+  controls.appendChild(delBtn);
+  card.appendChild(controls);
+  return card;
 }
 
 /* ---------- saved listings ---------- */
@@ -395,73 +505,20 @@ function renderFeedSavedOnly() {
     ...state.houses.map(h => ({ type: 'house', data: h })),
   ].filter(e => state.saved.has(e.type + ':' + e.data.id));
   if (!all.length) {
-    wrap.innerHTML = '<p class="dim">Nothing saved yet. Tap ☆ SAVE on any listing.</p>';
+    wrap.innerHTML = '<div class="empty-state"><p><strong>NOTHING SAVED YET</strong></p><p>Tap ☆ SAVE on any job or house to keep it here.</p></div>';
     return;
   }
-  all.forEach(e => wrap.appendChild(listingCard(e.data, e.type)));
-}
-
-/* ---------- Ask HomeWork — simple keyword helper (NOT a real AI model) ---------- */
-
-const ASK_GUIDANCE = [
-  { keys: ['apply', 'postuler', 'comment postuler', 'how do i apply', 'how to apply'],
-    answer: 'To apply: open a job, tap APPLY, write a short message about yourself, and send it. The employer will see your application and can accept or reject it. You never pay to apply — if anyone asks you for money to get a job, do not pay and report it.' },
-  { keys: ['pay', 'payment', 'mtn', 'orange money', 'payer', 'paiement'],
-    answer: 'Payments by MTN / Orange Money are coming later. Right now HomeWork237 does not take any payment — do not send money to anyone through the app. Agree on pay face to face and only after you have seen the job or the house.' },
-  { keys: ['scam', 'arnaque', 'fraud', 'cheat', 'cheated', 'safe', 'sécurité'],
-    answer: 'Stay safe: never pay before you have seen the house or met the employer. Check the poster\u2019s ratings and reviews, meet in a public place, and ask for the ID-card and clean-record checks listed on job posts. If a listing looks fake, do not apply — tell us through the Contact form.' },
-  { keys: ['account', 'compte', 'sign up', 'register', 'inscription', 'create account'],
-    answer: 'Create an account with your name, email and password, then pick your role: seeker, employer or landlord. Google and Facebook sign-in are not available yet — accounts are email + password for now.' },
-  { keys: ['house', 'maison', 'chambre', 'room', 'appartement', 'apartment', 'logement', 'louer'],
-    answer: 'To find a house: use the search bar with the quarter (e.g. Bonaberi) and your budget, e.g. “room under 50000 in Bonaberi”. Open a listing to see the photo first, then the price, conditions and the landlord\u2019s ratings.' },
-  { keys: ['job', 'work', 'travail', 'emploi', 'boulot'],
-    answer: 'To find work: search by the kind of work (e.g. plumber, driver, cleaner) and the quarter, e.g. “plumber in Douala”. Open a job to see the pay, the requirements and the employer\u2019s ratings, then apply.' },
-];
-
-function askHomeWork() {
-  const raw = $('#askInput').value.trim();
-  const box = $('#askAnswer');
-  if (!raw) { box.textContent = 'Type a question first — e.g. “plumber in Douala”.'; return; }
-  const q = raw.toLowerCase();
-
-  // 1) Price limit: "under 50000" / "moins de 50000" / "below 50000".
-  let maxPrice = null;
-  const priceMatch = q.match(/(?:under|below|moins de|<)\s*(\d+)/);
-  if (priceMatch) maxPrice = Number(priceMatch[1]);
-
-  // 2) Location words: match against the listing's location/city.
-  const all = [
-    ...state.jobs.map(j => ({ type: 'job', data: j })),
-    ...state.houses.map(h => ({ type: 'house', data: h })),
-  ];
-  const words = q.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 2);
-  const stopwords = new Set(['under', 'below', 'room', 'house', 'maison', 'chambre', 'with', 'pour', 'dans', 'find', 'trouver', 'need', 'want', 'veux', 'cherche']);
-  const keywords = words.filter(w => !stopwords.has(w) && !/^\d+$/.test(w));
-
-  const matches = all.filter(entry => {
-    const d = entry.data;
-    const hay = [d.title, d.description, d.category, d.location, d.city].join(' ').toLowerCase();
-    const amount = entry.type === 'job' ? Number(d.pay_amount) : Number(d.price_amount);
-    if (maxPrice != null && Number.isFinite(amount) && amount > maxPrice) return false;
-    if (!keywords.length) return maxPrice != null; // price-only search
-    return keywords.some(k => hay.includes(k));
-  }).slice(0, 5);
-
-  let answer = '';
-  if (matches.length) {
-    answer = 'Here is what I found for “' + raw + '”:\n' +
-      matches.map(m => {
-        const d = m.data;
-        const price = m.type === 'job' ? fcfa(d.pay_amount) : fcfa(d.price_amount);
-        return '• ' + (d.title || 'Untitled') + ' — ' + price + ' — ' + [d.location, d.city].filter(Boolean).join(', ');
-      }).join('\n') +
-      '\nTap a listing in the feed to see its photo, requirements and ratings.';
-  } else {
-    const guide = ASK_GUIDANCE.find(g => g.keys.some(k => q.includes(k)));
-    answer = guide ? guide.answer
-      : 'I could not find a listing for “' + raw + '” right now. Try a simpler search — a job (plumber, driver, cleaner), a place (Bonaberi, Akwa, Douala) or a budget (“room under 50000”). You can also ask how to apply, or how to stay safe from scams.';
-  }
-  box.textContent = answer;
+  all.forEach(e => {
+    const card = listingCard(e.data, e.type);
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'btn btn-danger'; remove.textContent = 'REMOVE FROM SAVED';
+    remove.addEventListener('click', (ev) => { ev.stopPropagation(); toggleSave(e.type, e.data.id); });
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    actions.appendChild(remove);
+    card.appendChild(actions);
+    wrap.appendChild(card);
+  });
 }
 
 /* ---------- post detail ---------- */
@@ -476,7 +533,12 @@ function posterNameOf(item) {
     item.employer_name || item.landlord_name || item.posted_by || 'Listing owner';
 }
 
-/** Open the detail view for one job or house. */
+/** Open the detail view for one job or house — like the prototype:
+    photo first, title + status, poster name with a "Check profile &
+    ratings" button, location/type/time, yellow FCFA pill, a
+    green-bordered Requirements & Conditions box (ID-required and
+    clean-record chips), description, then Apply / Message, or
+    "Manage your post" for the owner. */
 async function openDetail(type, item) {
   state.currentListing = { type, data: item };
   const isJob = type === 'job';
@@ -485,27 +547,41 @@ async function openDetail(type, item) {
   const status = (item.status || 'available').toLowerCase();
   const isMine = state.user && posterId && String(posterId) === String(state.user.id);
   const saved = state.saved.has(type + ':' + item.id);
+  const idRequired = item.id_required === true || item.id_required === 'true';
+  const cleanRecord = item.clean_record === true || item.clean_record === 'true';
 
   body.innerHTML =
     (item.photo_url
       ? '<img class="detail-photo" src="' + esc(item.photo_url) + '" alt="Photo of ' + esc(item.title || 'listing') + '">'
-      : '<div class="listing-photo-placeholder">NO PHOTO YET</div>') +
+      : '<div class="listing-photo-placeholder detail-photo-placeholder">' + (isJob ? '💼' : '🏠') + '</div>') +
     '<div class="detail-body">' +
       '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? 'JOB' : 'HOUSE') + '</span> ' +
       '<span class="badge badge-' + esc(status) + '">' + esc(status) + '</span>' +
       '<h2>' + esc(item.title || '(No title)') + '</h2>' +
-      '<p class="listing-price">' + esc(isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount)) +
-        ' <span class="dim">/ ' + esc(isJob ? (item.pay_period || '') : (item.price_period || '')) + '</span></p>' +
+      '<p><span class="price-pill">' + esc(isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount)) +
+        ' <span class="dim">/ ' + esc(isJob ? (item.pay_period || '') : (item.price_period || '')) + '</span></span></p>' +
       '<p><strong>LOCATION:</strong> ' + esc([item.location, item.city].filter(Boolean).join(', ') || 'Douala') + '</p>' +
-      (item.category ? '<p><strong>CATEGORY:</strong> ' + esc(item.category) + '</p>' : '') +
+      (isJob && item.company ? '<p><strong>COMPANY:</strong> ' + esc(item.company) + '</p>' : '') +
+      (isJob && item.category ? '<p><strong>CATEGORY:</strong> ' + esc(item.category) + '</p>' : '') +
+      (!isJob && item.house_type ? '<p><strong>TYPE:</strong> ' + esc(item.house_type) + '</p>' : '') +
       (item.rooms != null && !isJob ? '<p><strong>ROOMS:</strong> ' + esc(item.rooms) + '</p>' : '') +
+      '<p class="dim">' + esc(timeAgo(item.created_at)) + '</p>' +
       '<p>' + esc(item.description || '') + '</p>' +
-      '<h3>REQUIREMENTS &amp; CONDITIONS</h3>' +
-      '<p><strong>Requirements:</strong> ' + esc(item.requirements || 'Not specified.') + '</p>' +
-      '<p><strong>Conditions:</strong> ' + esc(item.conditions || 'Not specified.') + '</p>' +
-      (isJob ? '<p class="notice">Job posts on HomeWork237 include ID-card and clean-record checks where the employer requires them — see the requirements above.</p>' : '') +
+      '<div class="requirements-box">' +
+        '<h3>REQUIREMENTS &amp; CONDITIONS</h3>' +
+        (isJob ? '<p>' +
+          (idRequired ? '<span class="chip-req">🪪 ID REQUIRED</span> ' : '') +
+          (cleanRecord ? '<span class="chip-req">✔ CLEAN RECORD</span>' : '') +
+          ((!idRequired && !cleanRecord) ? '<span class="dim">No ID or clean-record check listed for this job.</span>' : '') +
+        '</p>' : '') +
+        '<p><strong>Requirements:</strong> ' + esc(item.requirements || 'Not specified.') + '</p>' +
+        '<p><strong>Conditions:</strong> ' + esc(item.conditions || 'Not specified.') + '</p>' +
+        (isJob ? '<p class="notice">Job posts on HomeWork237 include ID-card and clean-record checks where the employer requires them — see the chips above.</p>' : '') +
+      '</div>' +
       '<div id="posterBox"><p class="dim">Loading poster profile…</p></div>' +
       '<div class="detail-actions" id="detailActions"></div>' +
+      '<div id="applyBox"></div>' +
+      '<div id="messageBox"></div>' +
       '<div id="rateBox"></div>' +
     '</div>';
 
@@ -516,19 +592,20 @@ async function openDetail(type, item) {
     try {
       const profile = await api('/api/profile/' + encodeURIComponent(posterId));
       const p = profile.user || profile;
-      const ratings = profile.ratings || profile.reviews || p.ratings || p.reviews || [];
-      const stars = ratings.length
-        ? (ratings.reduce((s, r) => s + Number(r.stars || r.rating || 0), 0) / ratings.length).toFixed(1)
-        : null;
+      const ratings = profile.reviews || profile.ratings || p.reviews || p.ratings || [];
+      const avg = profile.rating_avg != null ? Number(profile.rating_avg)
+        : (ratings.length ? (ratings.reduce((s, r) => s + Number(r.stars || r.rating || 0), 0) / ratings.length) : null);
+      const count = profile.rating_count != null ? profile.rating_count : ratings.length;
       $('#posterBox').innerHTML =
         '<h3>POSTED BY</h3>' +
-        '<p><strong>' + esc(p.name || posterNameOf(item)) + '</strong> · ' + esc(p.city || item.city || 'Douala') + '</p>' +
+        '<div class="poster-row">' + avatarHtml(p.name, p.avatar_url || profile.avatar_url, 'avatar-md') +
+        '<div><p><strong>' + esc(p.name || posterNameOf(item)) + '</strong> · ' + esc(p.city || item.city || 'Douala') + '</p>' +
         (p.bio ? '<p>' + esc(p.bio) + '</p>' : '') +
-        '<p class="dim">Verification: ' + esc(p.verified ? 'verified account' : 'account not yet verified — check ratings and meet in person before paying anything.') + '</p>' +
-        (stars ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(Number(stars))) + '</span> ' + esc(stars) + ' / 5 from ' + ratings.length + ' review(s)</p>' : '<p class="dim">No ratings yet.</p>') +
-        ratings.slice(0, 3).map(r =>
-          '<div class="review"><span class="rating-stars">' + '★'.repeat(Number(r.stars || r.rating || 0)) + '</span> ' + esc(r.comment || '') + '</div>'
-        ).join('');
+        '<p class="dim">Verification: ' + esc(p.has_id_card || profile.has_id_card ? 'ID card verified' : 'account not yet verified — check ratings and meet in person before paying anything.') + '</p>' +
+        (avg ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5 from ' + count + ' review(s)</p>' : '<p class="dim">No ratings yet.</p>') +
+        '</div></div>' +
+        '<button class="btn btn-outline" type="button" id="checkProfileBtn">CHECK ' + esc((p.name || 'POSTER').toUpperCase()) + '’S PROFILE &amp; RATINGS</button>';
+      $('#checkProfileBtn').addEventListener('click', () => openUserProfile(posterId));
     } catch (e) {
       $('#posterBox').innerHTML = '<h3>POSTED BY</h3><p><strong>' + esc(posterNameOf(item)) + '</strong></p><p class="dim">Profile could not be loaded.</p>';
     }
@@ -546,7 +623,10 @@ async function openDetail(type, item) {
   };
 
   if (isMine) {
-    // Owner: edit, delete, change status.
+    // Owner: "Manage your post" — edit, delete, change status.
+    const h = document.createElement('h3');
+    h.textContent = 'MANAGE YOUR POST';
+    actions.before(h);
     addBtn('EDIT', 'btn-outline', () => openPostForm(type, item));
     addBtn('DELETE', 'btn-danger', () => deleteListing(type, item.id));
     const sel = document.createElement('select');
@@ -561,7 +641,7 @@ async function openDetail(type, item) {
     addBtn('UPDATE STATUS', 'btn-primary', async () => {
       try {
         const path = type === 'job' ? '/api/jobs/' + item.id + '/status' : '/api/houses/' + item.id + '/status';
-        await api(path, { method: 'PATCH', body: { status: sel.value } }); // PATCH /api/jobs|houses/:id/status
+        await api(path, { method: 'PATCH', body: { status: sel.value } });
         toast('Status updated to ' + sel.value + '.');
         await loadFeed();
         openDetail(type, Object.assign({}, item, { status: sel.value }));
@@ -569,19 +649,51 @@ async function openDetail(type, item) {
     });
   } else if (state.user) {
     addBtn(saved ? '★ SAVED' : '☆ SAVE', 'btn-outline', () => toggleSave(type, item.id).then(() => openDetail(type, item)));
+    // Apply — seeker only, with a message box (prototype: textarea + Send).
     if (isJob && state.user.role === 'seeker') {
-      addBtn('APPLY', 'btn-primary', () => applyToJob(item.id));
+      $('#applyBox').innerHTML =
+        '<h3>APPLY FOR THIS JOB</h3>' +
+        '<form id="applyForm" class="form">' +
+        '<label>YOUR MESSAGE TO THE EMPLOYER <textarea id="applyMessage" rows="3" placeholder="Tell the employer a little about yourself…"></textarea></label>' +
+        '<button class="btn btn-primary" type="submit">SEND APPLICATION</button>' +
+        '<p class="form-msg" id="applyMsg"></p></form>';
+      $('#applyForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        try {
+          await applyToJob(item.id, $('#applyMessage').value);
+          $('#applyMsg').textContent = 'Application sent! The employer will see it under their Home tab.';
+          $('#applyMsg').className = 'form-msg ok';
+          await loadApplications();
+        } catch (e) {
+          $('#applyMsg').textContent = 'Could not apply: ' + e.message;
+          $('#applyMsg').className = 'form-msg error';
+        }
+      });
     }
-    addBtn('MESSAGE', 'btn-primary', () => {
-      // Prefill the Messages tab with this poster, then switch to it.
+    // Message the poster — textarea + Send, straight from the listing.
+    $('#messageBox').innerHTML =
+      '<h3>MESSAGE ' + esc((posterNameOf(item) || 'THE POSTER').toUpperCase()) + '</h3>' +
+      '<form id="detailMsgForm" class="form">' +
+      '<label>YOUR MESSAGE <textarea id="detailMsgBody" rows="3" required placeholder="Hello, I am interested in your ' + (isJob ? 'job' : 'house') + ': ' + esc(item.title || '') + '."></textarea></label>' +
+      '<button class="btn btn-primary" type="submit">SEND MESSAGE</button>' +
+      '<p class="form-msg" id="detailMsg"></p></form>';
+    $('#detailMsgForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
       const pid = posterIdOf(item);
-      if (pid) $('#msgReceiverId').value = pid;
-      $('#msgBody').value = 'Hello, I am interested in your ' + (isJob ? 'job' : 'house') + ': ' + (item.title || '') + '.';
-      $('#msgBody').dataset.listingType = type;
-      $('#msgBody').dataset.listingId = item.id;
-      showView('app');
-      showTab('messages');
-      $('#msgBody').focus();
+      if (!pid) { $('#detailMsg').textContent = 'Could not find the poster to message.'; return; }
+      try {
+        await api('/api/messages', {
+          method: 'POST',
+          body: { receiverId: pid, listingType: type, listingId: item.id, body: $('#detailMsgBody').value.trim() },
+        });
+        $('#detailMsg').textContent = 'Message sent — find the conversation under Messages.';
+        $('#detailMsg').className = 'form-msg ok';
+        $('#detailMsgBody').value = '';
+        await loadMessages();
+      } catch (e) {
+        $('#detailMsg').textContent = 'Could not send: ' + e.message;
+        $('#detailMsg').className = 'form-msg error';
+      }
     });
     // Rating form (needs an application): POST /api/ratings.
     if (isJob) {
@@ -600,7 +712,7 @@ async function openDetail(type, item) {
           ev.preventDefault();
           const f = ev.target;
           try {
-            await api('/api/ratings', { // POST /api/ratings
+            await api('/api/ratings', {
               method: 'POST',
               body: {
                 applicationId: mine.id,
@@ -635,18 +747,14 @@ async function deleteListing(type, id) {
   }
 }
 
-/** POST /api/jobs/:id/apply — seekers apply to a job. */
-async function applyToJob(jobId) {
-  const message = window.prompt('Write a short message to the employer (optional):', '') || '';
-  try {
-    await api('/api/jobs/' + encodeURIComponent(jobId) + '/apply', {
-      method: 'POST', body: { message },
-    });
-    toast('Application sent! The employer will see it under their Home tab.');
-    await loadApplications();
-  } catch (e) {
-    toast('Could not apply: ' + e.message);
-  }
+/** POST /api/jobs/:id/apply — seekers apply to a job, with a message. */
+async function applyToJob(jobId, message) {
+  const res = await api('/api/jobs/' + encodeURIComponent(jobId) + '/apply', {
+    method: 'POST', body: { message: message || '' },
+  });
+  toast('Application sent! The employer will see it under their Home tab.');
+  await loadApplications();
+  return res;
 }
 
 /* ---------- post / edit form (multipart photo upload) ---------- */
@@ -668,9 +776,11 @@ function openPostForm(kind, existing) {
   const set = (id, v) => { const el = $(id); if (el) el.value = v == null ? '' : v; };
   set('#postTitle', existing ? existing.title : '');
   set('#postDescription', existing ? existing.description : '');
+  set('#postCompany', existing ? existing.company : '');
   set('#postCategory', existing ? existing.category : '');
   set('#postPayAmount', existing ? existing.pay_amount : '');
   set('#postPayPeriod', existing ? existing.pay_period : 'month');
+  set('#postHouseType', existing ? (existing.house_type || existing.type || '') : '');
   set('#postPriceAmount', existing ? existing.price_amount : '');
   set('#postPricePeriod', existing ? existing.price_period : 'month');
   set('#postRooms', existing ? existing.rooms : '');
@@ -678,6 +788,8 @@ function openPostForm(kind, existing) {
   set('#postCity', existing ? existing.city : 'Douala');
   set('#postRequirements', existing ? existing.requirements : '');
   set('#postConditions', existing ? existing.conditions : '');
+  $('#postIdRequired').checked = !!(existing && existing.id_required);
+  $('#postCleanRecord').checked = !!(existing && existing.clean_record);
   $('#postPhoto').value = '';
   $('#removePhoto').checked = false;
   const prev = $('#photoPreviewWrap');
@@ -701,10 +813,14 @@ function buildListingFormData(kind) {
   fd.append('requirements', formValue(f, 'requirements'));
   fd.append('conditions', formValue(f, 'conditions'));
   if (kind === 'job') {
+    fd.append('company', formValue(f, 'company'));
     fd.append('category', formValue(f, 'category'));
     fd.append('pay_amount', formValue(f, 'pay_amount'));
     fd.append('pay_period', formValue(f, 'pay_period'));
+    fd.append('id_required', $('#postIdRequired').checked ? 'true' : 'false');
+    fd.append('clean_record', $('#postCleanRecord').checked ? 'true' : 'false');
   } else {
+    fd.append('house_type', formValue(f, 'house_type'));
     fd.append('price_amount', formValue(f, 'price_amount'));
     fd.append('price_period', formValue(f, 'price_period'));
     fd.append('rooms', formValue(f, 'rooms'));
@@ -722,21 +838,20 @@ async function loadApplications() {
   try {
     state.applications = itemsOf(await api('/api/applications')); // GET /api/applications
   } catch (e) { state.applications = []; }
-  renderSeekerApplications();
+  renderSeekerApplicationsHome();
   renderEmployerApplications();
 }
 
-function renderSeekerApplications() {
-  const wrap = $('#seekerAppsWrap');
-  const list = $('#seekerAppsList');
+/** Seeker's applications, on Home below the feed — like the prototype. */
+function renderSeekerApplicationsHome() {
+  const wrap = $('#seekerAppsHome');
+  const list = $('#seekerAppsHomeList');
   if (!wrap || !list) return;
   const isSeeker = state.user && state.user.role === 'seeker';
   wrap.classList.toggle('hidden', !isSeeker);
   if (!isSeeker) return;
-  const mine = state.applications.filter(a =>
-    String(a.applicant_id || a.applicantId || a.user_id) === String(state.user.id) ||
-    !a.applicant_id); // when the API returns only my applications, show them all
-  if (!mine.length) { list.innerHTML = '<p class="dim">You have not applied to any job yet.</p>'; return; }
+  const mine = state.applications.filter(a => String(a.seeker_id || a.seekerId) === String(state.user.id));
+  if (!mine.length) { list.innerHTML = '<div class="empty-state"><p><strong>NO APPLICATIONS YET</strong></p><p>Apply to a job and it will show here, with its status.</p></div>'; return; }
   list.innerHTML = '';
   mine.forEach(a => {
     const row = document.createElement('div');
@@ -761,83 +876,186 @@ function renderSeekerApplications() {
   });
 }
 
+/** Applications received, on the employer Home — like the prototype:
+    applicant city, ID badge, average rating, bio, application message,
+    Accept/Reject, Message, View full profile, and a 1–5 star rating
+    form once the application is accepted. */
 function renderEmployerApplications() {
   const list = $('#employerAppsList');
   if (!list) return;
   const isEmployer = state.user && state.user.role === 'employer';
   if (!isEmployer) { list.innerHTML = ''; return; }
-  // Applications received = applications on my jobs.
-  const myJobIds = new Set(state.jobs
-    .filter(j => String(posterIdOf(j)) === String(state.user.id))
-    .map(j => String(j.id)));
-  const received = state.applications.filter(a => myJobIds.has(String(a.job_id || a.jobId || a.listing_id)));
-  const show = received.length ? received : []; // only show applications to my jobs
-  if (!show.length) { list.innerHTML = '<p class="dim">No applications received yet.</p>'; return; }
+  const received = state.applications.filter(a => String(a.employer_id) === String(state.user.id));
+  if (!received.length) { list.innerHTML = '<div class="empty-state"><p><strong>NO APPLICATIONS RECEIVED YET</strong></p><p>When a seeker applies to one of your jobs, their application shows here.</p></div>'; return; }
   list.innerHTML = '';
-  show.forEach(a => {
+  received.forEach(a => {
     const row = document.createElement('div');
     row.className = 'app-row';
+    const avg = a.seeker_rating_avg != null ? Number(a.seeker_rating_avg) : null;
     row.innerHTML =
-      '<strong>' + esc(a.applicant_name || a.applicantName || 'Applicant') + '</strong>' +
+      '<div class="poster-row">' + avatarHtml(a.seeker_name, a.seeker_avatar_url, 'avatar-md') +
+      '<div><strong>' + esc(a.seeker_name || a.applicant_name || 'Applicant') + '</strong>' +
       ' <span class="badge badge-' + esc((a.status || 'pending').toLowerCase()) + '">' + esc(a.status || 'pending') + '</span>' +
-      '<p class="dim">' + esc(a.message || '') + '</p>' +
+      '<p class="dim">' + esc(a.job_title || '') + ' · ' + esc(a.seeker_city || '') +
+      (a.seeker_has_id_card ? ' · <span class="id-badge">🪪 ID VERIFIED</span>' : '') +
+      (avg ? ' · <span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5' : '') + '</p>' +
+      (a.seeker_bio ? '<p>' + esc(a.seeker_bio) + '</p>' : '') +
+      '<p>' + esc(a.message || '') + '</p></div></div>' +
       '<div class="row-actions"></div>';
     const actions = row.querySelector('.row-actions');
-    [['ACCEPT', 'accepted', 'btn-primary'], ['REJECT', 'rejected', 'btn-outline']].forEach(([label, status, cls]) => {
+    const mkBtn = (label, cls, fn) => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label;
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', fn);
+      actions.appendChild(b);
+    };
+    if (a.status === 'pending') {
+      mkBtn('ACCEPT', 'btn-primary', async () => {
         try {
-          await api('/api/applications/' + encodeURIComponent(a.id) + '/status', { // PATCH /api/applications/:id/status
-            method: 'PATCH', body: { status },
-          });
-          toast('Application ' + status + '.');
+          await api('/api/applications/' + encodeURIComponent(a.id) + '/status', { method: 'PATCH', body: { status: 'accepted' } });
+          toast('Application accepted.');
           await loadApplications();
         } catch (e) { toast('Could not update: ' + e.message); }
       });
-      actions.appendChild(b);
-    });
+      mkBtn('REJECT', 'btn-outline', async () => {
+        try {
+          await api('/api/applications/' + encodeURIComponent(a.id) + '/status', { method: 'PATCH', body: { status: 'rejected' } });
+          toast('Application rejected.');
+          await loadApplications();
+        } catch (e) { toast('Could not update: ' + e.message); }
+      });
+    }
+    mkBtn('MESSAGE', 'btn-outline', () => openThread(a.seeker_id, a.seeker_name, a.seeker_avatar_url));
+    mkBtn('VIEW FULL PROFILE', 'btn-outline', () => openUserProfile(a.seeker_id));
+    // Rating form once accepted — the employer rates the worker.
+    if (a.status === 'accepted') {
+      const form = document.createElement('form');
+      form.className = 'form rate-inline';
+      form.innerHTML =
+        '<label> RATE THIS WORKER (1–5) <select name="stars"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>' +
+        '<label>COMMENT <input type="text" name="comment"></label>' +
+        '<button class="btn btn-primary" type="submit">SEND RATING</button>' +
+        '<p class="form-msg"></p>';
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const msgEl = form.querySelector('.form-msg');
+        try {
+          await api('/api/ratings', {
+            method: 'POST',
+            body: { applicationId: a.id, stars: Number(formValue(form, 'stars')), comment: formValue(form, 'comment') },
+          });
+          msgEl.textContent = 'Thank you — your rating was sent.';
+          msgEl.className = 'form-msg ok';
+        } catch (e) {
+          msgEl.textContent = 'Could not send rating: ' + e.message;
+          msgEl.className = 'form-msg error';
+        }
+      });
+      row.appendChild(form);
+    }
     list.appendChild(row);
   });
 }
 
 /* ---------- profile tab ---------- */
 
+/** Shared profile header HTML (own Profile tab and public profile view):
+    photo (or first-initial circle), name in caps, role · city · member
+    since, email and phone, skills chips, ID badge. */
+function profileHeaderHtml(p, opts) {
+  const o = opts || {};
+  const memberSince = p.created_at ? new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const skills = (p.skills || '').split(',').map(s => s.trim()).filter(Boolean);
+  return '<div class="profile-head">' +
+    avatarHtml(p.name, p.avatar_url, 'avatar-lg') +
+    '<div><h3>' + esc((p.name || '').toUpperCase()) + '</h3>' +
+    '<p>' + esc((p.role || 'seeker').toUpperCase()) + ' · ' + esc(p.city || 'Douala') +
+    (memberSince ? ' · MEMBER SINCE ' + esc(memberSince) : '') + '</p>' +
+    (o.showContact ? '<p>✉️ ' + esc(p.email || '') + (p.phone ? '<br>📞 ' + esc(p.phone) : '') + '</p>' : '') +
+    (p.has_id_card ? '<p><span class="id-badge">🪪 ID CARD VERIFIED</span></p>' : '<p class="dim">ID card not yet verified.</p>') +
+    (skills.length ? '<p class="skills">' + skills.map(s => '<span class="skill-chip">' + esc(s) + '</span>').join(' ') + '</p>' : '') +
+    (p.bio ? '<p>' + esc(p.bio) + '</p>' : '<p class="dim">No bio yet — add one below.</p>') +
+    '</div></div>';
+}
+
+/** Ratings & reviews HTML, from GET /api/profile/:id fields. */
+function ratingsHtml(profile) {
+  const ratings = profile.reviews || profile.ratings || [];
+  const avg = profile.rating_avg != null ? Number(profile.rating_avg)
+    : (ratings.length ? ratings.reduce((s, r) => s + Number(r.stars || r.rating || 0), 0) / ratings.length : null);
+  const count = profile.rating_count != null ? profile.rating_count : ratings.length;
+  let html = avg
+    ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5 from ' + count + ' review(s)</p>'
+    : '<p class="dim">No ratings yet — ratings appear here after a job or a tenancy.</p>';
+  html += ratings.slice(0, 5).map(r =>
+    '<div class="review"><span class="rating-stars">' + '★'.repeat(Number(r.stars || r.rating || 0)) + '</span> ' +
+    (r.job_title ? '<strong>' + esc(r.job_title) + '</strong> — ' : '') + esc(r.comment || '') +
+    '<br><span class="dim">Rated by ' + esc(r.rater_name || r.raterName || 'someone') + '</span></div>'
+  ).join('');
+  return html;
+}
+
 async function loadProfileTab() {
   if (!state.user) return;
   $('#pfName').value = state.user.name || '';
   $('#pfPhone').value = state.user.phone || '';
-  $('#pfCity').value = state.user.city || '';
+  $('#pfCity').value = state.user.city || 'Douala';
+  $('#pfSkills').value = state.user.skills || '';
   $('#pfBio').value = state.user.bio || '';
+  $('#pfIdCard').checked = !!state.user.has_id_card;
+  $('#avatarPreviewWrap').innerHTML = avatarHtml(state.user.name, state.user.avatar_url, 'avatar-lg');
   renderFeedSavedOnly();
   // My full profile incl. ratings/reviews — GET /api/profile/:id.
   const card = $('#profileCard');
   try {
     const profile = await api('/api/profile/' + encodeURIComponent(state.user.id));
     const p = profile.user || profile;
-    const ratings = profile.ratings || profile.reviews || p.ratings || p.reviews || [];
-    const avg = ratings.length
-      ? (ratings.reduce((s, r) => s + Number(r.stars || r.rating || 0), 0) / ratings.length).toFixed(1)
-      : null;
-    card.innerHTML =
-      '<h3>' + esc(p.name || state.user.name || '') + '</h3>' +
-      '<p><strong>ROLE:</strong> ' + esc((p.role || state.user.role || 'seeker').toUpperCase()) + ' · <strong>CITY:</strong> ' + esc(p.city || state.user.city || 'Douala') + '</p>' +
-      (p.bio ? '<p>' + esc(p.bio) + '</p>' : '<p class="dim">No bio yet — add one below.</p>') +
-      '<p class="dim">Verification: ' + esc(p.verified ? 'verified account' : 'not yet verified') + ' · Your phone number is private and never shown to other users.</p>' +
-      (avg ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(Number(avg))) + '</span> ' + esc(avg) + ' / 5 from ' + ratings.length + ' review(s)</p>' : '<p class="dim">No ratings yet.</p>') +
-      ratings.slice(0, 5).map(r =>
-        '<div class="review"><span class="rating-stars">' + '★'.repeat(Number(r.stars || r.rating || 0)) + '</span> ' + esc(r.comment || '') + '</div>'
-      ).join('');
+    const full = Object.assign({}, p, {
+      name: p.name || state.user.name, role: p.role || state.user.role,
+      city: p.city || state.user.city, email: state.user.email, phone: state.user.phone,
+      avatar_url: profile.avatar_url || p.avatar_url || state.user.avatar_url,
+      skills: profile.skills || p.skills || state.user.skills,
+      has_id_card: profile.has_id_card || p.has_id_card || state.user.has_id_card,
+      bio: profile.bio || p.bio || state.user.bio,
+      created_at: profile.created_at || p.created_at || state.user.created_at,
+    });
+    card.innerHTML = profileHeaderHtml(full, { showContact: true }) +
+      '<p class="dim">' + esc(profile.jobs_posted || 0) + ' job(s) posted · ' + esc(profile.houses_posted || 0) + ' house(s) listed · Your phone number is private and never shown to other users.</p>';
+    $('#profileRatings').innerHTML = ratingsHtml(profile);
   } catch (e) {
-    card.innerHTML = '<h3>' + esc(state.user.name || '') + '</h3><p class="dim">Could not load ratings: ' + esc(e.message) + '</p>';
+    card.innerHTML = profileHeaderHtml(state.user, { showContact: true }) +
+      '<p class="dim">Could not load ratings: ' + esc(e.message) + '</p>';
+    $('#profileRatings').innerHTML = '<p class="dim">Could not load ratings.</p>';
+  }
+}
+
+/** Public profile overlay — opened from a listing or an application. */
+let userProfileReturn = 'app';
+async function openUserProfile(userId, returnTo) {
+  userProfileReturn = returnTo || (state.currentListing ? 'detail' : 'app');
+  const card = $('#userProfileCard');
+  const ratingsEl = $('#userProfileRatings');
+  card.innerHTML = '<p class="dim">Loading profile…</p>';
+  ratingsEl.innerHTML = '';
+  showView('userprofile');
+  try {
+    const profile = await api('/api/profile/' + encodeURIComponent(userId));
+    card.innerHTML = profileHeaderHtml(profile, { showContact: false }) +
+      '<p class="dim">' + esc(profile.jobs_posted || 0) + ' job(s) posted · ' + esc(profile.houses_posted || 0) + ' house(s) listed</p>';
+    ratingsEl.innerHTML = '<h3>RATINGS &amp; REVIEWS</h3>' + ratingsHtml(profile);
+  } catch (e) {
+    card.innerHTML = '<p class="dim">Could not load this profile: ' + esc(e.message) + '</p>';
   }
 }
 
 /* ---------- messages ---------- */
 
-async function loadMessages() {
-  if (!state.user) return;
-  const list = $('#messagesList');
+/** Conversation list — like the prototype: one row per partner, grouped
+    by partner, sorted by latest message; avatar (photo or initial),
+    bold name, truncated last message, time-ago on the right. */
+async function loadConversations() {
+  showConversationsList();
+  const list = $('#conversationsList');
   try {
     state.messages = itemsOf(await api('/api/messages')); // GET /api/messages
   } catch (e) {
@@ -845,34 +1063,95 @@ async function loadMessages() {
     return;
   }
   if (!state.messages.length) {
-    list.innerHTML = '<p class="dim">No messages yet. Open a listing and tap MESSAGE to start one.</p>';
+    list.innerHTML = '<div class="empty-state"><p><strong>NO CONVERSATIONS YET</strong></p><p>Open any job or house and tap Message to start one.</p></div>';
     return;
   }
-  list.innerHTML = '';
+  // Group by the other person, newest message last per partner.
+  const byPartner = new Map();
   state.messages.forEach(m => {
     const mine = String(m.sender_id || m.senderId) === String(state.user.id);
-    const row = document.createElement('div');
-    row.className = 'msg' + (mine ? ' mine' : '');
+    const pid = mine ? (m.receiver_id || m.receiverId) : (m.sender_id || m.senderId);
+    const pname = mine ? (m.receiver_name || m.receiverName) : (m.sender_name || m.senderName);
+    const avatar = mine ? (m.receiver_avatar_url || m.receiverAvatarUrl) : (m.sender_avatar_url || m.senderAvatarUrl);
+    if (!byPartner.has(pid)) byPartner.set(pid, { id: pid, name: pname || 'Someone', avatar_url: avatar || null, last: m });
+    else byPartner.get(pid).last = m; // messages arrive oldest first
+  });
+  const convos = Array.from(byPartner.values())
+    .sort((a, b) => new Date(b.last.created_at || 0) - new Date(a.last.created_at || 0));
+  list.innerHTML = '';
+  convos.forEach(c => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'convo-row';
     row.innerHTML =
+      avatarHtml(c.name, c.avatar_url, 'avatar-md') +
+      '<span class="convo-text"><strong>' + esc(c.name) + '</strong>' +
+      '<span class="convo-last">' + esc(c.last.body || c.last.message || '') + '</span></span>' +
+      '<span class="convo-time dim">' + esc(timeAgo(c.last.created_at)) + '</span>';
+    row.addEventListener('click', () => openThread(c.id, c.name, c.avatar_url));
+    list.appendChild(row);
+  });
+}
+
+function showConversationsList() {
+  state.threadPartner = null;
+  $('#conversationsView').classList.remove('hidden');
+  $('#threadView').classList.add('hidden');
+}
+
+/** Thread view — bubbles, delete-own-message, reply composer. */
+async function openThread(partnerId, partnerName, partnerAvatar) {
+  state.threadPartner = { id: partnerId, name: partnerName || 'Someone', avatar_url: partnerAvatar || null };
+  $('#conversationsView').classList.add('hidden');
+  $('#threadView').classList.remove('hidden');
+  $('#threadPartnerName').textContent = state.threadPartner.name.toUpperCase();
+  showView('app');
+  showTab('messages');
+  // Make sure the thread view is visible even though showTab re-renders.
+  $('#conversationsView').classList.add('hidden');
+  $('#threadView').classList.remove('hidden');
+  await loadMessages();
+}
+
+async function loadMessages() {
+  if (!state.user) return;
+  const box = $('#threadMessages');
+  try {
+    state.messages = itemsOf(await api('/api/messages')); // GET /api/messages
+  } catch (e) {
+    box.innerHTML = '<p class="dim">Could not load messages: ' + esc(e.message) + '</p>';
+    return;
+  }
+  const partnerId = state.threadPartner && state.threadPartner.id;
+  const thread = partnerId
+    ? state.messages.filter(m => String(m.sender_id || m.senderId) === String(partnerId) || String(m.receiver_id || m.receiverId) === String(partnerId))
+    : state.messages;
+  if (!thread.length) {
+    box.innerHTML = '<div class="empty-state"><p><strong>NO MESSAGES YET</strong></p><p>Write the first message below.</p></div>';
+    return;
+  }
+  box.innerHTML = '';
+  thread.forEach(m => {
+    const mine = String(m.sender_id || m.senderId) === String(state.user.id);
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble' + (mine ? ' mine' : '');
+    bubble.innerHTML =
       '<p>' + esc(m.body || m.message || '') + '</p>' +
-      '<p class="msg-meta">' + esc(mine ? 'You' : (m.sender_name || m.senderName || 'Them')) +
-      ' · ' + esc(m.created_at || m.createdAt || '') + '</p>' +
-      (mine ? '<div class="msg-actions"></div>' : '');
+      '<p class="bubble-time">' + esc(timeAgo(m.created_at || m.createdAt)) + '</p>' +
+      (mine ? '<button type="button" class="bubble-delete">Delete</button>' : '');
     if (mine) {
-      const del = document.createElement('button');
-      del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'DELETE MY MESSAGE';
-      del.addEventListener('click', async () => {
+      bubble.querySelector('.bubble-delete').addEventListener('click', async () => {
         if (!window.confirm('Delete this message? This cannot be undone.')) return;
         try {
-          await api('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }); // DELETE /api/messages/:id
+          await api('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' });
           toast('Message deleted.');
           await loadMessages();
         } catch (e) { toast('Could not delete: ' + e.message); }
       });
-      row.querySelector('.msg-actions').appendChild(del);
     }
-    list.appendChild(row);
+    box.appendChild(bubble);
   });
+  box.scrollTop = box.scrollHeight;
 }
 
 /* ---------- owner admin ---------- */
@@ -1143,12 +1422,12 @@ function init() {
     }
   });
 
-  // Role choice after sign-up.
+  // Role choice after sign-up — Find Work or Find a Home first.
   $$('[data-role-choice]').forEach(btn => {
     btn.addEventListener('click', () => {
       state.roleChoice = btn.dataset.roleChoice;
-      state.feedFilter = 'all';
-      $$('.chip').forEach(c => c.classList.toggle('active', c.dataset.feedFilter === 'all'));
+      state.feedFilter = btn.dataset.roleChoice === 'home' ? 'house' : 'job';
+      $$('[data-feed-filter]').forEach(c => c.classList.toggle('active', c.dataset.feedFilter === state.feedFilter));
       showView('app'); showTab('home'); loadFeed(); loadApplications();
     });
   });
@@ -1156,13 +1435,18 @@ function init() {
   // Dashboard bottom tabs.
   $$('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
-  // Feed: search, filter, load more (client-side paging = endless scroll feel).
-  $('#searchBtn').addEventListener('click', () => {
-    state.feedQuery = $('#searchInput').value.trim();
-    loadFeed();
+  // Feed: live search (the feed filters instantly as you type, like the
+  // prototype), Jobs/Houses pills, load more.
+  let searchTimer = null;
+  $('#searchInput').addEventListener('input', (ev) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.feedQuery = ev.target.value.trim();
+      loadFeed();
+    }, 300);
   });
   $('#searchInput').addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') { ev.preventDefault(); state.feedQuery = ev.target.value.trim(); loadFeed(); }
+    if (ev.key === 'Enter') { ev.preventDefault(); clearTimeout(searchTimer); state.feedQuery = ev.target.value.trim(); loadFeed(); }
   });
   $$('[data-feed-filter]').forEach(chip => {
     chip.addEventListener('click', () => {
@@ -1176,56 +1460,69 @@ function init() {
     renderFeed();
   });
 
-  // Ask HomeWork helper.
-  $('#askBtn').addEventListener('click', askHomeWork);
-  $('#askInput').addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') { ev.preventDefault(); askHomeWork(); }
-  });
+  // Employer / landlord Home: post buttons.
+  $('#postJobBtn').addEventListener('click', () => openPostForm('job'));
+  $('#postHouseBtn').addEventListener('click', () => openPostForm('house'));
 
-  // Profile edit — PATCH /api/profile
+  // Profile edit — PATCH /api/profile (multipart: photo + fields).
   $('#profileForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const msg = $('#profileMsg');
     try {
-      const data = await api('/api/profile', {
-        method: 'PATCH',
-        body: {
-          name: $('#pfName').value.trim(),
-          phone: $('#pfPhone').value.trim(),
-          city: $('#pfCity').value.trim(),
-          bio: $('#pfBio').value.trim(),
-        },
-      });
+      const fd = new FormData();
+      fd.append('name', $('#pfName').value.trim());
+      fd.append('phone', $('#pfPhone').value.trim());
+      fd.append('city', $('#pfCity').value);
+      fd.append('bio', $('#pfBio').value.trim());
+      fd.append('skills', $('#pfSkills').value.trim());
+      fd.append('hasIdCard', $('#pfIdCard').checked ? 'true' : 'false');
+      const avatar = $('#avatarInput').files[0];
+      if (avatar) fd.append('avatar', avatar); // gallery photo for the profile picture
+      if ($('#removeAvatar').checked) fd.append('removeAvatar', 'true');
+      const data = await api('/api/profile', { method: 'PATCH', isForm: true, body: fd });
       state.user = data.user || data || state.user;
       updateAuthUI();
       msg.textContent = 'Profile saved.'; msg.className = 'form-msg ok';
+      $('#avatarInput').value = '';
+      $('#removeAvatar').checked = false;
       loadProfileTab();
     } catch (e) {
       msg.textContent = 'Could not save: ' + e.message; msg.className = 'form-msg error';
     }
   });
 
-  // Send a message — POST /api/messages
-  $('#messageForm').addEventListener('submit', async (ev) => {
+  // Profile photo preview as soon as a picture is picked.
+  $('#avatarInput').addEventListener('change', (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    $('#avatarPreviewWrap').innerHTML = '<img class="avatar avatar-lg" src="' + url + '" alt="New profile photo preview">';
+  });
+
+  // Messages thread: back to the conversation list, and reply composer.
+  $('#threadBackBtn').addEventListener('click', () => loadConversations());
+  $('#threadForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const msg = $('#messageMsg');
-    const bodyEl = $('#msgBody');
+    const msg = $('#threadMsg');
+    const input = $('#threadInput');
+    const partner = state.threadPartner;
+    if (!partner) { msg.textContent = 'Pick a conversation first.'; return; }
+    if (!input.value.trim()) return;
     try {
-      const payload = {
-        receiverId: $('#msgReceiverId').value.trim(),
-        body: bodyEl.value.trim(),
-      };
-      // Include the listing context when the message started from a listing.
-      if (bodyEl.dataset.listingType) payload.listingType = bodyEl.dataset.listingType;
-      if (bodyEl.dataset.listingId) payload.listingId = bodyEl.dataset.listingId;
-      await api('/api/messages', { method: 'POST', body: payload });
-      msg.textContent = 'Message sent.'; msg.className = 'form-msg ok';
-      bodyEl.value = '';
-      delete bodyEl.dataset.listingType; delete bodyEl.dataset.listingId;
+      await api('/api/messages', { method: 'POST', body: { receiverId: partner.id, body: input.value.trim() } });
+      input.value = '';
+      msg.textContent = '';
       await loadMessages();
     } catch (e) {
-      msg.textContent = 'Could not send: ' + e.message; msg.className = 'form-msg error';
+      msg.textContent = 'Could not send: ' + e.message;
+      msg.className = 'form-msg error';
     }
+  });
+
+  // Public profile overlay: back to where we came from.
+  $('#userProfileBackBtn').addEventListener('click', () => {
+    if (userProfileReturn === 'detail' && state.currentListing) openDetail(state.currentListing.type, state.currentListing.data);
+    else { showView('app'); showTab('home'); }
   });
 
   // Logout.

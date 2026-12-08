@@ -76,6 +76,9 @@ h2 { font-size: 1.4rem; border-left: 4px solid var(--accent); padding-left: 0.6r
 .topbar-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
 .topnav + .topbar-actions { margin-left: 0; }
 .user-chip { font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+/* Role pill in the header (prototype: Job seeker / Employer / Landlord). */
+.role-pill { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--border); border-radius: 999px; padding: 0.3rem 0.7rem; }
+@media (max-width: 640px) { .role-pill { display: none; } }
 
 /* thin Cameroon flag strip — green / red / yellow, sparing use only */
 .flag-strip { display: flex; height: 4px; }
@@ -85,7 +88,8 @@ h2 { font-size: 1.4rem; border-left: 4px solid var(--accent); padding-left: 0.6r
 .flag-strip span:nth-child(3) { background: var(--yellow); }
 
 /* ---------- layout ---------- */
-main { max-width: 1080px; margin: 0 auto; padding: 0 1rem 6rem; }
+/* Prototype: centred max-w-3xl column (768px). */
+main { max-width: 768px; margin: 0 auto; padding: 0 1rem 6rem; }
 .view { padding-top: 1rem; }
 .section { padding: 2rem 0 0.5rem; }
 .section-lead { font-size: 1.1rem; max-width: 640px; }
@@ -207,8 +211,20 @@ html[data-theme="dark"] .auth-tab.active { color: #0d1512; }
 
 /* ---------- dashboard / feed ---------- */
 .dash-head { padding-top: 0.5rem; }
-.search-row { display: flex; gap: 0.5rem; }
+.search-row { display: flex; gap: 0.5rem; align-items: center; }
 .search-row input { margin-top: 0; }
+.search-icon { font-size: 1.1rem; }
+/* Ask HomeWork — prototype: a sand hint box, not a separate chat.
+   Typing in the search above filters the feed instantly. */
+.ask-hint { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 1rem; margin: 0.9rem 0; }
+.ask-hint p { margin: 0.25rem 0 0; color: var(--dim); font-size: 0.95rem; }
+/* Honest empty states — dashed, like the prototype. */
+.empty-state { border: 2px dashed var(--border); border-radius: 14px; padding: 1.5rem 1rem; text-align: center; color: var(--dim); background: var(--surface); }
+.empty-state p { margin: 0.2rem 0; }
+.listing-company { font-weight: 700; margin: 0.2rem 0; }
+.price-pill { display: inline-block; background: #fff8e1; color: #7a5b00; border: 1px solid var(--yellow); font-weight: 800; border-radius: 999px; padding: 0.25rem 0.8rem; }
+html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
+.owner-controls { border-top: 1px dashed var(--border); margin-top: 0.5rem; padding-top: 0.75rem; }
 .feed-filter { display: flex; gap: 0.5rem; margin: 0.9rem 0; flex-wrap: wrap; }
 .ask-box { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; }
 .ask-box h3 { margin-top: 0; }
@@ -279,6 +295,54 @@ table.admin th { background: var(--surface-alt); text-transform: uppercase; font
 
 /* ---------- toast ---------- */
 .toast { position: fixed; left: 50%; bottom: 5rem; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 0.7rem 1.1rem; border-radius: 999px; font-weight: 700; z-index: 100; box-shadow: var(--shadow); max-width: 90vw; text-align: center; }
+
+/* ---------- profile ---------- */
+/* Avatar: photo in a circle, or the first initial in a green circle
+   (the prototype's fallback). */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: #fff;
+  font-weight: 800; font-size: 1.2rem; object-fit: cover; }
+html[data-theme="dark"] .avatar { color: #0d1512; }
+.avatar-lg { width: 64px; height: 64px; font-size: 1.6rem; }
+.avatar-md { width: 44px; height: 44px; }
+.profile-head { display: flex; gap: 1rem; align-items: flex-start; }
+.profile-head h3 { margin: 0 0 0.25rem; }
+.profile-head p { margin: 0.25rem 0; }
+.skills { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.skill-chip { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.8rem; border-radius: 999px; padding: 0.2rem 0.7rem; }
+.id-badge { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: 0.75rem; border-radius: 999px; padding: 0.2rem 0.6rem; }
+.avatar-edit { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.8rem; }
+.avatar-upload { display: inline-block; cursor: pointer; font-weight: 700; font-size: 0.85rem; color: var(--accent); border: 1px solid var(--accent); border-radius: 10px; padding: 0.5rem 0.9rem; margin-bottom: 0; }
+.avatar-upload input[type="file"] { display: none; }
+.rate-inline { display: grid; gap: 0.5rem; margin-top: 0.75rem; background: var(--surface-alt); border-radius: 10px; padding: 0.8rem; }
+.rate-inline label { margin-bottom: 0; }
+
+/* ---------- messages: conversation list + thread ---------- */
+.convo-row { display: flex; gap: 0.75rem; align-items: center; width: 100%; text-align: left; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 1rem; margin-bottom: 0.6rem; cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease; }
+.convo-row:hover { border-color: var(--accent); transform: translateY(-1px); }
+.convo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.convo-last { color: var(--dim); font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.convo-time { font-size: 0.8rem; flex-shrink: 0; }
+.thread { display: flex; flex-direction: column; gap: 0.6rem; margin: 1rem 0; }
+.bubble { max-width: 80%; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 14px; padding: 0.6rem 0.9rem; align-self: flex-start; }
+.bubble.mine { background: var(--accent-soft); align-self: flex-end; }
+.bubble p { margin: 0; }
+.bubble-time { font-size: 0.75rem; color: var(--dim); margin-top: 0.25rem !important; }
+.bubble-delete { background: none; border: none; padding: 0; font: inherit; font-size: 0.8rem; color: var(--red); cursor: pointer; margin-top: 0.25rem; }
+.thread-composer { display: flex; gap: 0.5rem; align-items: center; }
+.thread-composer input { margin-top: 0; }
+.thread-send { width: 48px; height: 48px; flex-shrink: 0; border-radius: 50% !important; padding: 0 !important; font-size: 1.2rem; }
+
+/* ---------- detail: requirements box, poster row ---------- */
+.requirements-box { border: 2px solid var(--accent); border-radius: 14px; padding: 1rem 1.1rem; margin: 1rem 0; }
+.requirements-box h3 { margin-top: 0; }
+.chip-req { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: 0.75rem; border-radius: 999px; padding: 0.25rem 0.7rem; margin-right: 0.4rem; }
+.poster-row { display: flex; gap: 0.75rem; align-items: flex-start; margin-bottom: 0.75rem; }
+.poster-row > div { flex: 1; min-width: 0; }
+.poster-row p { margin: 0.25rem 0; }
+.detail-photo-placeholder { height: 220px; display: flex; align-items: center; justify-content: center; font-size: 3rem; background: var(--surface-alt); color: var(--dim); }
 
 /* ---------- wider screens ---------- */
 @media (min-width: 640px) {

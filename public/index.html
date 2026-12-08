@@ -44,6 +44,7 @@
         <button class="btn btn-primary" type="button" data-nav="register">CREATE ACCOUNT</button>
       </span>
       <span id="userChip" class="user-chip hidden"></span>
+      <span id="rolePill" class="role-pill hidden"></span>
     </div>
   </header>
   <!-- thin Cameroon flag accent: green / red / yellow, used sparingly -->
@@ -206,60 +207,90 @@
         <p class="dim" id="dashSub"></p>
       </div>
 
-      <!-- HOME tab -->
+      <!-- HOME tab — role-specific, like the prototype:
+           seeker: search + Ask hint + Jobs/Houses feed + My applications
+           employer: Post a job + Jobs you posted + Applications received
+           landlord: List a house + Houses you listed (no public feed) -->
       <div id="tab-home" class="tab-panel">
-        <div class="search-row">
-          <input type="search" id="searchInput" placeholder="Search jobs or houses — try “plumber in Douala”…"
-            aria-label="Search jobs or houses">
-          <button class="btn btn-primary" type="button" id="searchBtn">SEARCH</button>
-        </div>
-        <div class="feed-filter" role="group" aria-label="Filter feed">
-          <button type="button" class="chip active" data-feed-filter="all">ALL</button>
-          <button type="button" class="chip" data-feed-filter="job">JOBS</button>
-          <button type="button" class="chip" data-feed-filter="house">HOUSES</button>
-        </div>
-
-        <!-- Ask HomeWork helper: simple keyword helper, NOT a real AI model -->
-        <div class="ask-box">
-          <h3>ASK HOMEWORK <span class="helper-tag">SIMPLE HELPER — NOT A REAL AI MODEL</span></h3>
-          <p class="dim">Ask in English, French or Pidgin — e.g. “plumber in Douala”, “room under 50000 in Bonaberi”, “how do I apply?”</p>
-          <div class="ask-row">
-            <input type="text" id="askInput" placeholder="Ask about jobs or houses…" aria-label="Ask HomeWork">
-            <button class="btn btn-outline" type="button" id="askBtn">ASK</button>
+        <!-- Seeker Home -->
+        <div id="homeSeeker">
+          <div class="search-row">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input type="search" id="searchInput" placeholder="Search: driver, Akwa, studio, 50000…"
+              aria-label="Search jobs or houses">
           </div>
-          <div id="askAnswer" class="ask-answer" role="status"></div>
+          <div class="ask-hint">
+            <strong>ASK HOMEWORK</strong>
+            <p>Type a job title, a quarter or a house type above and the feed filters instantly — in English, French or Pidgin.</p>
+          </div>
+          <div class="feed-filter" role="tablist" aria-label="Jobs or houses">
+            <button type="button" class="chip active" data-feed-filter="job" role="tab">JOBS</button>
+            <button type="button" class="chip" data-feed-filter="house" role="tab">HOUSES</button>
+          </div>
+          <div id="feed" class="feed" aria-live="polite"></div>
+          <p class="dim center" id="feedStatus">Loading listings…</p>
+          <button class="btn btn-outline btn-block hidden" type="button" id="loadMoreBtn">LOAD MORE</button>
+          <div id="seekerAppsHome" class="hidden">
+            <h3>MY APPLICATIONS</h3>
+            <div id="seekerAppsHomeList"></div>
+          </div>
         </div>
 
-        <div id="ownerPostBar" class="owner-bar hidden">
-          <button class="btn btn-primary" type="button" id="newPostBtn">+ POST A NEW LISTING</button>
-          <p class="dim" id="ownerPostNote"></p>
+        <!-- Employer Home -->
+        <div id="homeEmployer" class="hidden">
+          <button class="btn btn-primary btn-block btn-lg" type="button" id="postJobBtn">+ POST A NEW JOB</button>
+          <h3>JOBS YOU POSTED</h3>
+          <div id="myJobsList" class="feed"></div>
+          <p class="dim" id="myJobsStatus">Loading your jobs…</p>
+          <div id="employerApps">
+            <h3>APPLICATIONS RECEIVED</h3>
+            <div id="employerAppsList"></div>
+          </div>
         </div>
 
-        <div id="employerApps" class="hidden">
-          <h3>APPLICATIONS RECEIVED</h3>
-          <div id="employerAppsList"></div>
+        <!-- Landlord Home -->
+        <div id="homeLandlord" class="hidden">
+          <button class="btn btn-primary btn-block btn-lg" type="button" id="postHouseBtn">+ LIST A NEW HOUSE</button>
+          <h3>HOUSES YOU LISTED</h3>
+          <div id="myHousesList" class="feed"></div>
+          <p class="dim" id="myHousesStatus">Loading your houses…</p>
+          <p class="dim">A Taken house disappears from the public feed and comes back when you set it to Available again.</p>
         </div>
-
-        <div id="feed" class="feed" aria-live="polite"></div>
-        <p class="dim center" id="feedStatus">Loading listings…</p>
-        <button class="btn btn-outline btn-block hidden" type="button" id="loadMoreBtn">LOAD MORE</button>
       </div>
 
-      <!-- PROFILE tab -->
+      <!-- PROFILE tab — like the prototype: photo header, edit form,
+           ratings & reviews, saved listings -->
       <div id="tab-profile" class="tab-panel hidden">
         <div class="profile-card" id="profileCard"></div>
-        <form id="profileForm" class="form">
+        <form id="profileForm" class="form" enctype="multipart/form-data">
           <h3>EDIT MY PROFILE</h3>
+          <div class="avatar-edit">
+            <div id="avatarPreviewWrap"></div>
+            <label class="avatar-upload">CHANGE PROFILE PHOTO
+              <input type="file" id="avatarInput" name="avatar" accept="image/*">
+            </label>
+            <label class="check"><input type="checkbox" id="removeAvatar"> REMOVE CURRENT PHOTO</label>
+          </div>
           <label>FULL NAME <input type="text" name="name" id="pfName"></label>
           <label>PHONE <input type="tel" name="phone" id="pfPhone"></label>
-          <label>CITY <input type="text" name="city" id="pfCity"></label>
-          <label>BIO <textarea name="bio" id="pfBio" rows="3" placeholder="Tell people a little about yourself…"></textarea></label>
+          <label>TOWN
+            <select name="city" id="pfCity">
+              <option>Douala</option><option>Yaoundé</option><option>Bafoussam</option>
+              <option>Bamenda</option><option>Kribi</option><option>Garoua</option>
+              <option>Buea</option><option>Limbe</option><option>Nkongsamba</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label>SKILLS <input type="text" name="skills" id="pfSkills" placeholder="e.g. Plumbing, Driving, Cooking — separate with commas"></label>
+          <label>ABOUT ME <textarea name="bio" id="pfBio" rows="3" placeholder="Tell people about your skills, your shop, or the house you manage…"></textarea></label>
+          <label class="check"><input type="checkbox" id="pfIdCard" name="hasIdCard"> I HAVE A NATIONAL ID CARD</label>
+          <p class="dim">Employers see the ID badge — never your ID number or photo.</p>
           <button class="btn btn-primary" type="submit">SAVE PROFILE</button>
           <p class="form-msg" id="profileMsg" role="status"></p>
         </form>
-        <div id="seekerAppsWrap" class="hidden">
-          <h3>MY APPLICATIONS</h3>
-          <div id="seekerAppsList"></div>
+        <div id="profileRatingsWrap">
+          <h3>MY RATINGS &amp; REVIEWS</h3>
+          <div id="profileRatings"></div>
         </div>
         <div>
           <h3>SAVED LISTINGS</h3>
@@ -267,17 +298,25 @@
         </div>
       </div>
 
-      <!-- MESSAGES tab -->
+      <!-- MESSAGES tab — like the prototype: conversation list, then a
+           thread with bubbles and a reply composer. Conversations start
+           from a listing or an application — there is no compose button. -->
       <div id="tab-messages" class="tab-panel hidden">
-        <h3>MESSAGES</h3>
-        <p class="dim">Your phone number is never shown to other users. Messages are between you and the other person only.</p>
-        <form id="messageForm" class="form">
-          <label>START A MESSAGE — RECIPIENT USER ID <input type="text" id="msgReceiverId" placeholder="Paste the user ID from a listing owner"></label>
-          <label>MESSAGE <textarea id="msgBody" rows="3" required placeholder="Hello, I'm interested in your listing…"></textarea></label>
-          <button class="btn btn-primary" type="submit">SEND MESSAGE</button>
-          <p class="form-msg" id="messageMsg" role="status"></p>
-        </form>
-        <div id="messagesList"></div>
+        <div id="conversationsView">
+          <h3>MESSAGES</h3>
+          <p class="dim">Talk directly with employers, landlords and applicants — no agent in the middle.</p>
+          <div id="conversationsList"></div>
+        </div>
+        <div id="threadView" class="hidden">
+          <button class="btn btn-ghost" type="button" id="threadBackBtn">← ALL MESSAGES</button>
+          <h3 id="threadPartnerName"></h3>
+          <div id="threadMessages" class="thread"></div>
+          <form id="threadForm" class="thread-composer">
+            <input type="text" id="threadInput" placeholder="Write a message…" aria-label="Write a message" autocomplete="off">
+            <button class="btn btn-primary thread-send" type="submit" aria-label="Send message">➤</button>
+          </form>
+          <p class="form-msg" id="threadMsg" role="status"></p>
+        </div>
       </div>
 
       <!-- MENU / SETTINGS tab -->
@@ -308,6 +347,13 @@
       <article id="detailBody" class="detail"></article>
     </section>
 
+    <!-- ================= 7. PUBLIC PROFILE (from a listing / application) ================= -->
+    <section id="view-userprofile" class="view hidden">
+      <button class="btn btn-ghost" type="button" id="userProfileBackBtn">← BACK</button>
+      <div class="profile-card" id="userProfileCard"></div>
+      <div id="userProfileRatings"></div>
+    </section>
+
     <!-- ================= 6. POST / EDIT FORM ================= -->
     <section id="view-post" class="view hidden">
       <button class="btn btn-ghost" type="button" data-nav="app">← BACK</button>
@@ -323,6 +369,7 @@
         <label>TITLE <input type="text" name="title" id="postTitle" required></label>
         <label>DESCRIPTION <textarea name="description" id="postDescription" rows="4" required></textarea></label>
         <div id="jobFields">
+          <label>COMPANY / BUSINESS NAME <input type="text" name="company" id="postCompany" placeholder="e.g. Akwa Plumbing Services"></label>
           <label>CATEGORY <input type="text" name="category" id="postCategory" placeholder="e.g. Plumbing, Cleaning, Driving"></label>
           <label>PAY AMOUNT (FCFA) <input type="number" name="pay_amount" id="postPayAmount" min="0" step="1"></label>
           <label>PAY PERIOD
@@ -333,8 +380,17 @@
               <option value="once">one-time</option>
             </select>
           </label>
+          <label class="check"><input type="checkbox" id="postIdRequired" name="id_required"> ID CARD REQUIRED</label>
+          <label class="check"><input type="checkbox" id="postCleanRecord" name="clean_record"> CLEAN RECORD REQUIRED</label>
         </div>
         <div id="houseFields" class="hidden">
+          <label>HOUSE TYPE
+            <select name="house_type" id="postHouseType">
+              <option value="">— choose a type —</option>
+              <option>Room</option><option>Studio</option><option>Apartment</option>
+              <option>House</option><option>Shop / Office</option>
+            </select>
+          </label>
           <label>PRICE AMOUNT (FCFA) <input type="number" name="price_amount" id="postPriceAmount" min="0" step="1"></label>
           <label>PRICE PERIOD
             <select name="price_period" id="postPricePeriod">
