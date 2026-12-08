@@ -266,6 +266,47 @@ async function main() {
     const askFairFr = await req('POST', '/api/ask', { token: seekToken, body: { question: "Est-ce que 25 000 FCFA c'est juste pour un plombier à Douala ?" } });
     check('Ask advisor judges a fair price in French', askFairFr.json.intent === 'fair-price' && askFairFr.json.answer.includes('25,000'), JSON.stringify(askFairFr.json));
 
+    // --- Ask HomeWork AI talks like a real AI, not a canned prompt bot ---
+    // Founder's complaint (2026-12-08): it "just gives the same response
+    // every time" and does not answer basic things like "how are you?".
+    const askHi = await req('POST', '/api/ask', { token: seekToken, body: { question: 'hello' } });
+    check('Ask AI answers a greeting naturally, not with a no-listings line', askHi.json.intent === 'chat' && /Ask HomeWork AI/i.test(askHi.json.answer) && !/found no|no .* matching/i.test(askHi.json.answer), JSON.stringify(askHi.json));
+    const askHow = await req('POST', '/api/ask', { token: seekToken, body: { question: 'how are you?' } });
+    check('Ask AI answers "how are you?" like a conversation', askHow.json.intent === 'chat' && /doing well|all good|great/i.test(askHow.json.answer) && !/found no/i.test(askHow.json.answer), JSON.stringify(askHow.json));
+    const askHow2 = await req('POST', '/api/ask', { token: seekToken, body: { question: 'how are you?', history: [{ role: 'user', text: 'how are you?' }, { role: 'assistant', text: 'I am doing well.' }] } });
+    check('Ask AI varies its replies in one conversation (not the same line twice)', askHow2.json.intent === 'chat' && askHow2.json.answer !== askHow.json.answer, JSON.stringify(askHow2.json));
+    const askWho = await req('POST', '/api/ask', { token: seekToken, body: { question: 'who are you?' } });
+    check('Ask AI says it is an AI, not a person', askWho.json.intent === 'chat' && /not a (person|human)|AI advisor/i.test(askWho.json.answer), JSON.stringify(askWho.json));
+    const askDo = await req('POST', '/api/ask', { token: seekToken, body: { question: 'what can you do?' } });
+    check('Ask AI explains what it can do', askDo.json.intent === 'chat' && /live (jobs|listings)/i.test(askDo.json.answer), JSON.stringify(askDo.json));
+    const askThanks = await req('POST', '/api/ask', { token: seekToken, body: { question: 'thank you' } });
+    check('Ask AI answers "thank you" naturally', askThanks.json.intent === 'chat' && /welcome|anytime|pleasure/i.test(askThanks.json.answer), JSON.stringify(askThanks.json));
+    const askBye = await req('POST', '/api/ask', { token: seekToken, body: { question: 'bye' } });
+    check('Ask AI says goodbye naturally', askBye.json.intent === 'chat' && /goodbye|bye|see you/i.test(askBye.json.answer), JSON.stringify(askBye.json));
+    const askFrHi = await req('POST', '/api/ask', { token: seekToken, body: { question: 'bonjour' } });
+    check('Ask AI greets in French', askFrHi.json.intent === 'chat' && askFrHi.json.lang === 'fr' && /Bonjour|Salut/i.test(askFrHi.json.answer), JSON.stringify(askFrHi.json));
+    const askPiHow = await req('POST', '/api/ask', { token: seekToken, body: { question: 'how you dey?' } });
+    check('Ask AI answers "how you dey?" in Pidgin', askPiHow.json.intent === 'chat' && askPiHow.json.lang === 'pidgin', JSON.stringify(askPiHow.json));
+    const askName = await req('POST', '/api/ask', { token: seekToken, body: { question: 'my name is Daniel' } });
+    check('Ask AI remembers and uses your name', askName.json.intent === 'chat' && /Daniel/.test(askName.json.answer), JSON.stringify(askName.json));
+    const askJoke = await req('POST', '/api/ask', { token: seekToken, body: { question: 'tell me a joke' } });
+    check('Ask AI tells a joke', askJoke.json.intent === 'chat' && /plumber|landlord/i.test(askJoke.json.answer), JSON.stringify(askJoke.json));
+    const askHelloJob = await req('POST', '/api/ask', { token: seekToken, body: { question: 'hello, I need a plumber in Douala' } });
+    check('greeting + a real question still finds the live job', askHelloJob.json.jobs.length === 1 && askHelloJob.json.jobs[0].title.includes('Plumber'), JSON.stringify(askHelloJob.json));
+    const askYes = await req('POST', '/api/ask', { token: seekToken, body: { question: 'yes', history: [{ role: 'user', text: 'plumber in Douala' }, { role: 'assistant', text: 'Found the plumber job.' }] } });
+    check('"yes" after a topic follows through to that topic', askYes.json.jobs.length === 1 && askYes.json.jobs[0].title.includes('Plumber'), JSON.stringify(askYes.json));
+    const askClarify = await req('POST', '/api/ask', { token: seekToken, body: { question: 'driver in Kribi' } });
+    check('no match asks a clarifying question instead of only repeating itself', askClarify.json.intent === 'search' && askClarify.json.jobs.length === 0 && /\?/.test(askClarify.json.answer) && /another town/i.test(askClarify.json.answer), JSON.stringify(askClarify.json));
+    const askHouseQ = await req('POST', '/api/ask', { token: seekToken, body: { question: 'how much is a house in Yaoundé?' } });
+    check('Ask AI answers a house-price question from live listings only (no invented Yaoundé price)', askHouseQ.json.intent === 'search' && !/120,000/.test(askHouseQ.json.answer) && /another town/i.test(askHouseQ.json.answer), JSON.stringify(askHouseQ.json));
+    check('"how much is a house in Yaoundé?" is answered in English, not Pidgin', askHouseQ.json.lang === 'en', JSON.stringify(askHouseQ.json));
+    const askJobsDouala = await req('POST', '/api/ask', { token: seekToken, body: { question: 'what jobs are in Douala?' } });
+    check('"what jobs are in Douala?" finds the live jobs (generic kind words match)', askJobsDouala.json.jobs.length === 1 && askJobsDouala.json.jobs[0].title.includes('Plumber'), JSON.stringify(askJobsDouala.json));
+    const askThanksAfterCity = await req('POST', '/api/ask', { token: seekToken, body: { question: 'thank you', history: [{ role: 'user', text: 'how much is a house in Yaoundé?' }, { role: 'assistant', text: 'No matching listings in Yaoundé.' }] } });
+    check('small talk after a place question is still chat, not a listing from that place', askThanksAfterCity.json.intent === 'chat' && askThanksAfterCity.json.jobs.length === 0 && askThanksAfterCity.json.houses.length === 0, JSON.stringify(askThanksAfterCity.json));
+    const askWhoAfterCity = await req('POST', '/api/ask', { token: seekToken, body: { question: 'who are you?', history: [{ role: 'user', text: 'room in Bonabéri' }, { role: 'assistant', text: 'Found the room.' }] } });
+    check('"who are you?" after a listing question still answers as the AI', askWhoAfterCity.json.intent === 'chat' && /not a (person|human)/i.test(askWhoAfterCity.json.answer), JSON.stringify(askWhoAfterCity.json));
+
     // --- ID-card number: hashed, last-4 only, never in plain text --------
     // LOOSE check, by the founder's decision (2026-12-08): there is no
     // single CNI format, so any number that looks plausibly like an ID

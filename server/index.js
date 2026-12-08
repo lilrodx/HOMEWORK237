@@ -280,28 +280,52 @@ const ASK_WORDS = {
   wok: 'job', haus: 'house', rum: 'room', moni: 'pay', plomba: 'plumber',
   draiva: 'driver', kuk: 'cook', techa: 'teacher', kliner: 'cleaner', sekuriti: 'security',
 };
-const ASK_STOPWORDS = new Set(['a', 'an', 'the', 'i', 'me', 'my', 'please', 'svp', 'abeg', 'na', 'for', 'in', 'à', 'a', 'de', 'du', 'des', 'le', 'la', 'les', 'un', 'une', 'je', 'cherche', 'veux', 'need', 'want', 'looking', 'find', 'finds', 'finda', 'get', 'gimme', 'give', 'show', 'any', 'some', 'there', 'is', 'are', 'to', 'of', 'with', 'near', 'around', 'dans', 'sur', 'et', 'ou', 'qui', 'quoi', 'comment', 'where', 'when', 'how', 'much', 'combien']);
+const ASK_STOPWORDS = new Set(['a', 'an', 'the', 'i', 'me', 'my', 'please', 'svp', 'abeg', 'na', 'for', 'in', 'à', 'a', 'de', 'du', 'des', 'le', 'la', 'les', 'un', 'une', 'je', 'cherche', 'veux', 'need', 'want', 'looking', 'find', 'finds', 'finda', 'get', 'gimme', 'give', 'show', 'any', 'some', 'there', 'is', 'are', 'to', 'of', 'with', 'near', 'around', 'dans', 'sur', 'et', 'ou', 'qui', 'quoi', 'comment', 'where', 'when', 'how', 'much', 'combien', 'what', 'which', 'list', 'lists', 'all', 'here']);
 function askTerms(raw) {
   const norm = String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
   return norm.split(/\s+/).filter(Boolean).map((w) => ASK_WORDS[w] || w).filter((w) => !ASK_STOPWORDS.has(w) && w.length > 1);
 }
 const ASK_LOCATIONS = new Set(['douala', 'yaounde', 'bafoussam', 'bamenda', 'kribi', 'garoua', 'buea', 'limbe', 'nkongsamba', 'akwa', 'bonaberi', 'deido', 'ndogbong', 'makepe', 'village', 'bonanjo', 'newbell']);
-function askScore(row, terms) {
-  const hay = { title: String(row.title || '').toLowerCase(), cat: String(row.category || row.house_type || '').toLowerCase(), desc: String(row.description || '').toLowerCase(), loc: String((row.location || '') + ' ' + (row.city || '')).toLowerCase() };
+// Generic kind words ("jobs", "houses") match no listing field on their
+// own, so "what jobs are in Douala?" used to find nothing at all. They now
+// score for listings of that kind, and do not count as content terms.
+const ASK_KIND_JOB = new Set(['job', 'jobs', 'work', 'wok', 'emploi', 'travail']);
+const ASK_KIND_HOUSE = new Set(['house', 'houses', 'haus', 'home', 'logement', 'maison']);
+// Accent-insensitive compare, so a listing in "Yaoundé" matches the term
+// "yaounde" (and the "not in Yaoundé" note is not wrongly shown).
+function askNorm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function cityMatches(row, city) {
+  if (!city) return true;
+  return askNorm(row.city || '').includes(city) || askNorm(row.location || '').includes(city);
+}
+function askScore(row, terms, kind) {
+  const hay = { title: askNorm(row.title), cat: askNorm(row.category || row.house_type || ''), desc: askNorm(row.description), loc: askNorm((row.location || '') + ' ' + (row.city || '')) };
   let score = 0, content = 0;
   for (const t of terms) {
     let s = 0;
+    if (kind === 'job' && ASK_KIND_JOB.has(t)) s += 2;
+    if (kind === 'house' && ASK_KIND_HOUSE.has(t)) s += 2;
     if (hay.title.includes(t)) s += 3;
     if (hay.cat.includes(t)) s += 2;
     if (hay.desc.includes(t)) s += 1;
     if (hay.loc.includes(t)) s += 2;
     score += s;
-    if (!ASK_LOCATIONS.has(t)) content += s;
+    if (!ASK_LOCATIONS.has(t) && !ASK_KIND_JOB.has(t) && !ASK_KIND_HOUSE.has(t)) content += s;
   }
   // A place name alone must not match everything in that town: if the
   // question has a real job/house word, the listing must match that word.
-  const hasContentTerm = terms.some((t) => !ASK_LOCATIONS.has(t));
+  const hasContentTerm = terms.some((t) => !ASK_LOCATIONS.has(t) && !ASK_KIND_JOB.has(t) && !ASK_KIND_HOUSE.has(t));
   if (hasContentTerm && content === 0) return 0;
+  // And a question made only of a kind word + a place ("house in
+  // Yaoundé?") must only match listings in that place — a Douala house
+  // is not an answer to a Yaoundé question. (A follow-up with a real
+  // content word, like "what about in Yaoundé?" after plumbing, keeps
+  // the old behaviour: the nearest match returns with a plain note
+  // saying it is not in that town.)
+  if (!hasContentTerm) {
+    const locTerms = terms.filter((t) => ASK_LOCATIONS.has(t));
+    if (locTerms.length && !locTerms.some((t) => hay.loc.includes(t))) return 0;
+  }
   return score;
 }
 function askPriceSummary(rows, field) {
@@ -325,9 +349,13 @@ const ASK_SCAM = 'Stay safe: never pay before you have seen the job or the house
 const KB = require('./knowledge');
 
 function detectAskLang(raw) {
-  const t = ' ' + String(raw || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') + ' ';
-  const frWords = [' je ', ' cherche ', ' veux ', ' combien ', ' salaire ', ' loyer ', ' maison ', ' chambre ', ' appartement ', ' travail ', ' emploi ', ' logement ', ' est-ce ', ' comment ', ' pourquoi ', ' pour ', ' dans ', ' avec ', ' quel ', ' quelle ', ' pouvez ', ' aide ', ' moi ', ' ecris ', ' redige ', ' arnaque ', ' avantages ', ' inconvenients ', ' plombier ', ' chauffeur ', ' cuisinier ', ' macon ', ' tailleur ', ' menage ', ' bonjour '];
-  const piWords = [' abeg ', ' na ', ' dey ', ' wok ', ' haus ', ' moni ', ' plomba ', ' draiva ', ' kuk ', ' techa ', ' kliner ', ' sekuriti ', ' finda ', ' gimme ', ' how much ', ' wey ', ' fit ', ' small ', ' tori ', ' weti '];
+  // Punctuation is stripped first, so "how you dey?" still matches " dey "
+  // and "est-ce que" still matches as " est ce ".
+  const t = ' ' + String(raw || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const frWords = [' je ', ' cherche ', ' veux ', ' combien ', ' salaire ', ' loyer ', ' maison ', ' chambre ', ' appartement ', ' travail ', ' emploi ', ' logement ', ' est ce ', ' comment ', ' pourquoi ', ' pour ', ' dans ', ' avec ', ' quel ', ' quelle ', ' pouvez ', ' aide ', ' moi ', ' ecris ', ' redige ', ' arnaque ', ' avantages ', ' inconvenients ', ' plombier ', ' chauffeur ', ' cuisinier ', ' macon ', ' tailleur ', ' menage ', ' bonjour '];
+  // "how much" is plain English too, so it must not force Pidgin: a
+  // question like "how much is a house in Yaoundé?" is English.
+  const piWords = [' abeg ', ' na ', ' dey ', ' wok ', ' haus ', ' moni ', ' plomba ', ' draiva ', ' kuk ', ' techa ', ' kliner ', ' sekuriti ', ' finda ', ' gimme ', ' wey ', ' fit ', ' small ', ' tori ', ' weti '];
   const fr = frWords.filter((w) => t.includes(w)).length;
   const pi = piWords.filter((w) => t.includes(w)).length;
   if (fr > pi && fr > 0) return 'fr';
@@ -480,6 +508,284 @@ function guidanceText(kind, lang) {
   return G[kind][lang] || G[kind].en;
 }
 
+// --- Ask HomeWork AI: conversation, not just search -----------------------
+// The founder's complaint (2026-12-08): the advisor "just gives the same
+// response every time" and does not answer basic things like "how are you?".
+// Before this, any greeting fell through to the no-listings search answer.
+// Now it talks first: greetings and small talk get real, varied answers;
+// the chat remembers the topic AND the user's name from the conversation
+// history; "yes" follows through on the last topic, and "no"/"ok" are
+// answered instead of re-running a search; and when a search finds nothing
+// it asks a clarifying question instead of only repeating "try a wider
+// search". The job/house advice itself is unchanged: prices still come
+// only from live listings, never invented, and it always says it is
+// Ask HomeWork AI, never a person.
+function chatNorm(s) {
+  return ' ' + String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+}
+const CHAT = {
+  en: {
+    greeting: [
+      "Hello! I'm Ask HomeWork AI — your helper for jobs and houses on HomeWork237. What are you looking for today, a job or a home?",
+      "Hi there! Good to see you. I'm Ask HomeWork AI. Tell me — are you looking for a job, a house, or just some advice?",
+      "Hey! I'm Ask HomeWork AI, here to help with jobs and houses in Cameroon. What can I do for you today?",
+      "Hello again! Still Ask HomeWork AI, still here to help. A job, a house, or some advice — what do you need?",
+    ],
+    howAreYou: [
+      "I'm doing well, thank you — ready to help! I don't get tired, I just keep searching jobs and houses. How are you doing? And what are you looking for today?",
+      "All good on my side — I'm an AI, so no bad days for me! How about you? Tell me what you need: a job, a house, or some advice.",
+      "I'm great, thanks for asking! Busy as always, checking the latest jobs and houses. How are you — and what can I find for you?",
+    ],
+    whoAreYou: [
+      "I'm Ask HomeWork AI — an AI advisor built into HomeWork237. I'm not a person: I'm a program that searches the real jobs and houses posted here and gives general advice about work, houses and places in Cameroon. I never invent prices or listings.",
+      "Good question! I'm Ask HomeWork AI. I live inside the HomeWork237 app and I help you find work and find a home — I search live listings, explain fair pay and rent, warn about scams, and help you write posts. I'm an AI, not a human.",
+    ],
+    creator: [
+      "I was built for HomeWork237 by Marc Rodney, a first-year software student at Saint Louis University Institute. He built this app so no young person gets cheated out of a job or a home.",
+      "Marc Rodney built me, as part of HomeWork237 — he is a first-year software student at Saint Louis University Institute, and he made this app so young people in Cameroon can find work and a home without being cheated.",
+    ],
+    capabilities: [
+      "Here's what I can do: find live jobs and houses for you — try 'plumber in Douala' or 'room in Bonabéri'. I can tell you if a price looks fair, using only real listings; warn you about scams; explain a job or a house type, with advantages and disadvantages; and help you write a job post, a house listing or an application message. Try one!",
+      "I help with jobs and houses: I search the live listings, I judge prices against real posts, I check messages for scam signs, I explain what a job or a house involves, and I draft posts and messages for you. Just ask — for example 'what jobs are in Douala?'",
+      "Think of me as your jobs-and-houses advisor: ask me to find work or a home, check if a pay or rent is fair, explain a trade, or write a post for you. Everything I say about prices comes from real listings on HomeWork237 — I never make prices up.",
+    ],
+    name: [
+      "My name is Ask HomeWork AI — I'm the AI advisor inside HomeWork237. I'm not a person, just the helper that searches jobs and houses for you. And you — what's your name, and what are you looking for?",
+      "I'm Ask HomeWork AI. I don't have a human name — I'm the AI that helps you find work and find a home here. What can I find for you today?",
+    ],
+    thanks: [
+      "You're welcome! Happy to help. Anything else — a job, a house, or some advice?",
+      "Anytime! That's what I'm here for. What else can I find for you?",
+      "My pleasure! If you need a job, a house, or a second opinion on a price, just ask.",
+    ],
+    bye: [
+      "Goodbye! Good luck with the job or house hunt — I'll be here whenever you need me.",
+      "Bye for now! Come back anytime you need a job, a house, or some advice.",
+      "See you soon! And remember: never pay before you have seen the house or met the employer. Good luck!",
+    ],
+    userFine: [
+      "Glad to hear it! Now, what can I find for you — a job, a house, or some advice?",
+      "Good, good! I'm doing well too. Tell me what you're looking for today.",
+      "Nice — let's use that good mood! A job, a house, or a price to check?",
+    ],
+    joke: [
+      "Okay, one for you: why did the plumber bring a ladder to the interview? Because he wanted to climb the career ladder! Now — are you looking for plumbing work, or something else?",
+      "Here's one: a landlord told his tenant the rent was going up because the house had 'a great view'. The tenant said, 'of the landlord's new car?' Jokes aside — are you looking for a house, or for work?",
+    ],
+    sorry: [
+      "No need to apologise at all! What would you like to ask — a job, a house, or some advice?",
+      "Don't worry about it! I'm here whenever you're ready. What can I help with?",
+    ],
+    whatsUp: [
+      "Not much here — just keeping an eye on the latest jobs and houses for you! What are you looking for today?",
+      "Same as always: searching jobs and houses on HomeWork237. What do you need — work, a home, or some advice?",
+    ],
+    ok: [
+      "Okay! I'm here whenever you're ready — just tell me what you need: a job, a house, or some advice.",
+      "Got it. Anything else I can find for you?",
+    ],
+    yesNoTopic: [
+      "Great! What would you like — a job or a house, and in which town?",
+      "Perfect — tell me what you're looking for: a job or a house, and where?",
+    ],
+    noTopic: [
+      "Okay, no problem. I'm here whenever you need a job, a house or some advice.",
+      "No worries at all. Come back anytime — I'll be here.",
+    ],
+    noWithTopic: [
+      "No problem — tell me what you are looking for instead: a job or a house, and in which town?",
+      "Okay, forget that one then. What would you like instead?",
+    ],
+  },
+  fr: {
+    greeting: [
+      "Bonjour ! Je suis Ask HomeWork AI, votre conseiller pour les emplois et les logements sur HomeWork237. Vous cherchez un emploi ou une maison aujourd'hui ?",
+      "Salut ! Ravi de vous voir. Je suis Ask HomeWork AI. Dites-moi — un emploi, une maison, ou juste un conseil ?",
+      "Bonjour ! C'est Ask HomeWork AI. Je peux vous aider à trouver un travail ou un logement au Cameroun. Que puis-je faire pour vous ?",
+    ],
+    howAreYou: [
+      "Ça va très bien, merci — et je suis prêt à vous aider ! Je ne me fatigue jamais, je cherche des emplois et des logements sans arrêt. Et vous, comment allez-vous ?",
+      "Tout va bien de mon côté — je suis une IA, donc pas de mauvaise journée pour moi ! Et vous ? Que cherchez-vous : un emploi, une maison, ou un conseil ?",
+      "Je vais très bien, merci de demander ! Toujours occupé à vérifier les dernières annonces. Et vous — que puis-je trouver pour vous ?",
+    ],
+    whoAreYou: [
+      "Je suis Ask HomeWork AI — un conseiller IA intégré à HomeWork237. Je ne suis pas une personne : je suis un programme qui cherche les vrais emplois et logements publiés ici et donne des conseils généraux sur le travail, les maisons et les lieux au Cameroun. Je n'invente jamais de prix ni d'annonces.",
+      "Bonne question ! Je suis Ask HomeWork AI. Je vis dans l'application HomeWork237 et je vous aide à trouver un travail et un logement — je cherche les annonces en direct, j'explique les salaires et loyers justes, je vous avertis des arnaques, et je vous aide à rédiger des annonces. Je suis une IA, pas un humain.",
+    ],
+    creator: [
+      "J'ai été créé pour HomeWork237 par Marc Rodney, étudiant en première année de génie logiciel à Saint Louis University Institute. Il a créé cette application pour qu'aucun jeune ne se fasse arnaquer pour un emploi ou un logement.",
+    ],
+    capabilities: [
+      "Voici ce que je peux faire : trouver des emplois et des logements en direct — essayez « plombier à Douala » ou « chambre à Bonabéri ». Je peux vous dire si un prix semble juste, en utilisant uniquement les annonces réelles ; vous avertir des arnaques ; expliquer un métier ou un type de logement, avec avantages et inconvénients ; et vous aider à rédiger une annonce ou un message de candidature. Essayez !",
+      "Je vous aide pour les emplois et les logements : je cherche les annonces en direct, je compare les prix aux vraies annonces, je vérifie les messages pour détecter les arnaques, j'explique ce qu'un métier ou un logement implique, et je rédige des annonces pour vous. Demandez-moi, par exemple : « quels emplois y a-t-il à Douala ? »",
+    ],
+    name: [
+      "Je m'appelle Ask HomeWork AI — je suis le conseiller IA de HomeWork237. Je ne suis pas une personne, juste l'assistant qui cherche des emplois et des logements pour vous. Et vous — comment vous appelez-vous, et que cherchez-vous ?",
+      "Je suis Ask HomeWork AI. Je n'ai pas de nom humain — je suis l'IA qui vous aide à trouver un travail et un logement ici. Que puis-je trouver pour vous aujourd'hui ?",
+    ],
+    thanks: [
+      "De rien ! Avec plaisir. Autre chose — un emploi, une maison, ou un conseil ?",
+      "À votre service ! C'est pour ça que je suis là. Que puis-je trouver d'autre pour vous ?",
+    ],
+    bye: [
+      "Au revoir ! Bonne chance pour votre recherche d'emploi ou de logement — je serai là quand vous aurez besoin de moi.",
+      "À bientôt ! Revenez quand vous voulez, pour un emploi, une maison ou un conseil.",
+    ],
+    userFine: [
+      "Ravi de l'entendre ! Alors, que puis-je trouver pour vous — un emploi, une maison, ou un conseil ?",
+      "Très bien ! Moi aussi, je vais bien. Dites-moi ce que vous cherchez aujourd'hui.",
+    ],
+    joke: [
+      "Une petite blague : pourquoi le plombier a-t-il apporté une échelle à son entretien ? Parce qu'il voulait gravir les échelons ! Plus sérieusement — cherchez-vous un travail de plomberie, ou autre chose ?",
+    ],
+    sorry: [
+      "Pas besoin de vous excuser ! Que voulez-vous demander — un emploi, une maison, ou un conseil ?",
+    ],
+    whatsUp: [
+      "Pas grand-chose ici — je surveille juste les dernières annonces d'emploi et de logement pour vous ! Que cherchez-vous aujourd'hui ?",
+    ],
+    ok: [
+      "D'accord ! Je suis là quand vous êtes prêt — dites-moi juste ce qu'il vous faut : un emploi, une maison, ou un conseil.",
+    ],
+    yesNoTopic: [
+      "Parfait ! Que voulez-vous — un emploi ou une maison, et dans quelle ville ?",
+    ],
+    noTopic: [
+      "D'accord, pas de problème. Je suis là quand vous aurez besoin d'un emploi, d'une maison ou d'un conseil.",
+    ],
+    noWithTopic: [
+      "Pas de problème — dites-moi plutôt ce que vous cherchez : un emploi ou une maison, et dans quelle ville ?",
+    ],
+  },
+  pidgin: {
+    greeting: [
+      "Hello! Na Ask HomeWork AI be dis — your helper for wok and haus for HomeWork237. Wetin you dey find today, wok or haus?",
+      "How far! Good to see you. Na Ask HomeWork AI. Tell me — you dey find wok, haus, or you just dey look around?",
+      "Hey! Na Ask HomeWork AI, I dey here to help with wok and haus for Cameroon. Wetin I fit do for you today?",
+    ],
+    howAreYou: [
+      "I dey fine, thank you — I ready to help! I be AI, so I no dey tire, I just dey search wok and haus. How you dey? Wetin you dey find today?",
+      "All good for my side — I be AI, so no bad day for me! How about you? Tell me wetin you need: wok, haus, or advice.",
+      "I dey great, thanks for asking! Busy as always, dey check di latest wok and haus. How you dey — and wetin I fit find for you?",
+    ],
+    whoAreYou: [
+      "Na Ask HomeWork AI be me — AI advisor wey dey inside HomeWork237. I no be pesin: na program I be, wey dey search di real wok and haus wey people post here, and dey give general advice about wok, haus and place for Cameroon. I no dey invent price or listing.",
+      "Good question! Na Ask HomeWork AI. I dey live inside HomeWork237 app and I dey help you find wok and find haus — I dey search live listing, explain fair pay and rent, warn about scam, and help you write post. I be AI, I no be human.",
+    ],
+    creator: [
+      "Marc Rodney build me, for HomeWork237 — e be first-year software student for Saint Louis University Institute, and e build dis app so no young pesin go get cheat for wok or haus.",
+    ],
+    capabilities: [
+      "Here na wetin I fit do: find live wok and haus for you — try 'plomba for Douala' or 'rum for Bonabéri'. I fit tell you if price fair, using only real listing; warn you about scam; explain wok or haus type, with good side and bad side; and help you write wok post, haus listing or application message. Try one!",
+      "I dey help with wok and haus: I dey search di live listing, I dey judge price against real post, I dey check message for scam sign, I dey explain wetin wok or haus involve, and I dey draft post and message for you. Just ask — for example 'which wok dey for Douala?'",
+    ],
+    name: [
+      "My name na Ask HomeWork AI — na di AI advisor inside HomeWork237 be me. I no be pesin, just di helper wey dey search wok and haus for you. And you — wetin be your name, and wetin you dey find?",
+      "Na Ask HomeWork AI be me. I no get human name — na di AI wey dey help you find wok and find haus for here. Wetin I fit find for you today?",
+    ],
+    thanks: [
+      "You welcome! Happy to help. Anything else — wok, haus, or advice?",
+      "Anytime! Na wetin I dey here for. Wetin else I fit find for you?",
+    ],
+    bye: [
+      "Bye bye! Good luck with di wok or haus hunt — I go dey here anytime you need me.",
+      "Bye for now! Come back anytime you need wok, haus, or advice.",
+    ],
+    userFine: [
+      "Glad to hear am! Now, wetin I fit find for you — wok, haus, or advice?",
+      "Good, good! I dey fine too. Tell me wetin you dey find today.",
+    ],
+    joke: [
+      "Okay, one for you: why plomba carry ladder go interview? Because e wan climb career ladder! Now — you dey find plomba wok, or sometin else?",
+    ],
+    sorry: [
+      "No need to apologise at all! Wetin you wan ask — wok, haus, or advice?",
+    ],
+    whatsUp: [
+      "Not much here — just dey watch di latest wok and haus for you! Wetin you dey find today?",
+    ],
+    ok: [
+      "Okay! I dey here anytime you ready — just tell me wetin you need: wok, haus, or advice.",
+    ],
+    yesNoTopic: [
+      "Great! Wetin you wan — wok or haus, and for which town?",
+    ],
+    noTopic: [
+      "Okay, no problem. I dey here anytime you need wok, haus or advice.",
+    ],
+    noWithTopic: [
+      "No problem — tell me wetin you dey find instead: wok or haus, and for which town?",
+    ],
+  },
+};
+function detectChatIntent(raw) {
+  const n = chatNorm(raw);
+  const has = (re) => re.test(n);
+  let m = n.match(/ my name is ([a-z]{2,20}) /) || n.match(/ je m appelle ([a-z]{2,20}) /) || n.match(/ my name na ([a-z]{2,20}) /) || n.match(/ call me ([a-z]{2,20}) /);
+  if (m) return { intent: 'myName', name: m[1].charAt(0).toUpperCase() + m[1].slice(1) };
+  if (has(/ i am (fine|good|ok|okay|great|well|doing (well|good|fine|great)) | i m (fine|good|great|well) | i dey (fine|ok|good) | je vais bien | ca va bien | je vais tres bien /)) return { intent: 'userFine' };
+  if (has(/ how are you | how r u | how are u | how s it going | how s life | how you dey | how body | comment ca va | ca va | comment tu vas | tu vas bien | how you do | how e dey | how things | how is everything | how s everything /)) return { intent: 'howAreYou' };
+  if (has(/ who are you | what are you | are you (a )?(human|person|real|robot|bot) | tu es qui | qui es tu | who be you | na who you be | are you ai /)) return { intent: 'whoAreYou' };
+  if (has(/ who (made|created|built|develop) (you|this) | who is your (creator|maker|owner|boss) | qui t a (cree|fait) | who own you /)) return { intent: 'creator' };
+  if (has(/ what can you do | what do you do | how can you help | que peux tu faire | qu est ce que tu peux | wetin you fit do | wetin you fit help | how do you work /)) return { intent: 'capabilities' };
+  if (has(/ what is your name | what s your name | your name is | comment tu t appelles | wetin be your name | what do they call you /)) return { intent: 'name' };
+  if (has(/ tell me a joke | joke | blague | make me laugh | tell me something funny /)) return { intent: 'joke' };
+  if (has(/ thank you | thanks | thank u | merci | tenk you | tank you /)) return { intent: 'thanks' };
+  if (has(/ bye | goodbye | good night | see you | au revoir | a plus | ciao /)) return { intent: 'bye' };
+  if (has(/ sorry | pardon | desole | excuse me /)) return { intent: 'sorry' };
+  if (has(/ what s up | what is up | wetin dey | quoi de neuf | what s happening | wetin happen /)) return { intent: 'whatsUp' };
+  if (has(/^ (hi|hey|hello|helo|hii|yo|bonjour|salut|bonsoir|salam|good morning|good afternoon|good evening|good day|morning|afternoon|evening|how far|wuna) /)) return { intent: 'greeting' };
+  if (has(/^ (yes|yeah|yep|yup|oui) /)) return { intent: 'yes' };
+  if (has(/^ (no|nope|non|never) /)) return { intent: 'no' };
+  if (has(/^ (ok|okay|alright|fine) /)) return { intent: 'ok' };
+  return null;
+}
+// Round-robin variety: in one conversation the same small-talk intent
+// gets a different reply each time it comes up, instead of the same
+// canned line. The count comes from the conversation history, so it
+// needs no server state and works the same on every device.
+function chatVariant(pool, history, key) {
+  if (!pool || !pool.length) return '';
+  let n = 0;
+  for (const h of (history || [])) {
+    if (h && h.role === 'user' && h.text) {
+      const d = detectChatIntent(h.text);
+      if (d && d.intent === key) n++;
+    }
+  }
+  return pool[n % pool.length];
+}
+function chatNameFrom(history, q) {
+  let name = null;
+  for (const h of [...(history || []), { role: 'user', text: q }]) {
+    if (!h || h.role !== 'user' || !h.text) continue;
+    const d = detectChatIntent(h.text);
+    if (d && d.intent === 'myName' && d.name) name = d.name;
+  }
+  return name;
+}
+// When a search finds nothing, ask a clarifying question instead of only
+// repeating "try a wider search" — a real conversation asks what it missed.
+function clarifyNoMatch(lang, city, hasJobHouse) {
+  const place = city ? city.charAt(0).toUpperCase() + city.slice(1) : null;
+  if (lang === 'fr') {
+    if (place && hasJobHouse) return 'Aucune annonce correspondante à ' + place + ' pour le moment. Voulez-vous que je vérifie une autre ville — Douala, Yaoundé ou Bafoussam — ou un autre type de travail ou de logement ? Dites-moi la ville ou le métier et je cherche à nouveau.';
+    if (place) return 'Quel type de travail ou de logement cherchez-vous à ' + place + ' ? Par exemple : plombier, chauffeur, cuisinier — ou une chambre, un studio, un appartement.';
+    if (hasJobHouse) return 'Dans quelle ville dois-je vérifier — Douala, Yaoundé, Bafoussam, Bamenda, ou ailleurs ?';
+    return "Quel type d'emploi ou de logement cherchez-vous, et dans quelle ville ? Par exemple : « plombier à Douala » ou « chambre à Bonabéri ».";
+  }
+  if (lang === 'pidgin') {
+    if (place && hasJobHouse) return 'No matching listing for ' + place + ' right now. You want make I check another town — Douala, Yaoundé or Bafoussam — or another kind of wok or haus? Tell me di town or di trade and I go look again.';
+    if (place) return 'Which kind of wok or haus you dey find for ' + place + '? For example: plomba, draiva, kuk — or rum, studio, apartment.';
+    if (hasJobHouse) return 'Which town I go check — Douala, Yaoundé, Bafoussam, Bamenda, or somewhere else?';
+    return 'Which kind of wok or haus you dey find, and for which town? For example: "plomba for Douala" or "rum for Bonabéri".';
+  }
+  if (place && hasJobHouse) return 'No matching listings in ' + place + ' right now. Would you like me to check another town — Douala, Yaoundé or Bafoussam — or another kind of work or house? Tell me the town or the trade and I will look again.';
+  if (place) return 'What kind of work or house are you looking for in ' + place + '? For example: plumber, driver, cook — or a room, a studio, an apartment.';
+  if (hasJobHouse) return 'Which town should I check — Douala, Yaoundé, Bafoussam, Bamenda, or somewhere else?';
+  return 'What kind of job or house are you looking for, and in which town? For example: "plumber in Douala" or "room in Bonabéri".';
+}
+
 
 app.post('/api/ask', auth, async (req, res) => {
   const q = String((req.body && (req.body.question || req.body.q)) || '').trim();
@@ -510,14 +816,56 @@ app.post('/api/ask', auth, async (req, res) => {
   const isGuide = /(document|id card|carte d.identit|first job|premier emploi|prepare|interview|entretien|viewing|visit.*(house|room|flat)|budget|how do i (start|find|prepare|become)|comment (trouver|preparer|devenir))/i.test(q);
   const isKnowledge = /(tell me about|about|avantage|disadvantage|inconv[eé]nient|pros|cons|what is|what does|qu.est|explique|parle|good side|bad side|what.*involve|risks?|que fait|comment.*(marche|fonctionne))/i.test(q);
 
+  // --- Conversation first ---------------------------------------------------
+  // Greetings and small talk are answered here, before any listing search,
+  // so "how are you?" never falls through to the canned no-listings line.
+  // A greeting WITH a real question ("hello, I need a plumber in Douala")
+  // is not small talk — it falls through to the normal search below.
+  const chat = detectChatIntent(q);
+  // Only THIS question's words count as content: the topic city saved
+  // from history must not leak in, or "thank you" after a Yaoundé
+  // question would come back with a Yaoundé house listing instead of
+  // a chat reply.
+  const chatContent = !!amount || !!questionCity(terms) || isScam || isFair || isWrite || isGuide || !!(KB.findJob(q) || KB.findHouse(q) || KB.findLocation(q));
+  if (chat && !chatContent) {
+    const chatLang = CHAT[lang] || CHAT.en;
+    const pick = (key) => chatVariant(chatLang[key] || CHAT.en[key], history, key);
+    const chatReply = (text) => res.json({ answer: text, intent: 'chat', lang, query: q, jobs: [], houses: [] });
+    if (chat.intent === 'myName') {
+      const nm = chat.name;
+      const msg = lang === 'fr'
+        ? 'Enchanté, ' + nm + ' ! Moi, c’est Ask HomeWork AI — votre conseiller pour les emplois et les logements sur HomeWork237. Que cherchez-vous aujourd’hui, un emploi ou une maison ?'
+        : lang === 'pidgin'
+          ? 'Nice to meet you, ' + nm + '! Na Ask HomeWork AI be dis — your helper for wok and haus for HomeWork237. Wetin you dey find today, wok or haus?'
+          : 'Nice to meet you, ' + nm + '! I’m Ask HomeWork AI — your helper for jobs and houses on HomeWork237. What are you looking for today, a job or a house?';
+      return chatReply(msg);
+    }
+    if (chat.intent === 'yes') {
+      // "Yes" to the last thing the advisor offered: run the search for
+      // that topic instead of answering the word "yes" on its own.
+      // Falls through to the normal search below.
+      if (!(topic.jobKey || topic.houseKey || topic.city)) return chatReply(pick('yesNoTopic'));
+    } else if (chat.intent === 'no') {
+      return chatReply(pick(topic.jobKey || topic.houseKey || topic.city ? 'noWithTopic' : 'noTopic'));
+    } else if (chat.intent === 'greeting' || chat.intent === 'howAreYou') {
+      // Use the name if the user told us earlier in this conversation.
+      const nm = chatNameFrom(history, q);
+      let text = pick(chat.intent);
+      if (nm) text = text.replace(/^(Hello|Hi there|Hey|Bonjour|Salut)/, '$1, ' + nm);
+      return chatReply(text);
+    } else {
+      return chatReply(pick(chat.intent));
+    }
+  }
+
   try {
     const [jobsRes, housesRes] = await Promise.all([
       pool.query("SELECT j.*, u.name AS employer_name, u.city AS employer_city, u.has_id_card AS poster_has_id_card FROM jobs j JOIN users u ON u.id = j.employer_id WHERE j.status <> 'taken' ORDER BY j.created_at DESC LIMIT 100"),
       pool.query("SELECT h.*, u.name AS landlord_name, u.city AS landlord_city, u.has_id_card AS poster_has_id_card FROM houses h JOIN users u ON u.id = h.landlord_id WHERE h.status <> 'taken' ORDER BY h.created_at DESC LIMIT 100"),
     ]);
     const allJobs = jobsRes.rows, allHouses = housesRes.rows;
-    const matchJobs = allJobs.map((r) => ({ ...r, _s: askScore(r, effTerms) })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s);
-    const matchHouses = allHouses.map((r) => ({ ...r, _s: askScore(r, effTerms) })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s);
+    const matchJobs = allJobs.map((r) => ({ ...r, _s: askScore(r, effTerms, 'job') })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s);
+    const matchHouses = allHouses.map((r) => ({ ...r, _s: askScore(r, effTerms, 'house') })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s);
     const strip = (rows) => rows.slice(0, 6).map(({ _s, ...r }) => r);
 
     // --- Scam advice ------------------------------------------------------
@@ -547,7 +895,7 @@ app.post('/api/ask', auth, async (req, res) => {
     if (isFair) {
       const jobHit = KB.findJob(q), houseHit = KB.findHouse(q);
       const isHouseQ = !!houseHit && !jobHit;
-      const rows = (isHouseQ ? matchHouses : matchJobs).filter((r) => !city || String(r.city || '').toLowerCase().includes(city));
+      const rows = (isHouseQ ? matchHouses : matchJobs).filter((r) => cityMatches(r, city));
       const field = isHouseQ ? 'price_amount' : 'pay_amount';
       const nums = rows.map((r) => Number(r[field])).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
       const label = (jobHit && jobHit.entry.label) || (houseHit && houseHit.entry.label) || (isHouseQ ? 'house' : 'job');
@@ -611,7 +959,7 @@ app.post('/api/ask', auth, async (req, res) => {
       const pick = jobHit ? { kind: 'job', hit: jobHit } : houseHit ? { kind: 'house', hit: houseHit } : { kind: 'location', hit: locHit };
       const { kind, hit } = pick;
       const keyTerms = askTerms(hit.entry.label + ' ' + (hit.entry.aliases || []).slice(0, 2).join(' '));
-      const liveRows = (kind === 'house' ? matchHouses : matchJobs).filter((r) => !city || String(r.city || '').toLowerCase().includes(city));
+      const liveRows = (kind === 'house' ? matchHouses : matchJobs).filter((r) => cityMatches(r, city));
       const liveLine = liveRows.length
         ? liveSummary(liveRows, kind === 'house' ? 'price_amount' : 'pay_amount', lang, kind === 'house' ? 'houses' : 'jobs')
         : (lang === 'fr' ? L.noLive + ' — ' + hit.entry.label + (city ? ' à ' + city : '') + '. Je donne seulement la partie générale ci-dessus, sans inventer de prix.' : lang === 'pidgin' ? L.noLive + ' — ' + hit.entry.label + (city ? ' for ' + city : '') + '. I give only di general part above, I no invent price.' : L.noLive + ' — ' + hit.entry.label + (city ? ' in ' + city : '') + '. I give only the general part above, with no invented prices.');
@@ -638,11 +986,13 @@ app.post('/api/ask', auth, async (req, res) => {
     const total = jobs.length + houses.length;
     let answer;
     if (!total) {
+      const hasJobHouse = !!(topic.jobKey || topic.houseKey || KB.findJob(q) || KB.findHouse(q));
+      const clarify = clarifyNoMatch(lang, city, hasJobHouse);
       answer = lang === 'fr'
-        ? 'J’ai cherché dans les annonces en direct et je n’ai rien trouvé pour « ' + q + ' » en ce moment. Essayez une recherche plus large — par exemple juste « plombier » ou juste « Douala » — ou revenez bientôt, car de nouvelles annonces arrivent quand les employeurs et bailleurs publient. ' + L.scamRule
+        ? 'J’ai cherché dans les annonces en direct et je n’ai rien trouvé pour « ' + q + ' » en ce moment. Essayez une recherche plus large — par exemple juste « plombier » ou juste « Douala » — ou revenez bientôt, car de nouvelles annonces arrivent quand les employeurs et bailleurs publient. ' + L.scamRule + '\n\n' + clarify
         : lang === 'pidgin'
-          ? 'I search di live listing and I find notin for "' + q + '" right now. Try wide search — for example just "plomba" or just "Douala" — or check back soon, because new post dey come as employer and landlord dey add dem. ' + L.scamRule
-          : 'I searched the live listings and found no ' + (effTerms.some((t) => ['house', 'room', 'apartment', 'studio'].includes(t)) ? 'houses' : 'jobs or houses') + ' matching "' + q + '" right now. Try a wider search — for example just "plumber" or just "Douala" — or check back soon, because new posts appear as employers and landlords add them. ' + L.scamRule;
+          ? 'I search di live listing and I find notin for "' + q + '" right now. Try wide search — for example just "plomba" or just "Douala" — or check back soon, because new post dey come as employer and landlord dey add dem. ' + L.scamRule + '\n\n' + clarify
+          : 'I searched the live listings and found no ' + (effTerms.some((t) => ['house', 'room', 'apartment', 'studio'].includes(t)) ? 'houses' : 'jobs or houses') + ' matching "' + q + '" right now. Try a wider search — for example just "plumber" or just "Douala" — or check back soon, because new posts appear as employers and landlords add them. ' + L.scamRule + '\n\n' + clarify;
     } else {
       const parts = [lang === 'fr'
         ? 'J’ai trouvé ' + jobs.length + ' emploi(s) et ' + houses.length + ' maison(s) pour « ' + q + ' » dans les annonces en direct.'
@@ -654,7 +1004,7 @@ app.post('/api/ask', auth, async (req, res) => {
       // Honest city note: a follow-up like "what about in Yaoundé?" may
       // match listings from another city — say so plainly.
       if (city) {
-        const inCity = [...jobs, ...houses].some((r) => String(r.city || '').toLowerCase().includes(city) || String(r.location || '').toLowerCase().includes(city));
+        const inCity = [...jobs, ...houses].some((r) => cityMatches(r, city));
         if (!inCity) parts.push(lang === 'fr' ? 'Note : ces annonces ne sont pas à ' + city + ' — aucune annonce correspondante n’est publiée à ' + city + ' pour le moment.' : lang === 'pidgin' ? 'Note: dis listing no dey for ' + city + ' — no matching post dey for ' + city + ' right now.' : 'Note: these listings are not in ' + city + ' — no matching listings are posted in ' + city + ' right now.');
       }
       parts.push((lang === 'fr' ? 'Touchez une carte ci-dessous pour voir les photos, les conditions et les avis de l’annonceur, puis envoyez-lui un message. ' : lang === 'pidgin' ? 'Tap one card below to see photo, condition and poster review, then message dem from there. ' : 'Tap a card below to see photos, requirements and the poster\'s ratings, then message them from there. ') + L.scamRule);
