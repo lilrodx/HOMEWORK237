@@ -25,7 +25,7 @@ async function req(method, url, { token, body, form } = {}) {
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch (_) { /* HTML page */ }
-  return { status: res.status, json, text };
+  return { status: res.status, json, text, headers: res.headers };
 }
 
 // A valid 16x16 PNG, generated with sharp inside main(), so the server
@@ -464,6 +464,7 @@ async function main() {
     check('forgot password + reset forms are on the page', page.text.includes('forgotForm') && page.text.includes('resetForm') && page.text.includes('Forgot password?'));
     const appJs = await req('GET', '/app.js');
     check('app.js serves and handles ?dashboard=1 + new-tab register', appJs.status === 200 && appJs.text.includes('dashboard') && appJs.text.includes("window.open('about:blank'") && appJs.text.includes('/api/ask'));
+    check('log-in also opens the dashboard in a new tab (register + login both window.open about:blank, both go to /?dashboard=1)', (appJs.text.match(/window\.open\('about:blank'/g) || []).length >= 2 && appJs.text.includes("dashTab.location.href = '/?dashboard=1'") && appJs.text.includes("Login — POST /api/auth/login"));
     check('app.js wires endless scroll + near me + voice + forgot password', appJs.text.includes('IntersectionObserver') && appJs.text.includes('toggleNearMe') && appJs.text.includes('askByVoice') && appJs.text.includes('/api/auth/forgot-password') && appJs.text.includes('wa.me/?text='));
     check('app.js calls the real /health endpoint and shows plain-words photo errors + a listing-photo preview', appJs.text.includes("api('/health')") && appJs.text.includes('Your photo could not be saved') && appJs.text.includes("postPhoto').addEventListener('change'"));
     check('social feed markers are on the page (featured row, reel, profile grid, ticks)', page.text.includes('featuredRow') && page.text.includes('reelFeed') && page.text.includes('feedModeReel') && appJs.text.includes('profileGridHtml') && appJs.text.includes('toggleLike') && appJs.text.includes('/api/likes/toggle') && appJs.text.includes('/api/featured') && appJs.text.includes('/api/messages/read') && appJs.text.includes('convo-unread'));
@@ -476,6 +477,9 @@ async function main() {
     check('dashboard subtitle line is gone (no Near Douala / across Cameroon / newest-first row)', !appJs.text.includes('dashSubSeeker') && !appJs.text.includes('Near {city} and across Cameroon') && !appJs.text.includes('Près de {city} et partout au Cameroun') && !appJs.text.includes('Near {city} and for all Cameroon') && appJs.text.includes("$('#dashSub').textContent = ''") && appJs.text.includes('toggleNearMe') && stylesCss.status === 200 && stylesCss.text.includes('#dashSub:empty'));
     check('top bar is compact (slim padding, small logo, small language picker EN/FR/Pidgin, small top-bar buttons)', page.text.includes('<option value="en">EN</option>') && page.text.includes('<option value="fr">FR</option>') && page.text.includes('<option value="pidgin">Pidgin</option>') && stylesCss.text.includes('min-height: 48px') && stylesCss.text.includes('.topbar .btn { padding: 0.35rem 0.7rem; font-size: 0.8rem;') && stylesCss.text.includes('max-width: 4.6rem') && stylesCss.text.includes('.brand-logo { width: 32px; height: 32px;'));
     check('social feel reaches every tab (profile segments + folded edit form, message filters + tab badge, thread header, menu profile card)', page.text.includes('profile-segments') && page.text.includes('profileEditToggle') && page.text.includes('profileViewPublicBtn') && page.text.includes('profilePostsWrap') && page.text.includes('profileRatingsWrap') && page.text.includes('profileSavedWrap') && page.text.includes('msg-filter') && page.text.includes('tabMsgBadge') && page.text.includes('threadPartnerAvatar') && page.text.includes('menuProfileCard') && page.text.includes('activityTitle') && appJs.text.includes('applyProfileSegment') && appJs.text.includes('updateTabMsgBadge') && appJs.text.includes('fillMenuProfile') && appJs.text.includes("msgFilter: 'all'") && appJs.text.includes("profileSegment: 'posts'") && appJs.text.includes('MODIFIER MON PROFIL') && appJs.text.includes('CHANGE MA PROFILE') && stylesCss.text.includes('.profile-segments') && stylesCss.text.includes('.tab-badge') && stylesCss.text.includes('.thread-head'));
+    check('Find Work card shows a builder at work in Cameroon, not the empty workshop (builder-at-work.jpg, carpenter-workshop gone)', page.text.includes('/images/builder-at-work.jpg') && page.text.includes('A builder laying bricks at work in Cameroon') && !page.text.includes('carpenter-workshop') && !page.text.includes("A carpenter's workshop"));
+    const findWorkPhoto = await req('GET', '/images/builder-at-work.jpg');
+    check('Find Work photo file serves as a real JPEG', findWorkPhoto.status === 200 && (findWorkPhoto.headers.get('content-type') || '').includes('image/jpeg'));
     const logo = await req('GET', '/logo.webp');
     check('logo file serves', logo.status === 200);
   } finally {

@@ -3392,18 +3392,34 @@ function init() {
   $('#tabRegister').addEventListener('click', () => setAuthTab('register'));
 
   // Login — POST /api/auth/login
+  // Same as sign-up: the dashboard opens in a NEW tab so the landing
+  // page stays open in this tab, separate from the dashboard.
   $('#loginForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const msg = $('#loginMsg');
     msg.textContent = t('loggingIn'); msg.className = 'form-msg';
+    // Open the dashboard tab NOW, on the submit click, so the browser
+    // does not block it as a popup — the API call comes after.
+    let dashTab = null;
+    try { dashTab = window.open('about:blank', '_blank'); } catch (_) { dashTab = null; }
     try {
       const data = await api('/api/auth/login', {
         method: 'POST',
         body: { email: formValue(ev.target, 'email'), password: formValue(ev.target, 'password') },
       });
       await afterAuth(data, t('welcomeBack'));
-      showView('app'); showTab('home'); loadFeed(); loadApplications();
+      if (dashTab && !dashTab.closed) {
+        // Dashboard lives in the new tab; this tab stays on the landing page.
+        try { dashTab.location.href = '/?dashboard=1'; } catch (_) { /* same-origin, should not fail */ }
+        showView('landing'); loadStats(); loadLandingPreview();
+        toast(t('dashNewTab'));
+      } else {
+        // Browser blocked the new tab: fall back to the old same-tab flow.
+        showView('app'); showTab('home'); loadFeed(); loadApplications();
+        if (dashTab === null) toast(t('newTabBlocked'));
+      }
     } catch (e) {
+      if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) { /* ignore */ } }
       msg.textContent = e.message; msg.className = 'form-msg error';
     }
   });
