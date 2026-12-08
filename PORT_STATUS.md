@@ -19,6 +19,11 @@ on the page):
   (CC0, Rawpixel).
 - **Founder / About section:** his market photo fills the empty space
   there (it was showing the road-worker photo before).
+- **Added later at his request ("add new ones to complement the ones I
+  sent"):** two more CC0 photos in the photo strip — a tailor sewing at
+  his machine (`tailor-sewing.jpg`, Rawpixel CC0) and colourful African
+  crafts at a Kampala market stall (`kampala-crafts.jpg`, WordPress
+  Photos / Fanny Nyayic, CC0). The strip now has 5 photos.
 - The five old Wikimedia photos were removed from `public/images/`
   locally; they still exist in the GitHub repo history and should be
   deleted from the repo HEAD too (browser delete). Sources and licences

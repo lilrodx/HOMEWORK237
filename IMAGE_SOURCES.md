@@ -24,6 +24,8 @@ fetches images from the web at load time.
 | `public/images/carpenter-workshop.jpg` (960×640, 85 KB) | A carpenter's workshop, warm light, tools — Find Work card | StockSnap, photographer James Frid — **CC0 1.0** (public domain). Source: https://cdn.stocksnap.io/img-thumbs/960w/YPM6VH3FCW.jpg via Openverse |
 | `public/images/apartment-building.jpg` (1024×768, 224 KB) | A modern apartment building with balconies — photo strip | Flickr, photographer DennisM2 — **CC0 1.0**. Source: https://live.staticflickr.com/3902/14996764996_39a7914b96_b.jpg via Openverse |
 | `public/images/living-room.jpg` (1024×727, 108 KB) | A bright modern living room — photo strip | Rawpixel — **CC0 1.0**. Source: https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHUyMzM1MTgwLWltYWdlLWt3dndpYmE1LmpwZw.jpg via Openverse |
+| `public/images/tailor-sewing.jpg` (1024×697, 77 KB) | A tailor sewing at his machine — photo strip | Rawpixel — **CC0 1.0**. Source: https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTA0L2ZsOTQ1NzUxMDUyNi1pbWFnZS1rcHFweWNtcy5qcGc.jpg via Openverse |
+| `public/images/kampala-crafts.jpg` (800×1066, 249 KB) | Colourful African crafts (hats, beads, fabrics) at a market stall in Kampala — photo strip | WordPress Photos, photographer Fanny Nyayic — **CC0 1.0**. Source: https://pd.w.org/2023/08/68064cf90334fb0a8.54119047-1536x2048.jpg via Openverse |
 
 Two other CC0 candidates were downloaded and vetted but NOT used: a
 bricklayer photo (dull, grey, with a branded cap visible) and a
