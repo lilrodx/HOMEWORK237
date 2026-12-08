@@ -132,6 +132,39 @@ by Taiwo Samson, 1600×1200, 183,658 B), new
 are live until the browser upload + Render deploy + live image/jpeg
 check pass.
 
+**Live verification of this push (2026-12-08, after Render auto-deploy):**
+commit `73bcb4f77ebac31c86cc59ddfa00cf8c9fdc0807`. Homepage 200
+(36,966 B), `/health` ok, `/api/stats` jobs 1, houses 0, users 5.
+All new markers present in served HTML/JS (askChat, askMicBtn,
+popularJobs, nearMeBtn, feedSentinel, useMyLocationBtn, forgotForm,
+resetForm, hero-trust, "Forgot password?", IntersectionObserver,
+toggleNearMe, askByVoice, wa.me/?text=). Logged in as the test seeker
+(messaging-test-20261208@example.com): `/api/ask` "plumber in Douala"
+→ found the real Plumber job quoting real 50,000 FCFA + scam warning;
+French "plombier à Douala" → same job, answer in French; fair-price
+"Is 50,000 FCFA fair for a plumber job in Douala?" → "only one real
+listing… same as that one listing"; scam question → red flags +
+golden rules; help-write → draft job post; knowledge questions for a
+job (plumber), a house (single room) and a place (Bonabéri) → correct
+entries with ADVANTAGES/DISADVANTAGES; "astronaut jobs" → "I don't
+have details on that one yet"; follow-up "what about in Yaoundé?"
+after a plumber question → kept the plumber topic and honestly noted
+the listings are not in Yaoundé. `/api/popular` live: jobs
+[{"Other", 1}] (the live Plumber job has no category), houses [].
+`/api/jobs?limit=1` → 1 item, total 1, hasMore false. Forgot password:
+request for a non-existent email returns the neutral message; reset
+with an invalid token is rejected. No regressions: the original
+Plumber job + two-message test conversation are intact.
+**Still broken live, as expected:** avatar upload still fails (now
+with the new plain-words error — the new code IS live; the Supabase
+service key is still wrong, so the key fix is still needed).
+`/images/builders-plans.jpg` still returns SPA HTML; hero is still
+the old 64,067 B photo — both need the browser binary upload.
+**Not verified live:** new-tab sign-up render, Near Me permission
+granted/denied, Ask voice input, responsive widths 360/768/1280px —
+no live-browser check was possible from this build; do not claim
+them until a browser check is done.
+
 **Still NOT built from his "yes" list:** skills matching, learn-a-skill
 guides, interview/viewing scheduler, deposit protection, multiple
 photos per listing, invite friends, site-wide language setting (Ask
