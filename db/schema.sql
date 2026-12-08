@@ -87,7 +87,99 @@ create index if not exists ratings_rated_idx on ratings (rated_id);
 alter table users add column if not exists avatar_url text;
 alter table users add column if not exists skills text;
 alter table users add column if not exists has_id_card boolean default false;
+-- ID-card number for verification: stored ONLY as a SHA-256 hash plus
+-- the last 4 digits. The full number is never stored, never shown to
+-- anyone (not even the owner after saving), and never put in downloads.
+alter table users add column if not exists id_card_number_hash text;
+alter table users add column if not exists id_card_last4 text;
 alter table jobs add column if not exists company text;
 alter table jobs add column if not exists id_required boolean default false;
 alter table jobs add column if not exists clean_record boolean default false;
 alter table houses add column if not exists house_type text;
+
+-- "Near me": optional coordinates stored with a listing (from the
+-- poster's "use my current location"). Only city/quarter is ever shown
+-- publicly; exact coordinates are never returned to other users.
+alter table jobs add column if not exists latitude double precision;
+alter table jobs add column if not exists longitude double precision;
+alter table houses add column if not exists latitude double precision;
+alter table houses add column if not exists longitude double precision;
+
+-- Forgot password: one-time reset tokens. Only the SHA-256 hash is
+-- stored — never the raw token, never in logs. Expires after 1 hour,
+-- single-use (deleted after use). No email sender is configured yet, so
+-- the owner admin sees pending requests and can share the reset link.
+create table if not exists password_reset_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete cascade not null,
+  token_hash text not null,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz default now()
+);
+create index if not exists password_reset_tokens_user_idx on password_reset_tokens (user_id, created_at desc);
+
+-- Voice messages in chat: audio file URL on a message (body stays a
+-- short "Voice message" label; the audio plays from the stored file).
+alter table messages add column if not exists audio_url text;
+
+-- In-app notifications (bell/badge): new messages, applications,
+-- application decisions, new listings in your city, payment updates.
+create table if not exists notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) not null,
+  kind text not null,
+  title text not null,
+  body text,
+  link_type text,
+  link_id uuid,
+  is_read boolean default false,
+  created_at timestamptz default now()
+);
+create index if not exists notifications_user_idx on notifications (user_id, created_at desc);
+
+-- MTN / Orange Money payment intents. TEST/DEMO flow only until a real
+-- merchant account is connected: no real money moves, no payment API is
+-- called. Status: pending -> confirmed | cancelled.
+create table if not exists payments (
+  id uuid primary key default gen_random_uuid(),
+  payer_id uuid references users(id) not null,
+  payee_id uuid references users(id) not null,
+  listing_type text check (listing_type in ('job','house')) not null,
+  listing_id uuid not null,
+  application_id uuid references applications(id),
+  amount numeric not null,
+  currency text default 'XAF',
+  method text check (method in ('MTN','Orange')) not null,
+  phone text,
+  purpose text,
+  status text check (status in ('pending','confirmed','cancelled')) default 'pending',
+  created_at timestamptz default now()
+);
+create index if not exists payments_payer_idx on payments (payer_id, created_at desc);
+create index if not exists payments_payee_idx on payments (payee_id, created_at desc);
+
+-- Saved searches / alerts: a seeker saves a search and sees matching
+-- new listings under it.
+create table if not exists saved_searches (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) not null,
+  query text,
+  city text,
+  max_price numeric,
+  listing_type text check (listing_type in ('job','house','both')) default 'both',
+  created_at timestamptz default now()
+);
+create index if not exists saved_searches_user_idx on saved_searches (user_id, created_at desc);
+
+-- Reports: a user flags a listing or another user for the owner admin.
+create table if not exists reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid references users(id) not null,
+  target_type text check (target_type in ('listing','user')) not null,
+  target_id uuid not null,
+  reason text not null,
+  status text check (status in ('open','reviewed')) default 'open',
+  created_at timestamptz default now()
+);
+create index if not exists reports_status_idx on reports (status, created_at desc);

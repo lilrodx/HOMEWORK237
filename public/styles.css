@@ -18,6 +18,7 @@ html[data-theme="light"] {
   --dim: #5c6a62;
   --border: #e2e6e1;
   --accent: #0b6b3a;
+  --green: #0b6b3a;
   --accent-soft: #e3f2e8;
   --red: #c8102e;
   --yellow: #f2b705;
@@ -32,6 +33,7 @@ html[data-theme="dark"] {
   --dim: #9db3a5;
   --border: #2a3a30;
   --accent: #2fbf71;
+  --green: #2fbf71;
   --accent-soft: #1d2b23;
   --red: #e5484d;
   --yellow: #f2b705;
@@ -45,14 +47,18 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: clamp(0.95rem, 0.35vw + 0.88rem, 1.05rem);
   line-height: 1.55;
+  overflow-x: hidden;
 }
+img, video, audio, iframe { max-width: 100%; }
+input, select, textarea, button { max-width: 100%; }
 
 img { max-width: 100%; display: block; }
 a { color: var(--accent); }
 h1, h2, h3 { text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.2; }
-h1 { font-size: 2rem; }
-h2 { font-size: 1.4rem; border-left: 4px solid var(--accent); padding-left: 0.6rem; }
+h1 { font-size: clamp(1.9rem, 5.5vw, 3rem); font-weight: 900; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.25rem, 3vw, 1.5rem); border-left: 4px solid var(--accent); padding-left: 0.6rem; }
 .dim { color: var(--dim); }
 .center { text-align: center; }
 .hidden { display: none !important; }
@@ -486,3 +492,113 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
 /* Founder photo slot left empty on purpose: the founder is looking for
    a picture for it himself — no placeholder photo goes here meanwhile. */
 .founder.founder--no-photo { grid-template-columns: 1fr; }
+
+/* ==========================================================================
+   2026-12-08 redesign + all-screen fit (added on top of the base styles)
+   - Cinematic hero: soft green gradient panel, bolder headline, deeper
+     photo shadow, trust strip under the calls to action.
+   - Bolder cards, tactile primary buttons, premium stats.
+   - New-feature styles: verified badge, scam banner, caution label,
+     notification bell + rows, payment rows, saved searches, map groups,
+     quick replies, voice button.
+   - All screens: fluid type (clamp), centred max-width container,
+     1rem side padding on phones, no horizontal scrolling, one-column
+     cards on phones, 2–3 columns on wider screens. Reduced-motion kept.
+   ========================================================================== */
+.hero {
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface) 55%, #fff8e1);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 1.5rem;
+  box-shadow: 0 18px 40px rgba(0,0,0,.10);
+  margin-top: 1rem;
+}
+html[data-theme="dark"] .hero {
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface) 60%, #2a2305);
+}
+.hero h1 { margin: 0.4rem 0 0.75rem; }
+.hero-sub { font-size: clamp(1rem, 1.2vw + 0.85rem, 1.2rem); }
+.hero-trust { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.9rem 0 0; font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+.hero-trust span { white-space: nowrap; }
+.hero-photo { height: clamp(260px, 32vw, 420px); }
+.stat { border-radius: 16px; box-shadow: var(--shadow); }
+.stat strong { font-size: clamp(1.6rem, 4vw, 2rem); }
+.btn-primary {
+  background: linear-gradient(180deg, var(--green), #085229);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(11,107,58,.28);
+}
+html[data-theme="dark"] .btn-primary { color: #0d1512; }
+.btn-lg { padding: 0.8rem 1.4rem; font-size: 1.05rem; border-radius: 12px; }
+.listing-card { border-radius: 18px; box-shadow: 0 10px 26px rgba(0,0,0,.10); }
+.listing-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.16); }
+.choice-card { border-radius: 20px; }
+.section h2 { margin-bottom: 0.75rem; }
+
+/* Verified ID badge, scam banner, new-account caution */
+.id-badge { display: inline-block; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); font-weight: 800; font-size: 0.7rem; letter-spacing: 0.05em; border-radius: 999px; padding: 0.2rem 0.6rem; white-space: nowrap; }
+.scam-banner { background: #fff3cd; border: 1px solid var(--yellow); color: #5c4300; border-radius: 12px; padding: 0.7rem 0.9rem; font-weight: 700; font-size: 0.9rem; }
+html[data-theme="dark"] .scam-banner { background: #3a2f00; color: #ffd75e; }
+.caution { background: #fdecea; border: 1px solid var(--red); color: #7a1020; border-radius: 10px; padding: 0.6rem 0.8rem; font-weight: 700; font-size: 0.9rem; }
+html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
+
+/* Notifications bell, rows, payments, saved searches, map */
+.dash-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.bell-btn { position: relative; flex: 0 0 auto; }
+.bell-badge { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; border-radius: 999px; background: var(--red); color: #fff; font-size: 0.7rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
+.notif-row { border: 1px solid var(--border); border-radius: 12px; padding: 0.7rem 0.9rem; margin-bottom: 0.5rem; cursor: pointer; background: var(--surface); }
+.notif-row.unread { border-color: var(--accent); background: var(--accent-soft); }
+.notif-row p { margin: 0.2rem 0 0; }
+.pay-row, .saved-search-row { border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 0.9rem; margin-bottom: 0.6rem; background: var(--surface); }
+.saved-search-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.search-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.7rem 0; }
+.map-view { border: 1px solid var(--border); border-radius: 14px; padding: 0.9rem; margin: 0.7rem 0; background: var(--surface-alt); }
+.map-group { display: block; width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.9rem; margin-bottom: 0.5rem; cursor: pointer; }
+.map-group:hover { border-color: var(--accent); }
+.quick-replies { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
+.quick-replies .chip { cursor: pointer; }
+.thread-composer { display: flex; gap: 0.5rem; align-items: center; }
+.thread-composer input { flex: 1; min-width: 0; }
+
+/* All-screen fit: phones stack cleanly, no overflow, standard margins */
+@media (max-width: 480px) {
+  main { padding: 0 1rem 6rem; }
+  .hero { padding: 1.1rem; border-radius: 18px; }
+  .hero-photo { height: 240px; }
+  .choice-cards { grid-template-columns: 1fr; }
+  .choice-card img { height: 200px; }
+  .photo-strip { grid-template-columns: repeat(2, 1fr); }
+  .photo-banner img { height: 200px; }
+  .stats { grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+  .stat { padding: 0.7rem 0.4rem; }
+  .stat strong { font-size: 1.4rem; }
+  .founder { padding: 1rem; }
+  .answer-panel { padding: 1.1rem; }
+}
+@media (min-width: 481px) and (max-width: 767px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-photo { height: 320px; }
+}
+@media (min-width: 960px) {
+  main { padding: 0 1.5rem 6rem; }
+  .hero { padding: 2.5rem; }
+}
+
+/* --- Ask HomeWork chat, popular tabs, Near me, endless scroll --- */
+.ask-chat { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.75rem 0; max-height: 320px; overflow-y: auto; }
+.ask-bubble { max-width: 92%; padding: 0.6rem 0.8rem; border-radius: 14px; font-size: 0.95rem; white-space: pre-wrap; line-height: 1.5; }
+.ask-user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+.ask-helper { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.ask-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
+.ask-chip { font-size: 0.8rem; text-transform: none; letter-spacing: 0; font-weight: 600; }
+#askMicBtn { flex: 0 0 auto; font-size: 1.1rem; padding: 0.5rem 0.7rem; }
+.popular-row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
+.popular-row:empty { display: none; }
+.popular-chip { font-size: 0.8rem; }
+#nearMeBtn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+#feedSentinel { height: 1px; }
+#feedLoading { min-height: 1.5rem; }
+@media (prefers-reduced-motion: reduce) {
+  .ask-bubble { transition: none; }
+}

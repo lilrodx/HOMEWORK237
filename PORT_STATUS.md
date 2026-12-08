@@ -1,5 +1,142 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Expanded build: Ask advisor + knowledge base, endless scroll + Near me, forgot password, ID card, payments/notifications, UI/UX redesign (2026-12-08, local — pushed in this commit)
+
+The user said "All. All. And more if you can." plus a string of follow-ups
+on the same voice call. Everything below is in this push; `npm test` is
+**105 passed, 0 failed** (was 58 after the new-tab + Ask commit).
+
+**Ask HomeWork is now a real advisor** (was a search box). Chat-style panel
+on the seeker Home tab — conversation kept in the session so follow-ups
+work ("what about in Yaoundé?" keeps the plumber topic). It advises from
+live listings and a knowledge base (`server/knowledge.js`: 17 job types,
+7 house types, 24 locations, each in English/French/Pidgin with what the
+work/house/place involves, skills/docs, advantages, disadvantages, what
+to check). It recommends matches and says WHY (city, pay/rent, type);
+fair-price advice compares a stated pay/rent with real listed figures
+for the same type + city and says LOW / FAIR / HIGH, or honestly "cannot
+judge" when there are too few listings; scam advice checks pasted
+listings/messages for red flags (pay before seeing, upfront agent fees,
+no ID, no reviews, price far below market) with the rule "never pay
+before you see the house or meet the employer"; help writing (job post,
+house listing, application message) in the user's language; guidance on
+documents, first job, viewing a house, budgeting rent. Quick prompt
+chips + microphone button (browser speech recognition; plain message if
+unsupported). **Honestly labelled a smart in-app helper — NOT an external
+AI/LLM, no API keys, no paid services.** If a job/house/place is not in
+the knowledge base it says "I don't have details on that one yet" and
+lists what it does know — never invents facts. Pay/rent figures come only
+from live listings; with no live listings it says so plainly.
+
+**Endless scroll + popular tabs + Near me.** `GET /api/jobs` and
+`/api/houses` now page server-side (`?limit=` cap 50, `?offset=`,
+`?category=`, returning `{items, total, hasMore}`); the client loads
+the next page via IntersectionObserver on `#feedSentinel` plus a Load
+more button, with a loading indicator and an honest empty state only
+when there really are no listings. Search (300ms debounce, EN/FR/Pidgin
+terms, title/city/quarter/category) works with paging. `GET /api/popular`
+returns real counts only — job categories and house types with ≥1 live
+listing. "📍 NEAR ME" toggle uses browser geolocation (permission
+prompt; falls back to the city on the profile if declined; saved in
+localStorage). Posters get an optional "USE MY CURRENT LOCATION" button
+that fills city/quarter from a reverse lookup. Listings can store
+`latitude`/`longitude` (validated −90..90 / −180..180); **exact
+coordinates are never sent to other users** — public rows carry only a
+rounded `distance_km` when the viewer shared a location, otherwise
+"in your city" by city match. Listings without coordinates sort normally.
+
+**Forgot password.** "Forgot password?" link under LOG IN. `POST
+/api/auth/forgot-password` (same neutral message whether the email
+exists or not), `POST /api/auth/reset-password` with a random token
+hashed in `password_reset_tokens`, 1-hour expiry, single-use, old
+password stops working. **Real email delivery is NOT wired up yet**
+(no SMTP sender configured) — interim path: the owner admin
+(marcrodneyxx@gmail.com) sees pending reset requests in the admin view
+and creates a one-use reset link (`POST /api/admin/reset-link`) to send
+to the user (e.g. WhatsApp). To make emails arrive for real, an SMTP /
+transactional-email account must be configured later — no account
+created, no money spent.
+
+**ID-card number for verification.** Optional "ID CARD NUMBER" field on
+the Profile form and on sign-up. Stored **hashed (SHA-256) as
+`id_card_number_hash` + `id_card_last4`, never in plain text, never
+logged**. Only "ID on file ••••1234" is ever shown; the full number is
+never shown to anyone (not even the user after saving), never on public
+profiles/listings/messages, never in admin CSV/JSON in full (last 4 +
+status only). Saving an ID sets `has_id_card` and shows a "✓ VERIFIED
+ID" badge on profiles, listings and in Messages, with the honest note
+"ID number provided — not checked against a government register".
+Validation is only plausibility (6–20 letters/digits); no real
+Cameroonian ID format check is claimed.
+
+**Payments, notifications, saved searches, map view, voice messages,
+and more.** MTN / Orange Money payment intent flow — clearly labelled
+**TEST payment, no real money moves, no real payment API called** —
+recorded in the `payments` table, shown on the listing/application and
+in Messages; payee confirms, either side cancels. In-app notification
+centre (bell + badge, `notifications` table): new messages, applications
+received, application accepted/rejected, new job/house in your city.
+Verified badges surfaced on profiles/listings/messages, "NEW ACCOUNT —
+NO REVIEWS YET" caution, scam-warning banners on listings and in
+Messages. Save a search (`saved_searches`) with live `match_count`.
+Map view toggle = location-grouped view ("GROUPED BY PLACE — NO GPS
+STORED") — no invented coordinates. Voice notes in Messages
+(MediaRecorder → `POST /api/messages/voice`, stored like photos, playable
+in the thread). Unread-message counts, application status tracking
+(applied → accepted/rejected), quick-reply templates in Messages,
+"🚩 REPORT THIS LISTING" (flags for owner admin), "💬 SHARE ON
+WHATSAPP" on listing detail (`wa.me/?text=` with title + price + site
+URL).
+
+**UI/UX redesign + responsive fit.** Stronger hero (gradient panel,
+bolder 900-weight headline, trust strip "✓ VERIFIED ID BADGES · 📷 REAL
+PHOTOS · 🛡 NO AGENT FEES UPFRONT", photo height `clamp(260px, 32vw,
+420px)`), green-gradient primary buttons, bolder cards (18px radius,
+−4px hover lift), premium stat cards, polished empty states. Founder
+section untouched — text-only, no photo, still waiting for his picture.
+Fluid type (`clamp()` headings/body), `overflow-x: hidden`, max-width
+100% on media/inputs, 1120px centred container (1rem side padding on
+phone, 1.5rem at ≥960px), 1-column cards on phone / 2 at ≥640px / 3 at
+≥960px, hero stacks text-above-photo on phone. `prefers-reduced-motion`
+kept. **Live-browser width checks (360/768/1280px) were NOT possible
+from this build — verification is served HTML/CSS + responsive rules
+only; do not claim "fits all screens" until a browser check is done.**
+
+**Profile-picture bug — diagnosed, NOT fixed by code.** Live test:
+`PATCH /api/profile` with a real JPEG as the test seeker returns 500
+`{"error":"Photo upload failed: signature verification failed"}`, and a
+listing photo upload fails the same way — **all photo uploads fail
+live**. Cause: the `SUPABASE_SERVICE_ROLE_KEY` in Render is wrong
+(likely the anon key, truncated, or from another project). Code changes
+in this build: `storePhoto()` logs the Supabase error server-side
+(never the key) with an explanatory comment; profile PATCH uploads the
+new photo BEFORE deleting the old one; client shows a plain-words error
+instead of failing silently. **The real fix needs the correct
+service_role key** from Supabase Dashboard → Settings → API (project
+homework237, ref ckboptlbixenzlupnxok) put in Render → service
+homework237 → Environment → `SUPABASE_SERVICE_ROLE_KEY`, then redeploy.
+Do NOT ask for the key in chat; use the secure flow. A `./uploads`
+fallback on Render free tier is ephemeral and is NOT a real fix.
+**Do not claim profile pictures work until a live upload test passes.**
+
+**Photos staged locally, NOT in this push (binaries need browser
+upload):** `public/images/builders-plans.jpg` (was never in GitHub —
+live it returns the SPA HTML fallback), new hero
+`public/images/cameroon-city-aerial.jpg` (Douala sunset by Xavier
+Messina, Pexels, 1600×1200, 327,573 B — his original aerial backed up
+to `his-aerial-original-backup.jpg`), new
+`public/images/apartment-building.jpg` (modern Lagos apartment complex
+by Taiwo Samson, 1600×1200, 183,658 B), new
+`public/images/living-room.jpg` (African-style living room, 1600×1067,
+234,345 B). Sources in `IMAGE_SOURCES.md`. Do NOT claim any of these
+are live until the browser upload + Render deploy + live image/jpeg
+check pass.
+
+**Still NOT built from his "yes" list:** skills matching, learn-a-skill
+guides, interview/viewing scheduler, deposit protection, multiple
+photos per listing, invite friends, site-wide language setting (Ask
+detects language from the question itself).
+
 ## Dashboard in a new tab after sign-up + Ask HomeWork now works (2026-12-08)
 
 Two changes the user asked for on a voice call, after the messaging demo:

@@ -93,7 +93,15 @@ const state = {
   applications: [],    // the user's applications (seeker) or received ones
   messages: [],        // messages from GET /api/messages
   feedFilter: 'job',   // job | house (seeker Jobs/Houses pills)
-  feedShown: 9,        // how many feed cards are visible (Load more)
+  feedPage: 0,         // endless scroll: current page (9 per page)
+  feedTotals: { job: 0, house: 0 },
+  feedHasMore: { job: false, house: false },
+  feedLoading: false,
+  feedCategory: '',    // popular-tab filter: job category or house type
+  nearOn: false,       // "Near me" toggle: sort nearest first
+  nearLoc: null,       // { lat, lng } from browser geolocation (never sent to other users)
+  nearCityFallback: null, // city on the profile, used when location is declined
+  askHistory: [],      // Ask HomeWork conversation: { role: 'user'|'helper', text }
   feedQuery: '',
   roleChoice: null,    // 'work' | 'home', picked on the role screen
   currentListing: null,// { type: 'job'|'house', data } open in the detail view
@@ -101,6 +109,11 @@ const state = {
   threadPartner: null, // { id, name, avatar_url } — open Messages thread
   myJobs: [],          // employer's own jobs (Home)
   myHouses: [],        // landlord's own houses (Home)
+  notifications: [],  // in-app notifications (bell)
+  unreadNotif: 0,
+  payments: [],       // MTN/Orange test payment intents
+  savedSearches: [],  // saved searches / alerts
+  mapMode: false,     // map view = listings grouped by place
 };
 
 const OWNER_EMAIL = 'marcrodneyxx@gmail.com';
@@ -188,9 +201,10 @@ function showTab(tab) {
   $('#dashSub').textContent = tab === 'home' && (!state.user || state.user.role === 'seeker')
     ? 'Near ' + (state.user && state.user.city ? state.user.city : 'Douala') + ' and across Cameroon — newest first'
     : '';
-  if (tab === 'home') renderHome();
+  if (tab === 'home') { renderHome(); loadSavedSearches(); }
   if (tab === 'profile') loadProfileTab();
   if (tab === 'messages') loadConversations();
+  if (tab === 'menu') { loadNotifications(); loadPayments(); }
 }
 
 /* ---------- landing: health + live stats ---------- */
@@ -284,7 +298,7 @@ function renderLandingPreview() {
         '<span class="badge badge-' + esc(statusTxt) + '">' + esc(statusTxt) + '</span>' +
         '<h3>' + esc(item.title || '(No title)') + '</h3>' +
         (company ? '<p class="listing-company">' + esc(company) + '</p>' : '') +
-        '<p class="listing-meta">' + esc(location || 'Douala') + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
+        '<p class="listing-meta">' + esc(location || 'Douala') + esc(distance) + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
         '<p><span class="price-pill">' + esc(price) + (period ? ' / ' + esc(period) : '') + '</span></p>' +
       '</div>';
     const go = () => openAuth('register');
@@ -314,6 +328,8 @@ function setAuthTab(which) {
   $('#tabRegister').classList.toggle('active', which === 'register');
   $('#loginForm').classList.toggle('hidden', which !== 'login');
   $('#registerForm').classList.toggle('hidden', which !== 'register');
+  $('#forgotForm').classList.add('hidden');
+  $('#resetForm').classList.add('hidden');
 }
 
 function openAuth(which) {
@@ -362,6 +378,7 @@ function updateAuthUI() {
   } else {
     $('#rolePill').classList.add('hidden');
   }
+  if (loggedIn) loadNotifications();
 }
 
 function logout() {
@@ -378,24 +395,59 @@ function logout() {
 
 /* ---------- feed: jobs + houses ---------- */
 
+/** Endless scroll: the feed loads in pages of 9 from the server
+    (GET /api/jobs|houses?limit=9&offset=…) and keeps loading as the user
+    scrolls — no fixed end. Search, filters, popular tabs and "Near me"
+    all work with the same paging: changing any of them resets to page 0. */
+const FEED_PAGE_SIZE = 9;
+function feedQueryString(type, page) {
+  const p = new URLSearchParams();
+  if (state.feedQuery) p.set('q', state.feedQuery);
+  if (state.feedCategory) p.set('category', state.feedCategory);
+  p.set('limit', String(FEED_PAGE_SIZE));
+  p.set('offset', String(page * FEED_PAGE_SIZE));
+  if (state.nearOn && state.nearLoc) { p.set('lat', String(state.nearLoc.lat)); p.set('lng', String(state.nearLoc.lng)); }
+  else if (state.nearCityFallback) p.set('nearCity', state.nearCityFallback);
+  return p.toString();
+}
 /** Load jobs and houses from the API (with the current search text). */
 async function loadFeed() {
-  const q = state.feedQuery ? '?q=' + encodeURIComponent(state.feedQuery) : '';
+  state.feedPage = 0;
+  state.jobs = [];
+  state.houses = [];
+  state.feedTotals = { job: 0, house: 0 };
   $('#feedStatus').textContent = 'Loading listings…';
+  await loadFeedPage(false);
+  renderMapView();
+  await loadSaved(); // refresh the saved markers after the feed loads
+}
+/** Load one page of the feed. append=false replaces (new search/filter);
+    append=true adds the next page (endless scroll / Load more). */
+async function loadFeedPage(append) {
+  if (state.feedLoading) return;
+  state.feedLoading = true;
+  $('#feedLoading').classList.remove('hidden');
+  const page = append ? state.feedPage + 1 : 0;
   try {
     const [jobsData, housesData] = await Promise.all([
-      api('/api/jobs' + q),    // GET /api/jobs?q=
-      api('/api/houses' + q),  // GET /api/houses?q=
+      api('/api/jobs?' + feedQueryString('job', page)),
+      api('/api/houses?' + feedQueryString('house', page)),
     ]);
-    state.jobs = itemsOf(jobsData);
-    state.houses = itemsOf(housesData);
+    const jobs = itemsOf(jobsData), houses = itemsOf(housesData);
+    if (append) { state.jobs = state.jobs.concat(jobs); state.houses = state.houses.concat(houses); }
+    else { state.jobs = jobs; state.houses = houses; }
+    state.feedPage = page;
+    state.feedTotals.job = typeof jobsData.total === 'number' ? jobsData.total : state.jobs.length;
+    state.feedTotals.house = typeof housesData.total === 'number' ? housesData.total : state.houses.length;
+    state.feedHasMore.job = jobsData.hasMore === true;
+    state.feedHasMore.house = housesData.hasMore === true;
   } catch (e) {
     $('#feedStatus').textContent = 'Could not load listings: ' + e.message;
-    return;
+  } finally {
+    state.feedLoading = false;
+    $('#feedLoading').classList.add('hidden');
   }
-  state.feedShown = 9;
   renderFeed();
-  await loadSaved(); // refresh the saved markers after the feed loads
 }
 
 /** One listing card, like the prototype: photo first, title, status badge,
@@ -408,6 +460,11 @@ function listingCard(item, type) {
   const price = isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount);
   const period = isJob ? (item.pay_period || '') : (item.price_period || '');
   const location = [item.location, item.city].filter(Boolean).join(', ');
+  // "Near me": the server only ever sends a rounded distance_km — never
+  // the poster's exact coordinates.
+  const distance = item.distance_km != null
+    ? ' · ~' + esc(String(item.distance_km)) + ' km away'
+    : (state.nearOn && state.user && item.city && state.user.city && String(item.city).toLowerCase() === String(state.user.city).toLowerCase() ? ' · in your city' : '');
   const status = (item.status || 'available').toLowerCase();
   const photo = item.photo_url || item.photoUrl || item.photo || '';
   const saved = state.saved.has(type + ':' + id);
@@ -423,9 +480,10 @@ function listingCard(item, type) {
     '<div class="listing-body">' +
       '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? 'JOB' : 'HOUSE') + '</span> ' +
       '<span class="badge badge-' + esc(status) + '">' + esc(status) + '</span>' +
+      (item.poster_has_id_card ? ' <span class="id-badge">✓ VERIFIED ID</span>' : '') +
       '<h3>' + esc(title) + '</h3>' +
       (company ? '<p class="listing-company">' + esc(company) + '</p>' : '') +
-      '<p class="listing-meta">' + esc(location || 'Douala') + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
+      '<p class="listing-meta">' + esc(location || 'Douala') + esc(distance) + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
       '<p><span class="price-pill">' + esc(price) + (period ? ' / ' + esc(period) : '') + '</span></p>' +
       (item.category && isJob ? '<p class="listing-meta">' + esc(item.category) + '</p>' : '') +
       (item.rooms != null && !isJob ? '<p class="listing-meta">' + esc(item.rooms) + ' room(s)</p>' : '') +
@@ -445,60 +503,181 @@ function listingCard(item, type) {
 function renderFeed() {
   const feed = $('#feed');
   feed.innerHTML = '';
-  // Seeker Home shows one feed at a time (Jobs or Houses pill), newest first.
+  // Seeker Home shows one feed at a time (Jobs or Houses pill), newest first
+  // (or nearest first when "Near me" is on — the server already sorted it).
   const list = state.feedFilter === 'house' ? state.houses : state.jobs;
   const type = state.feedFilter === 'house' ? 'house' : 'job';
-  const sorted = list.slice().sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-  const visible = sorted.slice(0, state.feedShown);
-  visible.forEach(item => feed.appendChild(listingCard(item, type)));
+  const total = state.feedTotals[type] || list.length;
+  const hasMore = !!state.feedHasMore[type];
+  list.forEach(item => feed.appendChild(listingCard(item, type)));
 
-  if (!sorted.length) {
+  if (!list.length) {
     feed.innerHTML = '<div class="empty-state">' +
-      (state.feedQuery
+      (state.feedQuery || state.feedCategory
         ? '<p><strong>NO MATCHING ' + esc(type.toUpperCase()) + 'S YET</strong></p><p>Try a different search — a job, a quarter, or a budget.</p>'
         : '<p><strong>NO ' + esc(type.toUpperCase()) + 'S POSTED YET…</strong></p><p>Check back soon — or be the first to post one.</p>') +
       '</div>';
     $('#feedStatus').textContent = '';
     $('#loadMoreBtn').classList.add('hidden');
-  } else if (sorted.length > state.feedShown) {
-    $('#feedStatus').textContent = 'Showing ' + visible.length + ' of ' + sorted.length + ' listings.';
+  } else if (hasMore) {
+    $('#feedStatus').textContent = 'Showing ' + list.length + ' of ' + total + ' ' + type + 's — keep scrolling for more.';
     $('#loadMoreBtn').classList.remove('hidden');
   } else {
-    $('#feedStatus').textContent = 'Showing all ' + sorted.length + ' listings.';
+    $('#feedStatus').textContent = 'Showing all ' + list.length + ' ' + type + (list.length === 1 ? '' : 's') + '.';
     $('#loadMoreBtn').classList.add('hidden');
+  }
+  // Popular tabs follow the Jobs/Houses pill.
+  const pj = $('#popularJobs'), ph = $('#popularHouses');
+  if (pj && ph) {
+    pj.classList.toggle('hidden', type !== 'job');
+    ph.classList.toggle('hidden', type !== 'house');
   }
 }
 
-/** Ask HomeWork: send the typed question to /api/ask and show the answer
-    plus the matching live listings as clickable cards (tap one to open it).
-    Labelled honestly on the page as a smart helper that searches live
-    listings — not a large language model. */
-async function askHomeWork() {
+/** Ask HomeWork advisor — a chat, not just one answer box. The conversation
+    stays in this session (state.askHistory) so follow-ups work ("what about
+    in Yaoundé?"). The server is a rules-based helper on live listings +
+    general knowledge — honestly labelled on the page, not an LLM. */
+function askBubble(role, text) {
+  const chat = $('#askChat');
+  const div = document.createElement('div');
+  div.className = 'ask-bubble ask-' + role;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+async function askHomeWork(prefilled) {
   const input = $('#askInput');
-  const ansEl = $('#askAnswer');
   const resEl = $('#askResults');
-  const q = input.value.trim();
+  const q = (prefilled || input.value || '').trim();
   if (!q) {
-    ansEl.classList.remove('hidden');
-    ansEl.textContent = 'Ask something first — for example "plumber in Douala" or "plombier à Douala".';
+    askBubble('helper', 'Ask something first — for example "plumber in Douala", "plombier à Douala", or tap one of the suggestions above.');
     return;
   }
-  ansEl.classList.remove('hidden');
-  ansEl.textContent = 'Searching the live listings…';
+  input.value = '';
+  askBubble('user', q);
+  state.askHistory.push({ role: 'user', text: q });
+  if (state.askHistory.length > 8) state.askHistory = state.askHistory.slice(-8);
+  const thinking = askBubble('helper', 'Thinking…');
   resEl.innerHTML = '';
   try {
-    const data = await api('/api/ask', { method: 'POST', body: { question: q } });
-    ansEl.textContent = data.answer || 'No answer came back — please try again.';
+    const data = await api('/api/ask', { method: 'POST', body: { question: q, history: state.askHistory } });
+    thinking.textContent = data.answer || 'No answer came back — please try again.';
+    state.askHistory.push({ role: 'helper', text: data.answer || '' });
     const jobs = data.jobs || [];
     const houses = data.houses || [];
     jobs.forEach((item) => resEl.appendChild(listingCard(item, 'job')));
     houses.forEach((item) => resEl.appendChild(listingCard(item, 'house')));
-    if (!jobs.length && !houses.length) {
+    if (!jobs.length && !houses.length && data.intent === 'search') {
       resEl.innerHTML = '<div class="empty-state"><p><strong>NO MATCHING LISTINGS</strong></p><p>Try a wider search — for example just "plumber" or just "Douala".</p></div>';
     }
   } catch (e) {
-    ansEl.textContent = 'Ask HomeWork could not answer right now: ' + e.message + ' Please try again.';
+    thinking.textContent = 'Ask HomeWork could not answer right now: ' + e.message + ' Please try again.';
   }
+}
+/** Voice input for Ask HomeWork: browser speech recognition where it
+    exists; otherwise a plain message — never a silent failure. */
+function askByVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    askBubble('helper', 'Voice input is not supported in this browser — please type your question.');
+    return;
+  }
+  const rec = new SR();
+  rec.lang = 'en-US';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  askBubble('helper', 'Listening… speak now.');
+  rec.onresult = (ev) => {
+    const text = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+    if (text) askHomeWork(text);
+    else askBubble('helper', 'I did not hear anything — please try again or type your question.');
+  };
+  rec.onerror = () => askBubble('helper', 'Voice input did not work — please type your question.');
+  try { rec.start(); } catch (_) { askBubble('helper', 'Voice input did not work — please type your question.'); }
+}
+
+/** Popular tabs: real counts from GET /api/popular only. Tapping a tab
+    filters the endless feed to that job type / house type. */
+async function loadPopular() {
+  const wrapJ = $('#popularJobs'), wrapH = $('#popularHouses');
+  if (!wrapJ || !wrapH) return;
+  try {
+    const data = await api('/api/popular');
+    renderPopular(wrapJ, data.jobs || [], 'job');
+    renderPopular(wrapH, data.houses || [], 'house');
+  } catch (_) { /* popular tabs are a bonus — the feed works without them */ }
+}
+function renderPopular(wrap, rows, type) {
+  wrap.innerHTML = '';
+  if (!rows.length) { wrap.classList.add('hidden'); return; }
+  wrap.classList.remove('hidden');
+  const all = document.createElement('button');
+  all.type = 'button';
+  all.className = 'chip popular-chip' + (state.feedCategory === '' ? ' active' : '');
+  all.textContent = 'ALL';
+  all.addEventListener('click', () => { state.feedCategory = ''; loadFeed(); loadPopular(); });
+  wrap.appendChild(all);
+  rows.forEach((r) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip popular-chip' + (state.feedCategory === r.name ? ' active' : '');
+    b.textContent = String(r.name).toUpperCase() + ' (' + r.count + ')';
+    b.addEventListener('click', () => {
+      state.feedFilter = type;
+      $$('[data-feed-filter]').forEach(c => c.classList.toggle('active', c.dataset.feedFilter === type));
+      state.feedCategory = r.name;
+      loadFeed();
+      loadPopular();
+    });
+    wrap.appendChild(b);
+  });
+}
+/** "Near me": browser geolocation with permission. If the user declines,
+    fall back to the city on their profile (city matches first). Privacy:
+    the coordinates stay on the device and are only sent to the server to
+    sort listings — they are never shown to other users. */
+async function toggleNearMe() {
+  const btn = $('#nearMeBtn');
+  if (state.nearOn) {
+    state.nearOn = false; state.nearLoc = null; state.nearCityFallback = null;
+    try { localStorage.removeItem('hw237_near'); } catch (_) {}
+    btn.classList.remove('active');
+    btn.textContent = '📍 NEAR ME';
+    toast('Near me is off — newest listings first.');
+    loadFeed();
+    return;
+  }
+  if (!navigator.geolocation) {
+    toast('Your browser does not support location — showing listings in your city first.');
+    state.nearCityFallback = state.user && state.user.city ? state.user.city : null;
+    state.nearOn = true;
+    btn.classList.add('active');
+    loadFeed();
+    return;
+  }
+  btn.textContent = '📍 LOCATING…';
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      state.nearLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      state.nearOn = true; state.nearCityFallback = null;
+      try { localStorage.setItem('hw237_near', JSON.stringify(state.nearLoc)); } catch (_) {}
+      btn.classList.add('active');
+      btn.textContent = '📍 NEAR ME ✓';
+      toast('Showing nearest jobs and houses first.');
+      loadFeed();
+    },
+    () => {
+      state.nearOn = true; state.nearLoc = null;
+      state.nearCityFallback = state.user && state.user.city ? state.user.city : null;
+      btn.classList.add('active');
+      btn.textContent = '📍 NEAR ME ✓';
+      toast('Location not shared — showing listings in your city (' + (state.nearCityFallback || 'Douala') + ') first.');
+      loadFeed();
+    },
+    { timeout: 10000 }
+  );
 }
 
 /** Home tab, role-specific like the prototype. */
@@ -509,6 +688,7 @@ function renderHome() {
   $('#homeLandlord').classList.toggle('hidden', role !== 'landlord');
   if (role === 'seeker') {
     renderFeed();
+    loadPopular();
     renderSeekerApplicationsHome();
   } else if (role === 'employer') {
     loadMyJobs();
@@ -708,6 +888,10 @@ async function openDetail(type, item) {
     '</div>';
 
   showView('detail');
+  const scam = document.createElement('p');
+  scam.className = 'scam-banner';
+  scam.textContent = '⚠️ Stay safe: never pay before you have seen the job or house in person, and never pay an agent fee upfront.';
+  body.prepend(scam);
 
   // Poster profile + ratings — GET /api/profile/:id. Phone/email are never shown.
   if (posterId) {
@@ -816,6 +1000,45 @@ async function openDetail(type, item) {
         $('#detailMsg').textContent = 'Could not send: ' + e.message;
         $('#detailMsg').className = 'form-msg error';
       }
+    });
+    // Test payment (MTN / Orange Money) — intent only, no real money moves.
+    const payBox = document.createElement('div');
+    payBox.innerHTML =
+      '<h3>PAY / RESERVE — TEST <span class="helper-tag">MTN / ORANGE MONEY · TEST FLOW</span></h3>' +
+      '<p class="dim">This only records a payment intent. No real money moves until a real merchant account is connected — agree the amount with the poster in Messages first.</p>' +
+      '<form id="payForm" class="form">' +
+      '<label>AMOUNT (FCFA) <input type="number" id="payAmount" min="1" required value="' + esc(isJob ? (item.pay_amount || '') : (item.price_amount || '')) + '"></label>' +
+      '<label>METHOD <select id="payMethod"><option value="MTN">MTN Mobile Money</option><option value="Orange">Orange Money</option></select></label>' +
+      '<label>YOUR MTN / ORANGE NUMBER <input type="tel" id="payPhone" placeholder="e.g. 6XX XXX XXX"></label>' +
+      '<button class="btn btn-primary" type="submit">START TEST PAYMENT</button>' +
+      '<p class="form-msg" id="payMsg"></p></form>';
+    actions.after(payBox);
+    payBox.querySelector('#payForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      try {
+        await api('/api/payments', { method: 'POST', body: { listingType: type, listingId: item.id, amount: Number(payBox.querySelector('#payAmount').value), method: payBox.querySelector('#payMethod').value, phone: payBox.querySelector('#payPhone').value } });
+        payBox.querySelector('#payMsg').textContent = 'Test payment recorded (pending). The poster was notified and a message was added to your chat. No real money moved.';
+        payBox.querySelector('#payMsg').className = 'form-msg ok';
+        await loadPayments();
+      } catch (e) {
+        payBox.querySelector('#payMsg').textContent = 'Could not start payment: ' + e.message;
+        payBox.querySelector('#payMsg').className = 'form-msg error';
+      }
+    });
+    // Report this listing for the owner admin.
+    addBtn('🚩 REPORT THIS LISTING', 'btn-outline', async () => {
+      const reason = window.prompt('What is wrong with this listing? (scam, wrong information, offensive…)');
+      if (!reason) return;
+      try {
+        await api('/api/reports', { method: 'POST', body: { targetType: 'listing', targetId: item.id, reason } });
+        toast('Reported — the founder will review it.');
+      } catch (e) { toast('Could not report: ' + e.message); }
+    });
+    // Share on WhatsApp — sends the title, pay/rent and place with a link
+    // back to HomeWork237 (opens WhatsApp; nothing is posted automatically).
+    addBtn('💬 SHARE ON WHATSAPP', 'btn-outline', () => {
+      const text = (item.title || 'A listing') + ' — ' + (isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount)) + ' — ' + [item.location, item.city].filter(Boolean).join(', ') + '. See it on HomeWork237: ' + window.location.origin + '/';
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
     });
     // Rating form (needs an application): POST /api/ratings.
     if (isJob) {
@@ -949,6 +1172,8 @@ function buildListingFormData(kind) {
   }
   const photo = $('#postPhoto').files[0];
   if (photo) fd.append('photo', photo); // gallery photo upload (image only, see accept="image/*")
+  const postLat = $('#postLat').value, postLng = $('#postLng').value;
+  if (postLat && postLng) { fd.append('latitude', postLat); fd.append('longitude', postLng); }
   if ($('#postEditId').value && $('#removePhoto').checked) fd.append('removePhoto', 'true');
   return fd;
 }
@@ -981,6 +1206,7 @@ function renderSeekerApplicationsHome() {
     row.innerHTML =
       '<strong>' + esc(a.job_title || a.jobTitle || ('Job #' + esc(a.job_id || a.jobId || ''))) + '</strong>' +
       ' <span class="badge badge-' + esc((a.status || 'pending').toLowerCase()) + '">' + esc(a.status || 'pending') + '</span>' +
+      '<p class="dim">APPLIED' + (a.status === 'accepted' ? ' → ✓ ACCEPTED — message the employer to agree on the start.' : a.status === 'rejected' ? ' → ✕ NOT ACCEPTED THIS TIME' : ' → WAITING FOR THE EMPLOYER') + '</p>' +
       '<p class="dim">' + esc(a.message || '') + '</p>' +
       '<div class="row-actions"></div>';
     const btn = document.createElement('button');
@@ -1094,7 +1320,8 @@ function profileHeaderHtml(p, opts) {
     '<p>' + esc((p.role || 'seeker').toUpperCase()) + ' · ' + esc(p.city || 'Douala') +
     (memberSince ? ' · MEMBER SINCE ' + esc(memberSince) : '') + '</p>' +
     (o.showContact ? '<p>✉️ ' + esc(p.email || '') + (p.phone ? '<br>📞 ' + esc(p.phone) : '') + '</p>' : '') +
-    (p.has_id_card ? '<p><span class="id-badge">🪪 ID CARD VERIFIED</span></p>' : '<p class="dim">ID card not yet verified.</p>') +
+    (p.has_id_card ? '<p><span class="id-badge">✓ VERIFIED ID</span> <span class="dim">ID number provided — not checked against a government register.</span></p>' : '<p class="dim">ID card not yet verified.</p>') +
+    ((p.rating_count === 0) ? '<p class="caution">⚠️ NEW ACCOUNT — NO REVIEWS YET. Meet in person and check their work before paying anything.</p>' : '') +
     (skills.length ? '<p class="skills">' + skills.map(s => '<span class="skill-chip">' + esc(s) + '</span>').join(' ') + '</p>' : '') +
     (p.bio ? '<p>' + esc(p.bio) + '</p>' : '<p class="dim">No bio yet — add one below.</p>') +
     '</div></div>';
@@ -1125,6 +1352,10 @@ async function loadProfileTab() {
   $('#pfSkills').value = state.user.skills || '';
   $('#pfBio').value = state.user.bio || '';
   $('#pfIdCard').checked = !!state.user.has_id_card;
+  const idNumEl = $('#pfIdNumber');
+  if (idNumEl) idNumEl.value = '';
+  const idFile = $('#idOnFile');
+  if (idFile) idFile.textContent = state.user.id_card_last4 ? 'ID on file ••••' + state.user.id_card_last4 + ' — enter a new number only to change it.' : '';
   $('#avatarPreviewWrap').innerHTML = avatarHtml(state.user.name, state.user.avatar_url, 'avatar-lg');
   renderFeedSavedOnly();
   // My full profile incl. ratings/reviews — GET /api/profile/:id.
@@ -1170,6 +1401,108 @@ async function openUserProfile(userId, returnTo) {
   }
 }
 
+/* ---------- notifications / payments / saved searches / map ---------- */
+
+async function loadNotifications() {
+  if (!state.user) return;
+  try {
+    const data = await api('/api/notifications');
+    state.notifications = itemsOf(data);
+    state.unreadNotif = data.unread || 0;
+  } catch (e) { state.notifications = []; state.unreadNotif = 0; }
+  const badge = $('#notifBadge');
+  badge.textContent = state.unreadNotif;
+  badge.classList.toggle('hidden', !state.unreadNotif);
+  const list = $('#notifList');
+  if (!list) return;
+  if (!state.notifications.length) { list.innerHTML = '<div class="empty-state"><p><strong>NO NOTIFICATIONS YET</strong></p><p>New messages, applications and listings in your city will show here.</p></div>'; return; }
+  list.innerHTML = '';
+  state.notifications.slice(0, 20).forEach(n => {
+    const row = document.createElement('div');
+    row.className = 'notif-row' + (n.is_read ? '' : ' unread');
+    row.innerHTML = '<strong>' + esc(n.title || '') + '</strong><p class="dim">' + esc(n.body || '') + ' · ' + esc(timeAgo(n.created_at)) + '</p>';
+    row.addEventListener('click', async () => {
+      try { await api('/api/notifications/' + encodeURIComponent(n.id) + '/read', { method: 'PATCH' }); } catch (_) {}
+      await loadNotifications();
+      if (n.kind === 'message') { showTab('messages'); }
+    });
+    list.appendChild(row);
+  });
+}
+
+async function loadPayments() {
+  if (!state.user) return;
+  try { state.payments = itemsOf(await api('/api/payments')); } catch (e) { state.payments = []; }
+  const list = $('#paymentsList');
+  if (!list) return;
+  if (!state.payments.length) { list.innerHTML = '<p class="dim">No payments yet. Start one from a job or house — it is a test flow, no real money moves.</p>'; return; }
+  list.innerHTML = '';
+  state.payments.forEach(pay => {
+    const row = document.createElement('div');
+    row.className = 'pay-row';
+    const isPayer = String(pay.payer_id) === String(state.user.id);
+    row.innerHTML = '<strong>' + esc(pay.job_title || pay.house_title || (pay.listing_type + ' payment')) + '</strong> ' +
+      '<span class="badge badge-' + esc(pay.status) + '">' + esc(pay.status) + '</span>' +
+      '<p class="dim">' + esc(pay.method) + ' Money · ' + esc(Number(pay.amount).toLocaleString('en-US')) + ' FCFA · ' + (isPayer ? 'you paid ' + esc(pay.payee_name || '') : esc(pay.payer_name || '') + ' paid you') + ' · ' + esc(timeAgo(pay.created_at)) + '</p>' +
+      '<p class="dim">TEST — no real money has moved.</p><div class="row-actions"></div>';
+    const acts = row.querySelector('.row-actions');
+    if (pay.status === 'pending' && !isPayer) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = 'CONFIRM RECEIVED';
+      b.addEventListener('click', async () => { try { await api('/api/payments/' + encodeURIComponent(pay.id), { method: 'PATCH', body: { status: 'confirmed' } }); toast('Payment confirmed.'); await loadPayments(); } catch (e) { toast('Could not confirm: ' + e.message); } });
+      acts.appendChild(b);
+    }
+    if (pay.status === 'pending') {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-outline'; b.textContent = 'CANCEL';
+      b.addEventListener('click', async () => { try { await api('/api/payments/' + encodeURIComponent(pay.id), { method: 'PATCH', body: { status: 'cancelled' } }); toast('Payment cancelled.'); await loadPayments(); } catch (e) { toast('Could not cancel: ' + e.message); } });
+      acts.appendChild(b);
+    }
+    list.appendChild(row);
+  });
+}
+
+async function loadSavedSearches() {
+  if (!state.user || state.user.role !== 'seeker') return;
+  try { state.savedSearches = itemsOf(await api('/api/saved-searches')); } catch (e) { state.savedSearches = []; }
+  const wrap = $('#savedSearchesWrap');
+  const list = $('#savedSearchesList');
+  if (!wrap || !list) return;
+  wrap.classList.toggle('hidden', !state.savedSearches.length);
+  list.innerHTML = '';
+  state.savedSearches.forEach(sv => {
+    const row = document.createElement('div');
+    row.className = 'saved-search-row';
+    row.innerHTML = '<strong>' + esc(sv.query || sv.city || 'Search') + '</strong>' +
+      '<span class="dim"> · ' + esc(sv.city || 'any city') + (sv.max_price ? ' · up to ' + esc(Number(sv.max_price).toLocaleString('en-US')) + ' FCFA' : '') + ' · ' + esc(sv.match_count || 0) + ' matching now</span> ';
+    const run = document.createElement('button'); run.type = 'button'; run.className = 'btn btn-outline'; run.textContent = 'RUN';
+    run.addEventListener('click', () => { state.feedQuery = sv.query || ''; const inp = $('#searchInput'); if (inp) inp.value = state.feedQuery; loadFeed(); window.scrollTo({ top: 0 }); });
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'DELETE';
+    del.addEventListener('click', async () => { try { await api('/api/saved-searches/' + encodeURIComponent(sv.id), { method: 'DELETE' }); await loadSavedSearches(); } catch (e) { toast('Could not delete: ' + e.message); } });
+    row.appendChild(run); row.appendChild(del);
+    list.appendChild(row);
+  });
+}
+
+function renderMapView() {
+  const box = $('#mapView');
+  if (!box) return;
+  box.classList.toggle('hidden', !state.mapMode);
+  if (!state.mapMode) return;
+  // Map view = listings grouped by the place already stored on each
+  // listing (city / quarter). No GPS coordinates are stored or invented.
+  const all = [...state.jobs.map(j => ({ ...j, _t: 'job' })), ...state.houses.map(h => ({ ...h, _t: 'house' }))];
+  if (!all.length) { box.innerHTML = '<div class="empty-state"><p><strong>NO LISTINGS ON THE MAP YET</strong></p><p>Places appear here as jobs and houses are posted.</p></div>'; return; }
+  const groups = {};
+  all.forEach(it => { const k = [it.location, it.city].filter(Boolean).join(', ') || 'Douala'; (groups[k] = groups[k] || []).push(it); });
+  box.innerHTML = '<h3>PLACES <span class="helper-tag">GROUPED BY PLACE — NO GPS STORED</span></h3>';
+  Object.keys(groups).sort().forEach(k => {
+    const g = document.createElement('button');
+    g.type = 'button'; g.className = 'map-group';
+    g.innerHTML = '<strong>' + esc(k) + '</strong> <span class="dim">' + groups[k].length + ' listing(s): ' + esc(groups[k].map(x => x.title).slice(0, 3).join(' · ')) + '</span>';
+    g.addEventListener('click', () => { state.feedQuery = k.split(',')[0]; const inp = $('#searchInput'); if (inp) inp.value = state.feedQuery; loadFeed(); });
+    box.appendChild(g);
+  });
+}
+
 /* ---------- messages ---------- */
 
 /** Conversation list — like the prototype: one row per partner, grouped
@@ -1195,7 +1528,8 @@ async function loadConversations() {
     const pid = mine ? (m.receiver_id || m.receiverId) : (m.sender_id || m.senderId);
     const pname = mine ? (m.receiver_name || m.receiverName) : (m.sender_name || m.senderName);
     const avatar = mine ? (m.receiver_avatar_url || m.receiverAvatarUrl) : (m.sender_avatar_url || m.senderAvatarUrl);
-    if (!byPartner.has(pid)) byPartner.set(pid, { id: pid, name: pname || 'Someone', avatar_url: avatar || null, last: m });
+    const verified = mine ? !!m.receiver_has_id_card : !!m.sender_has_id_card;
+    if (!byPartner.has(pid)) byPartner.set(pid, { id: pid, name: pname || 'Someone', avatar_url: avatar || null, verified, last: m });
     else byPartner.get(pid).last = m; // messages arrive oldest first
   });
   const convos = Array.from(byPartner.values())
@@ -1210,7 +1544,7 @@ async function loadConversations() {
       '<span class="convo-text"><strong>' + esc(c.name) + '</strong>' +
       '<span class="convo-last">' + esc(c.last.body || c.last.message || '') + '</span></span>' +
       '<span class="convo-time dim">' + esc(timeAgo(c.last.created_at)) + '</span>';
-    row.addEventListener('click', () => openThread(c.id, c.name, c.avatar_url));
+    row.addEventListener('click', () => openThread(c.id, c.name, c.avatar_url, c.verified));
     list.appendChild(row);
   });
 }
@@ -1222,11 +1556,24 @@ function showConversationsList() {
 }
 
 /** Thread view — bubbles, delete-own-message, reply composer. */
-async function openThread(partnerId, partnerName, partnerAvatar) {
-  state.threadPartner = { id: partnerId, name: partnerName || 'Someone', avatar_url: partnerAvatar || null };
+async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified) {
+  state.threadPartner = { id: partnerId, name: partnerName || 'Someone', avatar_url: partnerAvatar || null, verified: !!partnerVerified };
   $('#conversationsView').classList.add('hidden');
   $('#threadView').classList.remove('hidden');
-  $('#threadPartnerName').textContent = state.threadPartner.name.toUpperCase();
+  $('#threadPartnerName').textContent = state.threadPartner.name.toUpperCase() + (state.threadPartner.verified ? '  ✓ VERIFIED ID' : '');
+  const qr = $('#quickReplies');
+  if (qr) {
+    const templates = state.user && state.user.role === 'seeker'
+      ? ['Hello, is this still available?', 'When can we meet in person?', 'What is the pay / rent, please?']
+      : ['Thanks for your message.', 'Can you come tomorrow morning?', 'Please share your ID card and experience.'];
+    qr.innerHTML = '';
+    templates.forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = t;
+      b.addEventListener('click', () => { const inp = $('#threadInput'); if (inp) { inp.value = t; inp.focus(); } });
+      qr.appendChild(b);
+    });
+  }
   showView('app');
   showTab('messages');
   // Make sure the thread view is visible even though showTab re-renders.
@@ -1258,7 +1605,7 @@ async function loadMessages() {
     const bubble = document.createElement('div');
     bubble.className = 'bubble' + (mine ? ' mine' : '');
     bubble.innerHTML =
-      '<p>' + esc(m.body || m.message || '') + '</p>' +
+      (m.audio_url ? '<audio controls preload="none" src="' + esc(m.audio_url) + '" style="max-width:100%"></audio>' : '<p>' + esc(m.body || m.message || '') + '</p>') +
       '<p class="bubble-time">' + esc(timeAgo(m.created_at || m.createdAt)) + '</p>' +
       (mine ? '<button type="button" class="bubble-delete">Delete</button>' : '');
     if (mine) {
@@ -1322,6 +1669,33 @@ function renderAdminTables() {
   // One handler for every admin Delete button (confirm first, always).
   $$('.admin-del', wrap).forEach(btn => {
     btn.addEventListener('click', () => adminDelete(btn.dataset.section, btn.dataset.id));
+  });
+  // Password reset requests (forgot password): the owner creates a fresh
+  // reset link for the user and sends it to them directly, because no
+  // email sender is configured yet. The raw token is only ever shown here.
+  const resets = Array.isArray(d.reset_requests) ? d.reset_requests : [];
+  const rbox = document.createElement('div');
+  rbox.innerHTML = '<h3>PASSWORD RESET REQUESTS (' + resets.length + ')</h3>' +
+    '<p class="dim">Someone asked for a password reset. Create a link and send it to them (e.g. on WhatsApp). Links work once and expire after 1 hour.</p>' +
+    (resets.length ? '<div class="admin-table-wrap"><table class="admin"><thead><tr><th>NAME</th><th>EMAIL</th><th>REQUESTED</th><th>EXPIRES</th><th>ACTION</th></tr></thead><tbody>' +
+      resets.map(r => '<tr><td>' + esc(r.name || '') + '</td><td>' + esc(r.email || '') + '</td><td>' + esc(timeAgo(r.created_at)) + '</td><td>' + esc(timeAgo(r.expires_at)) + '</td><td><button type="button" class="btn btn-outline admin-reset-link" data-user="' + esc(r.user_id) + '" data-email="' + esc(r.email || '') + '">CREATE RESET LINK</button></td></tr>').join('') +
+      '</tbody></table></div>' : '<p class="dim">No pending reset requests.</p>') +
+    '<p class="form-msg" id="adminResetMsg" role="status"></p>';
+  wrap.appendChild(rbox);
+  $$('.admin-reset-link', rbox).forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const msg = $('#adminResetMsg');
+      try {
+        const data = await api('/api/admin/reset-link', { method: 'POST', body: { userId: btn.dataset.user } });
+        const full = window.location.origin + data.resetLink;
+        msg.textContent = 'Reset link for ' + data.email + ' (valid 1 hour, one use): ' + full + ' — copy it and send it to them.';
+        msg.className = 'form-msg ok';
+        if (navigator.clipboard) { try { await navigator.clipboard.writeText(full); } catch (_) {} }
+      } catch (e) {
+        msg.textContent = 'Could not create a reset link: ' + e.message;
+        msg.className = 'form-msg error';
+      }
+    });
   });
 }
 
@@ -1538,6 +1912,7 @@ function init() {
           role: (f.querySelector('input[name="role"]:checked') || {}).value || 'seeker',
           phone: formValue(f, 'phone'),
           city: formValue(f, 'city'),
+          idCardNumber: formValue(f, 'idCardNumber'),
         },
       });
       await afterAuth(data, 'Account created — welcome to HomeWork237!');
@@ -1588,12 +1963,68 @@ function init() {
     chip.addEventListener('click', () => {
       state.feedFilter = chip.dataset.feedFilter;
       $$('[data-feed-filter]').forEach(c => c.classList.toggle('active', c === chip));
-      renderFeed();
+      // Paging is server-side, so switching Jobs/Houses reloads page 0.
+      state.feedCategory = '';
+      loadFeed();
+      loadPopular();
     });
   });
-  $('#loadMoreBtn').addEventListener('click', () => {
-    state.feedShown += 9;
-    renderFeed();
+  $('#loadMoreBtn').addEventListener('click', () => loadFeedPage(true));
+  // Endless scroll: when the sentinel at the bottom of the feed comes into
+  // view, load the next page (same as Load more, but automatic).
+  if ('IntersectionObserver' in window) {
+    const sentinel = $('#feedSentinel');
+    if (sentinel) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          const type = state.feedFilter;
+          if (state.feedHasMore[type] && !state.feedLoading) loadFeedPage(true);
+        }
+      }, { rootMargin: '400px' });
+      io.observe(sentinel);
+    }
+  }
+  // "Near me" toggle + saved location from a previous visit.
+  $('#nearMeBtn').addEventListener('click', toggleNearMe);
+  try {
+    const savedNear = JSON.parse(localStorage.getItem('hw237_near') || 'null');
+    if (savedNear && Number.isFinite(savedNear.lat) && Number.isFinite(savedNear.lng)) {
+      state.nearLoc = savedNear; state.nearOn = true;
+      const nb = $('#nearMeBtn');
+      nb.classList.add('active'); nb.textContent = '📍 NEAR ME ✓';
+    }
+  } catch (_) {}
+  // Post form: "use my current location" fills city/quarter from the
+  // browser location (reverse lookup). Only city/quarter are stored with
+  // the listing; exact coordinates are never shown to other users.
+  $('#useMyLocationBtn').addEventListener('click', async () => {
+    const msg = $('#postMsg');
+    if (!navigator.geolocation) { msg.textContent = 'Your browser does not support location — please type your quarter and city.'; msg.className = 'form-msg error'; return; }
+    msg.textContent = 'Finding your place…'; msg.className = 'form-msg';
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const lat = pos.coords.latitude, lng = pos.coords.longitude;
+      $('#postLat').value = String(lat); $('#postLng').value = String(lng);
+      try {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 6000);
+        const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lng + '&zoom=14&addressdetails=1', { signal: ctl.signal, headers: { Accept: 'application/json' } });
+        clearTimeout(t);
+        const j = await r.json();
+        const a = j.address || {};
+        const quarter = a.suburb || a.neighbourhood || a.quarter || a.village || '';
+        const city = a.city || a.town || a.municipality || a.county || '';
+        if (quarter) $('#postLocation').value = quarter;
+        if (city) $('#postCity').value = city;
+        msg.textContent = (quarter || city) ? 'Location filled in — check it and change it if it is wrong.' : 'Location saved, but I could not find your quarter — please type it.';
+        msg.className = 'form-msg ok';
+      } catch (_) {
+        msg.textContent = 'Location saved, but I could not find your quarter name — please type it.';
+        msg.className = 'form-msg ok';
+      }
+    }, () => {
+      msg.textContent = 'Location not shared — please type your quarter and city.';
+      msg.className = 'form-msg error';
+    }, { timeout: 10000 });
   });
 
   // Employer / landlord Home: post buttons.
@@ -1612,6 +2043,8 @@ function init() {
       fd.append('bio', $('#pfBio').value.trim());
       fd.append('skills', $('#pfSkills').value.trim());
       fd.append('hasIdCard', $('#pfIdCard').checked ? 'true' : 'false');
+      const idNum = $('#pfIdNumber').value.trim();
+      if (idNum) fd.append('idCardNumber', idNum); // hashed server-side, never shown in full
       const avatar = $('#avatarInput').files[0];
       if (avatar) fd.append('avatar', avatar); // gallery photo for the profile picture
       if ($('#removeAvatar').checked) fd.append('removeAvatar', 'true');
@@ -1623,7 +2056,12 @@ function init() {
       $('#removeAvatar').checked = false;
       loadProfileTab();
     } catch (e) {
-      msg.textContent = 'Could not save: ' + e.message; msg.className = 'form-msg error';
+      // Photo-service failures say so in plain words (the server key may
+      // be wrong in Render) — never a silent failure.
+      msg.textContent = /photo upload failed/i.test(e.message)
+        ? 'Could not save: the photo could not be uploaded — the photo service on the server is not set up correctly. Try again later, or save without a new photo.'
+        : 'Could not save: ' + e.message;
+      msg.className = 'form-msg error';
     }
   });
 
@@ -1653,6 +2091,70 @@ function init() {
       msg.textContent = 'Could not send: ' + e.message;
       msg.className = 'form-msg error';
     }
+  });
+
+  // Voice note in Messages: MediaRecorder -> POST /api/messages/voice.
+  let voiceRecorder = null, voiceChunks = [], voiceStream = null;
+  const voiceBtn = $('#voiceBtn');
+  if (voiceBtn) voiceBtn.addEventListener('click', async () => {
+    const vmsg = $('#voiceMsg');
+    if (voiceRecorder && voiceRecorder.state === 'recording') {
+      voiceRecorder.stop();
+      return;
+    }
+    if (!state.threadPartner) { vmsg.textContent = 'Pick a conversation first.'; return; }
+    if (!window.MediaRecorder) { vmsg.textContent = 'Voice notes are not supported in this browser.'; return; }
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceChunks = [];
+      voiceRecorder = new MediaRecorder(voiceStream);
+      voiceRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size) voiceChunks.push(ev.data); };
+      voiceRecorder.onstop = async () => {
+        voiceBtn.textContent = '🎤';
+        voiceStream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || 'audio/webm' });
+        if (!blob.size) { vmsg.textContent = 'Nothing was recorded — try again.'; return; }
+        vmsg.textContent = 'Sending voice note…';
+        try {
+          const fd = new FormData();
+          fd.append('audio', blob, 'voice-note.webm');
+          fd.append('receiverId', state.threadPartner.id);
+          await api('/api/messages/voice', { method: 'POST', isForm: true, body: fd });
+          vmsg.textContent = 'Voice note sent.';
+          await loadMessages();
+        } catch (e) { vmsg.textContent = 'Could not send voice note: ' + e.message; }
+      };
+      voiceRecorder.start();
+      voiceBtn.textContent = '⏹ STOP';
+      vmsg.textContent = 'Recording… tap STOP when done.';
+    } catch (e) { vmsg.textContent = 'Could not start recording: microphone permission is needed.'; }
+  });
+
+  // Notifications bell -> Menu tab (notifications live there).
+  const bell = $('#notifBell');
+  if (bell) bell.addEventListener('click', () => { showTab('menu'); loadNotifications(); });
+  const markAll = $('#markAllReadBtn');
+  if (markAll) markAll.addEventListener('click', async () => { try { await api('/api/notifications/read-all', { method: 'POST' }); await loadNotifications(); } catch (e) { toast('Could not mark read: ' + e.message); } });
+
+  // Save this search (seeker Home).
+  const saveSearchBtn = $('#saveSearchBtn');
+  if (saveSearchBtn) saveSearchBtn.addEventListener('click', async () => {
+    const q = ($('#searchInput') || {}).value ? $('#searchInput').value.trim() : '';
+    const city = state.user && state.user.city ? state.user.city : 'Douala';
+    const maxPrice = window.prompt('Maximum price in FCFA (leave empty for no limit):');
+    try {
+      await api('/api/saved-searches', { method: 'POST', body: { query: q || null, city, maxPrice: maxPrice ? Number(maxPrice) : null, listingType: state.feedFilter === 'house' ? 'house' : 'job' } });
+      toast('Search saved — matching new listings will show under it.');
+      await loadSavedSearches();
+    } catch (e) { toast('Could not save search: ' + e.message); }
+  });
+
+  // Map view: listings grouped by place (no GPS stored or invented).
+  const mapBtn = $('#mapToggleBtn');
+  if (mapBtn) mapBtn.addEventListener('click', () => {
+    state.mapMode = !state.mapMode;
+    mapBtn.textContent = state.mapMode ? '✕ CLOSE MAP' : '🗺 MAP VIEW';
+    renderMapView();
   });
 
   // Public profile overlay: back to where we came from.
@@ -1747,8 +2249,60 @@ function init() {
   }
 
   // Ask HomeWork — text question -> POST /api/ask -> answer + live cards.
-  $('#askBtn').addEventListener('click', askHomeWork);
+  // Chat-style: the conversation stays in the session for follow-ups.
+  $('#askBtn').addEventListener('click', () => askHomeWork());
   $('#askInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); askHomeWork(); } });
+  $('#askMicBtn').addEventListener('click', askByVoice);
+  $$('#askChips .ask-chip').forEach(chip => {
+    chip.addEventListener('click', () => askHomeWork(chip.dataset.askQ || chip.textContent));
+  });
+
+  // Forgot password — "Forgot password?" under LOG IN, reset link from
+  // ?reset=TOKEN (the owner shares the link until email delivery exists).
+  $('#forgotLink').addEventListener('click', () => {
+    $('#loginForm').classList.add('hidden');
+    $('#resetForm').classList.add('hidden');
+    $('#forgotForm').classList.remove('hidden');
+  });
+  $('#forgotBack').addEventListener('click', () => {
+    $('#forgotForm').classList.add('hidden');
+    $('#loginForm').classList.remove('hidden');
+  });
+  $('#forgotForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const msg = $('#forgotMsg');
+    msg.textContent = 'Sending…'; msg.className = 'form-msg';
+    try {
+      const data = await api('/api/auth/forgot-password', { method: 'POST', body: { email: $('#forgotEmail').value.trim() } });
+      msg.textContent = data.message || 'If an account exists for that email, a reset link has been sent.';
+      msg.className = 'form-msg ok';
+    } catch (e) {
+      msg.textContent = 'Could not send: ' + e.message; msg.className = 'form-msg error';
+    }
+  });
+  $('#resetForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const msg = $('#resetMsg');
+    const p1 = $('#resetPassword').value, p2 = $('#resetPassword2').value;
+    if (p1 !== p2) { msg.textContent = 'The two new passwords do not match.'; msg.className = 'form-msg error'; return; }
+    msg.textContent = 'Setting your new password…'; msg.className = 'form-msg';
+    try {
+      const data = await api('/api/auth/reset-password', { method: 'POST', body: { token: state.resetToken, password: p1 } });
+      msg.textContent = data.message || 'Your password has been changed.'; msg.className = 'form-msg ok';
+      setTimeout(() => { $('#resetForm').classList.add('hidden'); $('#loginForm').classList.remove('hidden'); setAuthTab('login'); showView('auth'); toast('Password changed — log in with your new password.'); }, 1200);
+    } catch (e) {
+      msg.textContent = 'Could not reset: ' + e.message; msg.className = 'form-msg error';
+    }
+  });
+  // ?reset=TOKEN — open the reset form straight away.
+  const resetToken = new URLSearchParams(window.location.search).get('reset');
+  if (resetToken) {
+    state.resetToken = resetToken;
+    showView('auth'); setAuthTab('login');
+    $('#loginForm').classList.add('hidden');
+    $('#forgotForm').classList.add('hidden');
+    $('#resetForm').classList.remove('hidden');
+  }
 }
 
 document.addEventListener('DOMContentLoaded', init);

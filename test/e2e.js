@@ -124,6 +124,59 @@ async function main() {
     const askMiss = await req('POST', '/api/ask', { token: seekToken, body: { question: 'astronaut in Douala' } });
     check('Ask HomeWork is honest when nothing matches', askMiss.status === 200 && askMiss.json.jobs.length === 0 && askMiss.json.houses.length === 0 && /no .* matching|found no/i.test(askMiss.json.answer), JSON.stringify(askMiss.json));
 
+    // --- Ask advisor: fair price, scam, write, knowledge, follow-ups ------
+    const askFair = await req('POST', '/api/ask', { token: seekToken, body: { question: 'Is 25,000 FCFA fair for a plumber job in Douala?' } });
+    check('Ask advisor judges a fair price from real listings only', askFair.json.intent === 'fair-price' && askFair.json.answer.includes('25,000') && /only one/i.test(askFair.json.answer), JSON.stringify(askFair.json));
+    const askScam = await req('POST', '/api/ask', { token: seekToken, body: { question: 'Is this a scam? Someone asks me to pay 50,000 before seeing the house.' } });
+    check('Ask advisor warns about paying before seeing', askScam.json.intent === 'scam' && /never pay/i.test(askScam.json.answer), JSON.stringify(askScam.json));
+    const askWrite = await req('POST', '/api/ask', { token: seekToken, body: { question: 'Help me write a job post for a driver in Douala' } });
+    check('Ask advisor drafts a job post in the user language', askWrite.json.intent === 'write' && /job post/i.test(askWrite.json.answer) && askWrite.json.answer.includes('Douala'), JSON.stringify(askWrite.json));
+    const askKnowJob = await req('POST', '/api/ask', { token: seekToken, body: { question: 'Tell me about plumbing jobs, advantages and disadvantages' } });
+    check('Ask advisor explains a job with advantages and disadvantages', askKnowJob.json.intent === 'knowledge' && /ADVANTAGES/i.test(askKnowJob.json.answer) && /DISADVANTAGES/i.test(askKnowJob.json.answer), JSON.stringify(askKnowJob.json));
+    const askKnowHouse = await req('POST', '/api/ask', { token: seekToken, body: { question: 'What are the disadvantages of a single room?' } });
+    check('Ask advisor explains a house type with disadvantages', askKnowHouse.json.intent === 'knowledge' && /DISADVANTAGES/i.test(askKnowHouse.json.answer), JSON.stringify(askKnowHouse.json));
+    const askKnowPlace = await req('POST', '/api/ask', { token: seekToken, body: { question: 'Tell me about Bonabéri' } });
+    check('Ask advisor explains a location with advantages', askKnowPlace.json.intent === 'knowledge' && /ADVANTAGES/i.test(askKnowPlace.json.answer), JSON.stringify(askKnowPlace.json));
+    const askUnknown = await req('POST', '/api/ask', { token: seekToken, body: { question: 'Tell me about astronaut jobs' } });
+    check('Ask advisor admits it does not know instead of inventing', askUnknown.json.intent === 'knowledge-unknown' && /don\'t have details/i.test(askUnknown.json.answer), JSON.stringify(askUnknown.json));
+    const askFollow = await req('POST', '/api/ask', { token: seekToken, body: { question: 'what about in Yaoundé?', history: [{ role: 'user', text: 'plumber in Douala' }, { role: 'assistant', text: 'Found the plumber job.' }] } });
+    check('Ask follow-up keeps the previous topic', askFollow.json.jobs.length === 1 && askFollow.json.jobs[0].title.includes('Plumber'), JSON.stringify(askFollow.json));
+    const askFairFr = await req('POST', '/api/ask', { token: seekToken, body: { question: "Est-ce que 25 000 FCFA c'est juste pour un plombier à Douala ?" } });
+    check('Ask advisor judges a fair price in French', askFairFr.json.intent === 'fair-price' && askFairFr.json.answer.includes('25,000'), JSON.stringify(askFairFr.json));
+
+    // --- ID-card number: hashed, last-4 only, never in plain text --------
+    const idBad = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('idCardNumber', 'abc'); return fd; })() });
+    check('too-short ID number is rejected (400)', idBad.status === 400);
+    const idForm = new FormData(); idForm.append('idCardNumber', 'TEST123456');
+    const idOk = await req('PATCH', '/api/profile', { token: seekToken, form: idForm });
+    check('ID number gives the verified badge + last 4 only', idOk.status === 200 && idOk.json.has_id_card === true && idOk.json.id_card_last4 === '3456', JSON.stringify(idOk.json));
+    check('full ID number and hash are never returned', !JSON.stringify(idOk.json).includes('TEST123456') && !('id_card_number_hash' in idOk.json), JSON.stringify(idOk.json));
+    const idProfile = await req('GET', `/api/profile/${seekId}`);
+    check('public profile shows the badge, never the number', idProfile.json.has_id_card === true && !JSON.stringify(idProfile.json).includes('TEST123456'), JSON.stringify(idProfile.json));
+
+    // --- Payments (test flow: no real money) ------------------------------
+    const payBad = await req('POST', '/api/payments', { token: seekToken, body: { listingType: 'job', listingId: jobId, amount: 5000, method: 'Cash' } });
+    check('payment with a bad method is rejected (400)', payBad.status === 400);
+    const pay = await req('POST', '/api/payments', { token: seekToken, body: { listingType: 'job', listingId: jobId, amount: 5000, method: 'MTN', phone: '690000002' } });
+    check('seeker starts a test MTN payment intent', pay.status === 201 && pay.json.status === 'pending', JSON.stringify(pay.json));
+    const payId = pay.json.id;
+    const payList = await req('GET', '/api/payments', { token: empToken });
+    check('employer sees the payment intent', payList.json.items.some(x => x.id === payId));
+    const payConfirm = await req('PATCH', `/api/payments/${payId}`, { token: empToken, body: { status: 'confirmed' } });
+    check('payee confirms the test payment', payConfirm.json.status === 'confirmed');
+
+    // --- Saved searches ------------------------------------------------------
+    const ss = await req('POST', '/api/saved-searches', { token: seekToken, body: { query: 'plumber', city: 'Douala', listingType: 'job' } });
+    check('seeker saves a search', ss.status === 201);
+    const ssList = await req('GET', '/api/saved-searches', { token: seekToken });
+    check('saved search counts live matches', ssList.json.items.length === 1 && ssList.json.items[0].match_count >= 1, JSON.stringify(ssList.json));
+    const ssDel = await req('DELETE', `/api/saved-searches/${ss.json.id}`, { token: seekToken });
+    check('seeker deletes a saved search', ssDel.json.deleted === true);
+
+    // --- Reports -------------------------------------------------------------
+    const rep1 = await req('POST', '/api/reports', { token: seekToken, body: { targetType: 'listing', targetId: jobId, reason: 'Test report — not a real problem.' } });
+    check('seeker can report a listing', rep1.status === 201);
+
     const save = await req('POST', '/api/saved/toggle', { token: seekToken, body: { type: 'job', id: jobId } });
     check('seeker saves the job', save.json.saved === true);
     const saved = await req('GET', '/api/saved', { token: seekToken });
@@ -162,12 +215,36 @@ async function main() {
     const houseType = await req('POST', '/api/houses', { token: landToken, form: photoForm({ title: 'Studio in Akwa', description: 'Small studio.', location: 'Akwa', city: 'Douala', price_amount: '45000', price_period: 'month', rooms: '1', house_type: 'Studio' }) });
     check('house stores its type', houseType.status === 201 && houseType.json.house_type === 'Studio', JSON.stringify(houseType.json));
 
+    // --- Endless scroll: paging, popular tabs, near me ---------------------
+    const coordJob = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Plumber needed in Bonabéri', description: 'Fix a kitchen sink.', category: 'Plumbing', location: 'Bonabéri', city: 'Douala', pay_amount: '35000', pay_period: 'per job', latitude: '4.05', longitude: '9.70' }) });
+    check('job stores its location coordinates', coordJob.status === 201 && Number(coordJob.json.latitude) === 4.05 && Number(coordJob.json.longitude) === 9.70, JSON.stringify(coordJob.json));
+    const page1 = await req('GET', '/api/jobs?limit=1&offset=0');
+    check('feed paging: first page returns 1 of 3 with hasMore', page1.json.items.length === 1 && page1.json.total === 3 && page1.json.hasMore === true, JSON.stringify(page1.json));
+    const page2 = await req('GET', '/api/jobs?limit=1&offset=1');
+    check('feed paging: second page returns a different listing', page2.json.items.length === 1 && page2.json.items[0].id !== page1.json.items[0].id && page2.json.hasMore === true, JSON.stringify(page2.json));
+    const page3 = await req('GET', '/api/jobs?limit=1&offset=2');
+    check('feed paging: last page has no more', page3.json.items.length === 1 && page3.json.hasMore === false, JSON.stringify(page3.json));
+    const catJobs = await req('GET', '/api/jobs?category=Plumbing');
+    check('category filter returns only plumber jobs', catJobs.json.items.length === 2 && catJobs.json.items.every(j => j.title.includes('Plumber')), JSON.stringify(catJobs.json));
+    const popular = await req('GET', '/api/popular');
+    check('popular jobs are built from real listings', popular.json.jobs.some(j => j.name === 'Plumbing' && j.count === 2), JSON.stringify(popular.json));
+    const near = await req('GET', '/api/jobs?lat=4.05&lng=9.7');
+    check('near me: closest job first with a distance, never coordinates', near.json.items.length >= 1 && near.json.items[0].id === coordJob.json.id && typeof near.json.items[0].distance_km === 'number' && !JSON.stringify(near.json).includes('"latitude"'), JSON.stringify(near.json));
+    const badCoords = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Bad coords job', description: 'x', location: 'Akwa', city: 'Douala', pay_amount: '1000', latitude: '999', longitude: '9.7' }) });
+    check('invalid coordinates are rejected (400)', badCoords.status === 400);
+
     // --- Messages + delete rules ------------------------------------------
     const msg = await req('POST', '/api/messages', { token: seekToken, body: { receiverId: empId, listingType: 'job', listingId: jobId, body: 'Hello, I applied for the plumbing job.' } });
     check('seeker messages the employer', msg.status === 201);
     const msgId = msg.json.id;
     const empInbox = await req('GET', '/api/messages', { token: empToken });
-    check('employer sees the message', empInbox.json.items.length === 1);
+    check('employer sees the message', empInbox.json.items.length >= 1 && empInbox.json.items.some(m => (m.body || '').includes('plumbing job')));
+    const notifs = await req('GET', '/api/notifications', { token: empToken });
+    check('employer has notifications (message + application + payment)', notifs.json.unread >= 2 && notifs.json.items.length >= 2, JSON.stringify(notifs.json));
+    const notifRead = await req('POST', '/api/notifications/read-all', { token: empToken });
+    check('notifications can be marked all read', notifRead.json.read === true);
+    const notifs2 = await req('GET', '/api/notifications', { token: empToken });
+    check('unread count is zero after marking read', notifs2.json.unread === 0);
     check('message carries the sender avatar + name', empInbox.json.items[0].sender_name === 'Serge' && 'sender_avatar_url' in empInbox.json.items[0], JSON.stringify(empInbox.json.items[0]));
     const empApps = await req('GET', '/api/applications', { token: empToken });
     check('employer applications carry seeker city + ID badge', empApps.json.items.length >= 1 && empApps.json.items[0].seeker_city === 'Douala' && 'seeker_has_id_card' in empApps.json.items[0], JSON.stringify(empApps.json.items[0]));
@@ -175,6 +252,24 @@ async function main() {
     check('employer cannot delete the seeker’s message (403)', empDeleteMsg.status === 403);
     const seekDeleteMsg = await req('DELETE', `/api/messages/${msgId}`, { token: seekToken });
     check('seeker deletes their own message', seekDeleteMsg.json.deleted === true);
+
+    // --- Voice note in Messages ------------------------------------------------
+    const wav = (() => { // minimal silent WAV (44-byte header + 160 bytes of silence)
+      const buf = Buffer.alloc(204);
+      buf.write('RIFF', 0); buf.writeUInt32LE(196, 4); buf.write('WAVE', 8); buf.write('fmt ', 12);
+      buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(8000, 24);
+      buf.writeUInt32LE(8000, 28); buf.writeUInt16LE(1, 32); buf.writeUInt16LE(8, 34); buf.write('data', 36);
+      buf.writeUInt32LE(160, 40); return buf;
+    })();
+    const voiceForm = new FormData();
+    voiceForm.append('audio', new Blob([wav], { type: 'audio/wav' }), 'voice.wav');
+    voiceForm.append('receiverId', empId);
+    voiceForm.append('listingType', 'job');
+    voiceForm.append('listingId', jobId);
+    const voice = await req('POST', '/api/messages/voice', { token: seekToken, form: voiceForm });
+    check('seeker sends a voice note', voice.status === 201 && !!voice.json.audio_url, JSON.stringify(voice.json));
+    const empInbox2 = await req('GET', '/api/messages', { token: empToken });
+    check('employer receives the voice note with an audio URL', empInbox2.json.items.some(m => m.audio_url), JSON.stringify(empInbox2.json.items.map(m => m.audio_url)));
 
     // --- Status flow: taken listings disappear -----------------------------
     const taken = await req('PATCH', `/api/houses/${houseId}/status`, { token: landToken, body: { status: 'taken' } });
@@ -212,17 +307,42 @@ async function main() {
     check('non-founder cannot open admin (403)', adminNo.status === 403);
     const admin = await req('GET', '/api/admin/overview', { token: ownerToken });
     check('founder admin sees users, jobs, houses', admin.status === 200 && admin.json.users.length === 4 && admin.json.houses.length >= 1, JSON.stringify(Object.keys(admin.json)));
+    check('founder admin sees reports + payments, and ID last-4 only (no hash)', admin.json.reports.length >= 1 && admin.json.payments.length >= 1 && !JSON.stringify(admin.json.users).includes('id_card_number_hash'), JSON.stringify(admin.json));
     const contact = await req('POST', '/api/contact', { body: { name: 'Visitor', email: 'v@test.cm', message: 'How do I join?' } });
     check('contact form saves a message', contact.status === 201);
     const delContact = await req('DELETE', `/api/contact/${contact.json.id}`, { token: ownerToken });
     check('founder deletes a contact message', delContact.json.deleted === true);
 
+    // --- Forgot password: token flow, owner reset link, no email leak -----
+    const forgotNoUser = await req('POST', '/api/auth/forgot-password', { body: { email: 'nobody@test.cm' } });
+    check('forgot password never reveals whether an email exists', forgotNoUser.status === 200 && /if an account exists/i.test(forgotNoUser.json.message), JSON.stringify(forgotNoUser.json));
+    const forgot = await req('POST', '/api/auth/forgot-password', { body: { email: 'serge@test.cm' } });
+    check('forgot password returns the same message for a real account', forgot.status === 200 && /if an account exists/i.test(forgot.json.message), JSON.stringify(forgot.json));
+    const adminAfterForgot = await req('GET', '/api/admin/overview', { token: ownerToken });
+    check('founder admin sees the pending reset request', adminAfterForgot.json.reset_requests.length >= 1 && adminAfterForgot.json.reset_requests.some(r => r.email === 'serge@test.cm'), JSON.stringify(adminAfterForgot.json.reset_requests));
+    const resetLink = await req('POST', '/api/admin/reset-link', { token: ownerToken, body: { email: 'serge@test.cm' } });
+    check('owner creates a one-use reset link', resetLink.status === 200 && resetLink.json.resetLink.startsWith('/?reset='), JSON.stringify(resetLink.json));
+    const token = resetLink.json.resetLink.replace('/?reset=', '');
+    const reset = await req('POST', '/api/auth/reset-password', { body: { token, password: 'newpass123' } });
+    check('reset with a valid token sets the new password', reset.status === 200 && reset.json.ok === true, JSON.stringify(reset.json));
+    const loginNew = await req('POST', '/api/auth/login', { body: { email: 'serge@test.cm', password: 'newpass123' } });
+    check('login works with the new password', loginNew.status === 200 && !!loginNew.json.token, JSON.stringify(loginNew.json));
+    const loginOld = await req('POST', '/api/auth/login', { body: { email: 'serge@test.cm', password: 'secret123' } });
+    check('old password stops working after reset', loginOld.status === 401, JSON.stringify(loginOld.json));
+    const resetReuse = await req('POST', '/api/auth/reset-password', { body: { token, password: 'another123' } });
+    check('a used reset token is rejected', resetReuse.status === 400, JSON.stringify(resetReuse.json));
+    const resetBad = await req('POST', '/api/auth/reset-password', { body: { token: 'deadbeef', password: 'another123' } });
+    check('an invalid reset token is rejected', resetBad.status === 400, JSON.stringify(resetBad.json));
+
     // --- Frontend is served -------------------------------------------------
     const page = await req('GET', '/');
     check('landing page serves (HTML, mentions HomeWork237)', page.status === 200 && page.text.includes('HomeWork237'));
     check('Ask HomeWork box is on the page (askInput + askBtn)', page.text.includes('askInput') && page.text.includes('askBtn') && page.text.includes('ASK HOMEWORK'));
+    check('Ask chat + mic + popular tabs + near me + endless scroll markers are on the page', page.text.includes('askChat') && page.text.includes('askMicBtn') && page.text.includes('popularJobs') && page.text.includes('nearMeBtn') && page.text.includes('feedSentinel') && page.text.includes('useMyLocationBtn'));
+    check('forgot password + reset forms are on the page', page.text.includes('forgotForm') && page.text.includes('resetForm') && page.text.includes('Forgot password?'));
     const appJs = await req('GET', '/app.js');
     check('app.js serves and handles ?dashboard=1 + new-tab register', appJs.status === 200 && appJs.text.includes('dashboard') && appJs.text.includes("window.open('about:blank'") && appJs.text.includes('/api/ask'));
+    check('app.js wires endless scroll + near me + voice + forgot password', appJs.text.includes('IntersectionObserver') && appJs.text.includes('toggleNearMe') && appJs.text.includes('askByVoice') && appJs.text.includes('/api/auth/forgot-password') && appJs.text.includes('wa.me/?text='));
     const logo = await req('GET', '/logo.webp');
     check('logo file serves', logo.status === 200);
   } finally {

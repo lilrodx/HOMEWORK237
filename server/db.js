@@ -59,6 +59,27 @@ function storageConfigured() {
   return !!supabase;
 }
 
+// Store a non-image file (e.g. a voice note) the same way as a photo,
+// but without any image processing. ext: e.g. 'webm'. Returns a URL/path.
+async function storeAudio(buffer, ext, contentType) {
+  const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  if (supabase) {
+    const { error } = await supabase.storage.from(BUCKET).upload(name, buffer, {
+      contentType: contentType || 'audio/webm',
+      upsert: false,
+    });
+    if (error) {
+      console.error('Voice-note upload failed (Supabase):', error.message);
+      throw new Error('Voice note upload failed: ' + error.message);
+    }
+    const { data } = supabase.storage.from(BUCKET).getPublicUrl(name);
+    return data.publicUrl;
+  }
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  fs.writeFileSync(path.join(UPLOADS_DIR, name), buffer);
+  return `/uploads/${name}`;
+}
+
 // buffer: image bytes, ext: e.g. 'jpg'. Returns a URL/path to store in photo_url.
 async function storePhoto(buffer, ext) {
   const name = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
@@ -67,7 +88,14 @@ async function storePhoto(buffer, ext) {
       contentType: `image/${ext === 'jpg' ? 'jpeg' : ext}`,
       upsert: false,
     });
-    if (error) throw new Error('Photo upload failed: ' + error.message);
+    if (error) {
+      // Logged server-side only (never the key). "signature verification
+      // failed" here means the SUPABASE_SERVICE_ROLE_KEY in Render does
+      // not match this Supabase project — the anon key, a truncated key,
+      // or a key from another project will not work.
+      console.error('Photo upload failed (Supabase):', error.message);
+      throw new Error('Photo upload failed: ' + error.message);
+    }
     const { data } = supabase.storage.from(BUCKET).getPublicUrl(name);
     return data.publicUrl;
   }
@@ -91,4 +119,4 @@ async function deletePhoto(photoUrl) {
   }
 }
 
-module.exports = { pool, initDb, storePhoto, deletePhoto, storageConfigured, UPLOADS_DIR };
+module.exports = { pool, initDb, storePhoto, storeAudio, deletePhoto, storageConfigured, UPLOADS_DIR };

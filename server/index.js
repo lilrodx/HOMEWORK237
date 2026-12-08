@@ -3,11 +3,12 @@
 // Run:  npm install && npm start   (needs DATABASE_URL, see .env.example)
 const express = require('express');
 const path = require('path');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const sharp = require('sharp');
-const { pool, initDb, storePhoto, deletePhoto, UPLOADS_DIR } = require('./db');
+const { pool, initDb, storePhoto, storeAudio, deletePhoto, UPLOADS_DIR } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 10000;
@@ -26,8 +27,36 @@ function isOwner(user) {
 }
 function publicUser(row) {
   if (!row) return null;
-  const { password_hash, ...rest } = row;
+  // Never expose the password hash or the ID-card hash. id_card_last4
+  // (e.g. "1234") is only ever returned for the logged-in user themselves.
+  const { password_hash, id_card_number_hash, ...rest } = row;
   return { ...rest, is_owner: row.email.toLowerCase() === OWNER_EMAIL };
+}
+/** ID-card number for verification: never stored in plain text. Only a
+    SHA-256 hash + the last 4 digits are kept. The badge means "this
+    person gave an ID number" — it is NOT checked against any government
+    register. Plausibility only: 6–20 letters/digits. */
+function hashIdCardNumber(value) {
+  const v = String(value || '').trim().replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9]{6,20}$/.test(v)) return null;
+  return { hash: crypto.createHash('sha256').update(v.toUpperCase()).digest('hex'), last4: v.slice(-4) };
+}
+/** In-app notification (best-effort: a failed insert must never break
+    the action that triggered it). */
+async function notify(userId, kind, title, body, linkType, linkId) {
+  if (!userId) return;
+  try {
+    await pool.query(
+      'INSERT INTO notifications (user_id, kind, title, body, link_type, link_id) VALUES ($1,$2,$3,$4,$5,$6)',
+      [userId, kind, title, body || null, linkType || null, linkId || null]);
+  } catch (e) { console.error('notify failed:', e.message); }
+}
+async function notifySeekersInCity(city, kind, title, body, linkType, linkId, exceptId) {
+  if (!city) return;
+  try {
+    const { rows } = await pool.query("SELECT id FROM users WHERE role = 'seeker' AND city ILIKE $1 AND id <> $2", [city, exceptId || '00000000-0000-0000-0000-000000000000']);
+    for (const r of rows) await notify(r.id, kind, title, body, linkType, linkId);
+  } catch (e) { console.error('notifySeekersInCity failed:', e.message); }
 }
 function signToken(user) {
   return jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '30d' });
@@ -145,30 +174,351 @@ function askPriceSummary(rows, field) {
   return nums.length === 1 ? fmt(nums[0]) : 'between ' + fmt(nums[0]) + ' and ' + fmt(nums[nums.length - 1]) + ' (middle: ' + fmt(median) + ')';
 }
 const ASK_SCAM = 'Stay safe: never pay before you have seen the job or the house in person, and never pay an agent fee upfront. If someone asks for money first, stop and report them.';
+// --- Ask HomeWork advisor ------------------------------------------------
+// A rules-based in-app advisor about jobs and houses — NOT an external AI
+// model, NOT ChatGPT, no API keys. It answers from (a) the knowledge base
+// in server/knowledge.js (general facts about jobs, house types, places)
+// and (b) the LIVE listings in the database (real pay/rent, real counts).
+// It never invents listings, people or prices. If it does not know
+// something, it says so. Answers in the language the user asked in
+// (English / French / Pidgin), and follows the conversation: history
+// messages carry the topic (job type / city) into follow-ups like
+// "what about in Yaoundé?".
+const KB = require('./knowledge');
+
+function detectAskLang(raw) {
+  const t = ' ' + String(raw || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') + ' ';
+  const frWords = [' je ', ' cherche ', ' veux ', ' combien ', ' salaire ', ' loyer ', ' maison ', ' chambre ', ' appartement ', ' travail ', ' emploi ', ' logement ', ' est-ce ', ' comment ', ' pourquoi ', ' pour ', ' dans ', ' avec ', ' quel ', ' quelle ', ' pouvez ', ' aide ', ' moi ', ' ecris ', ' redige ', ' arnaque ', ' avantages ', ' inconvenients ', ' plombier ', ' chauffeur ', ' cuisinier ', ' macon ', ' tailleur ', ' menage ', ' bonjour '];
+  const piWords = [' abeg ', ' na ', ' dey ', ' wok ', ' haus ', ' moni ', ' plomba ', ' draiva ', ' kuk ', ' techa ', ' kliner ', ' sekuriti ', ' finda ', ' gimme ', ' how much ', ' wey ', ' fit ', ' small ', ' tori ', ' weti '];
+  const fr = frWords.filter((w) => t.includes(w)).length;
+  const pi = piWords.filter((w) => t.includes(w)).length;
+  if (fr > pi && fr > 0) return 'fr';
+  if (pi > 0) return 'pidgin';
+  return 'en';
+}
+const ASK_L = {
+  en: {
+    adv: 'ADVANTAGES', dis: 'DISADVANTAGES', check: 'WHAT TO CHECK',
+    liveNow: 'Live on HomeWork237 right now', noLive: 'No live listings for this right now',
+    dontKnow: "I don't have details on that one yet",
+    scamRule: 'Never pay before you have seen the house or met the employer in person, and never pay an agent fee upfront.',
+    adviceTag: 'Advice from the HomeWork237 helper — it searches live listings and general guidance, it is not a person and not an external AI.',
+  },
+  fr: {
+    adv: 'AVANTAGES', dis: 'INCONVÉNIENTS', check: 'À VÉRIFIER',
+    liveNow: 'En direct sur HomeWork237 en ce moment', noLive: 'Aucune annonce en direct pour ceci en ce moment',
+    dontKnow: "Je n'ai pas encore de détails sur celui-ci",
+    scamRule: 'Ne payez jamais avant d’avoir vu la maison ou rencontré l’employeur en personne, et ne payez jamais de frais d’agent à l’avance.',
+    adviceTag: 'Conseil de l’assistant HomeWork237 — il cherche dans les annonces en direct et dans des conseils généraux, ce n’est pas une personne ni une IA externe.',
+  },
+  pidgin: {
+    adv: 'GOOD SIDE', dis: 'BAD SIDE', check: 'WETIN TO CHECK',
+    liveNow: 'Live for HomeWork237 right now', noLive: 'No live listing for dis one right now',
+    dontKnow: 'I never get detail for dat one yet',
+    scamRule: 'No pay before you see di haus or meet di employer for person, and no pay agent fee before.',
+    adviceTag: 'Advice from HomeWork237 helper — e dey search live listing and general advice, e no be pesin and e no be outside AI.',
+  },
+};
+function kbText(entry, lang) { return entry[lang] || entry.en; }
+function fmtList(items, bullet) { return items.map((i) => (bullet || '• ') + i).join('\n'); }
+function extractAmount(raw) {
+  const m = String(raw || '').replace(/[\u00a0 ]/g, ' ').match(/(\d[\d ,]{2,}\d|\d{3,})/);
+  if (!m) return null;
+  const n = Number(m[1].replace(/[ ,]/g, ''));
+  return Number.isFinite(n) && n >= 1000 ? n : null;
+}
+function questionCity(terms) {
+  for (const t of terms) if (ASK_LOCATIONS.has(t)) return t;
+  return null;
+}
+// Topic carried from the conversation history: the last job/house type
+// and city the user asked about, so "what about in Yaoundé?" still means
+// the plumber job from before.
+function historyTopic(history) {
+  const topic = { jobKey: null, houseKey: null, city: null, jobLabel: null, houseLabel: null };
+  for (const h of (history || [])) {
+    if (!h || h.role !== 'user' || !h.text) continue;
+    const j = KB.findJob(h.text); if (j) { topic.jobKey = j.key; topic.jobLabel = j.entry.label; }
+    const hh = KB.findHouse(h.text); if (hh) { topic.houseKey = hh.key; topic.houseLabel = hh.entry.label; }
+    const c = questionCity(askTerms(h.text)); if (c) topic.city = c;
+  }
+  return topic;
+}
+const ASK_SCAM_PATTERNS = [
+  { re: /pay (before|first)|send (money|moni) (first|before)|payer avant|payez avant|avant de voir|before (you )?see|pay now|paye(z)? maintenant/i, flag: 'pay-before' },
+  { re: /upfront|agent fee|frais d.agence|frais de dossier|avance|advance fee|commission/i, flag: 'upfront-fee' },
+  { re: /no id|sans (pi[eè]ce|carte)|no identity|no document/i, flag: 'no-id' },
+  { re: /urgent|today or never|pay today|vite|quick quick/i, flag: 'pressure' },
+  { re: /send.*(mtn|orange|money|moni).*first|momo.*first/i, flag: 'momo-first' },
+];
+function scamFlags(text, lang) {
+  const flags = ASK_SCAM_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.flag);
+  const F = {
+    en: {
+      'pay-before': 'They ask for money BEFORE you see the house or meet the employer.',
+      'upfront-fee': 'They ask for an upfront fee or "agent fee" before anything is shown.',
+      'no-id': 'The person has no ID or refuses to show one.',
+      pressure: 'They pressure you to decide and pay right now.',
+      'momo-first': 'They ask you to send MTN/Orange Money first.',
+    },
+    fr: {
+      'pay-before': 'On vous demande de l’argent AVANT de voir la maison ou de rencontrer l’employeur.',
+      'upfront-fee': 'On vous demande des frais à l’avance ou des « frais d’agent » avant de montrer quoi que ce soit.',
+      'no-id': 'La personne n’a pas de pièce d’identité ou refuse de la montrer.',
+      pressure: 'On vous met la pression pour décider et payer tout de suite.',
+      'momo-first': 'On vous demande d’envoyer de l’argent MTN/Orange Money d’abord.',
+    },
+    pidgin: {
+      'pay-before': 'Dem dey ask moni BEFORE you see di haus or meet di employer.',
+      'upfront-fee': 'Dem dey ask upfront fee or "agent fee" before dem show anytin.',
+      'no-id': 'Di pesin no get ID or refuse to show am.',
+      pressure: 'Dem dey pressure you to decide and pay right now.',
+      'momo-first': 'Dem dey ask you to send MTN/Orange Money first.',
+    },
+  };
+  return flags.map((f) => '• ' + F[lang][f]);
+}
+function liveSummary(rows, field, lang, kindLabel) {
+  const nums = rows.map((r) => Number(r[field])).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (!rows.length) return null;
+  const fmt = (n) => n.toLocaleString('en-US') + ' FCFA';
+  const price = nums.length ? (nums.length === 1 ? fmt(nums[0]) : 'between ' + fmt(nums[0]) + ' and ' + fmt(nums[nums.length - 1]) + ' (middle: ' + fmt(nums[Math.floor(nums.length / 2)]) + ')') : 'no price shown';
+  const L = ASK_L[lang];
+  return L.liveNow + ': ' + rows.length + ' ' + kindLabel + ' — ' + price + '.';
+}
+function renderKnowledge(entry, kind, lang, liveLine) {
+  const t = kbText(entry, lang);
+  const L = ASK_L[lang];
+  const parts = ['**' + (kind === 'job' ? 'JOB' : kind === 'house' ? 'HOUSE' : 'PLACE') + ': ' + entry.label.toUpperCase() + '**', t.what];
+  if (t.skills) parts.push(t.skills);
+  if (t.docs) parts.push((lang === 'fr' ? 'Documents : ' : lang === 'pidgin' ? 'Document dem: ' : 'Documents: ') + t.docs);
+  if (t.suits) parts.push((lang === 'fr' ? 'Pour qui : ' : lang === 'pidgin' ? 'E good for: ' : 'Who it suits: ') + t.suits);
+  parts.push('\n' + L.adv + ':\n' + fmtList(t.pros));
+  parts.push('\n' + L.dis + ':\n' + fmtList(t.cons));
+  parts.push('\n' + L.check + ':\n' + fmtList(t.check));
+  if (liveLine) parts.push('\n' + liveLine);
+  return parts.join('\n');
+}
+function draftText(kind, topic, city, amount, lang) {
+  const place = city ? (city.charAt(0).toUpperCase() + city.slice(1)) : '[town]';
+  const pay = amount ? amount.toLocaleString('en-US') + ' FCFA' : '[pay]';
+  if (lang === 'fr') {
+    if (kind === 'house') return 'Annonce de maison :\n« Chambre / appartement à louer à ' + place + '. Loyer : ' + pay + ' par mois. Eau et lumière à vérifier sur place. Pièce d’identité demandée. Contactez-moi pour visiter avant de payer quoi que ce soit. »\nRemplacez les [crochets] par vos vraies informations avant de publier.';
+    if (kind === 'application') return 'Message de candidature :\n« Bonjour, je m’appelle [votre nom]. Je suis intéressé(e) par votre annonce à ' + place + '. J’ai ma carte d’identité et je peux commencer [quand]. Pouvons-nous nous rencontrer pour en parler ? Merci. »';
+    return 'Annonce d’emploi :\n« Nous cherchons un(e) ' + (topic || '[métier]') + ' à ' + place + '. Salaire : ' + pay + '. Pièce d’identité et casier vierge demandés. Contactez-nous pour postuler. »\nRemplacez les [crochets] par vos vraies informations avant de publier.';
+  }
+  if (lang === 'pidgin') {
+    if (kind === 'house') return 'Haus listing:\n"Room / apartment for rent for ' + place + '. Rent: ' + pay + ' per month. Check water and light for ground. ID card dem go ask. Contact me to visit before you pay anytin."\nChange di [bracket] to your real tins before you post am.';
+    if (kind === 'application') return 'Application message:\n"Hello, my name na [your name]. I dey interested for your post for ' + place + '. I get my ID card and I fit start [when]. We fit meet to talk? Thank you."';
+    return 'Job post:\n"We dey find ' + (topic || '[work]') + ' for ' + place + '. Pay: ' + pay + '. ID card and clean record dem go ask. Contact us to apply."\nChange di [bracket] to your real tins before you post am.';
+  }
+  if (kind === 'house') return 'House listing:\n"Room / apartment for rent in ' + place + '. Rent: ' + pay + ' per month. Water and light to be checked on site. ID card required. Contact me to view it before you pay anything."\nReplace the [brackets] with your real details before you publish.';
+  if (kind === 'application') return 'Application message:\n"Hello, my name is [your name]. I am interested in your listing in ' + place + '. I have my ID card and I can start [when]. Can we meet to talk about it? Thank you."';
+  return 'Job post:\n"We are looking for a ' + (topic || '[trade]') + ' in ' + place + '. Pay: ' + pay + '. ID card and clean record required. Contact us to apply."\nReplace the [brackets] with your real details before you publish.';
+}
+function guidanceText(kind, lang) {
+  const G = {
+    documents: {
+      en: 'Documents you usually need for a job or a house in Cameroon:\n• National ID card — almost always asked.\n• Clean-record check — many employers and landlords ask for it.\n• For a job: photos of your past work, and a reference (name + phone) from a former boss.\n• For a house: your ID, and the advance payment — always get a receipt.\nThese are what people on HomeWork237 usually ask for. The ID badge on a profile means the person gave an ID number — it is not a government check.',
+      fr: 'Documents habituellement demandés pour un emploi ou une maison au Cameroun :\n• Carte nationale d’identité — presque toujours demandée.\n• Casier judiciaire vierge — beaucoup d’employeurs et de bailleurs le demandent.\n• Pour un emploi : photos de vos travaux passés, et une référence (nom + téléphone) d’un ancien patron.\n• Pour une maison : votre pièce d’identité, et l’avance — prenez toujours un reçu.\nCe sont les documents habituellement demandés sur HomeWork237. Le badge ID sur un profil veut dire que la personne a donné un numéro de pièce — ce n’est pas une vérification de l’État.',
+      pidgin: 'Document wey dem mostly dey ask for work or haus for Cameroon:\n• National ID card — dem almost always dey ask am.\n• Clean record — plenty employer and landlord dey ask am.\n• For work: photo of work wey you don do before, and reference (name + phone) from old boss.\n• For haus: your ID, and advance pay — always collect receipt.\nNa wetin people for HomeWork237 mostly dey ask. ID badge for profile mean say di pesin give ID number — e no be government check.',
+    },
+    firstjob: {
+      en: 'Getting ready for a first job:\n• Carry your ID card and, if you have one, your clean-record paper.\n• Dress clean and be on time — employers notice.\n• Know the pay before you start, and agree it in writing (even a WhatsApp message).\n• Ask what the work is, the hours, and who pays for transport or tools.\n• Start with one skill you do well, get a good review, and the next job comes easier.',
+      fr: 'Se préparer pour un premier emploi :\n• Apportez votre carte d’identité et, si vous en avez un, votre casier vierge.\n• Habillez-vous proprement et soyez à l’heure — les employeurs le remarquent.\n• Connaissez le salaire avant de commencer, et fixez-le par écrit (même un message WhatsApp).\n• Demandez en quoi consiste le travail, les horaires, et qui paie le transport ou les outils.\n• Commencez par une compétence que vous maîtrisez bien, obtenez un bon avis, et le prochain emploi viendra plus facilement.',
+      pidgin: 'How to ready for first work:\n• Carry your ID card and, if you get am, your clean-record paper.\n• Dress clean and come on time — employer dey notice.\n• Know di pay before you start, and agree am for writing (even WhatsApp message).\n• Ask wetin di work be, di hour, and who go pay transport or tools.\n• Start with one skill wey you sabi well, get good review, and next work go come easy.',
+    },
+    viewing: {
+      en: 'Before you pay for a house, check it in person:\n• Water — does the tap run? Toilet — does it flush? Light — do the bulbs work?\n• Door locks and windows — can you lock up safely at night?\n• The road in the rainy season — can a taxi or bike reach the house?\n• The landlord’s rules — visitors, noise, animals, and who repairs what.\n• The advance — how many months, and get a receipt for every payment.\nAnd the golden rule: never pay before you have seen the house.',
+      fr: 'Avant de payer pour une maison, vérifiez-la en personne :\n• L’eau — le robinet coule-t-il ? Les toilettes — la chasse fonctionne-t-elle ? La lumière — les ampoules marchent-elles ?\n• Serrures et fenêtres — pouvez-vous fermer en sécurité la nuit ?\n• La route en saison des pluies — un taxi ou une moto peut-il arriver jusqu’à la maison ?\n• Les règles du bailleur — visiteurs, bruit, animaux, et qui répare quoi.\n• L’avance — combien de mois, et prenez un reçu pour chaque paiement.\nEt la règle d’or : ne payez jamais avant d’avoir vu la maison.',
+      pidgin: 'Before you pay for haus, check am for person:\n• Water — tap dey run? Toilet — e dey flush? Light — bulb dey work?\n• Door lock and window — you fit lock safe for night?\n• Road for rainy season — taxi or bike fit reach di haus?\n• Landlord rule — visitor, noise, animal, and who go repair wetin.\n• Advance — how many month, and collect receipt for every pay.\nAnd di golden rule: no pay before you see di haus.',
+    },
+    budget: {
+      en: 'Budgeting rent against pay (general guidance, not a rule from listings):\n• Try to keep rent around one third of your monthly pay or less — so you still have money for food, transport and savings.\n• Count the full cost, not just the rent: water, light, security and transport to work.\n• Keep the advance in mind: several months upfront is a lot — ask the landlord if it can be split.\n• If the rent is more than half your pay, it will be hard every month — look for a cheaper quarter or share a house.',
+      fr: 'Prévoir le loyer par rapport au salaire (conseil général, pas une règle tirée des annonces) :\n• Essayez de garder le loyer autour d’un tiers de votre salaire mensuel ou moins — pour garder de l’argent pour la nourriture, le transport et l’épargne.\n• Comptez le coût complet, pas seulement le loyer : eau, lumière, sécurité et transport au travail.\n• Pensez à l’avance : plusieurs mois d’avance, c’est beaucoup — demandez au bailleur si on peut la diviser.\n• Si le loyer dépasse la moitié de votre salaire, ce sera difficile chaque mois — cherchez un quartier moins cher ou partagez une maison.',
+      pidgin: 'How to budget rent against pay (general advice, no be rule from listing):\n• Try keep rent around one third of your monthly pay or less — so you still get moni for food, transport and save.\n• Count full cost, no be just rent: water, light, security and transport go work.\n• Remember advance: plenty month for front na plenty — ask landlord if e fit split am.\n• If rent pass half your pay, e go hard every month — look for cheap quarter or share haus.',
+    },
+  };
+  return G[kind][lang] || G[kind].en;
+}
+
+
 app.post('/api/ask', auth, async (req, res) => {
   const q = String((req.body && (req.body.question || req.body.q)) || '').trim();
   if (!q) return sendError(res, 400, 'Ask a question, for example "plumber in Douala".');
+  const history = Array.isArray(req.body.history) ? req.body.history.slice(-8) : [];
+  const lang = detectAskLang(q);
+  const L = ASK_L[lang];
   const terms = askTerms(q);
-  if (!terms.length) return sendError(res, 400, 'Ask a question, for example "plumber in Douala".');
+  if (!terms.length && !history.length) return sendError(res, 400, 'Ask a question, for example "plumber in Douala".');
+  const topic = historyTopic(history);
+  const city = questionCity(terms) || topic.city || null;
+  // A follow-up with no job/house word of its own ("what about in
+  // Yaoundé?") keeps the previous topic.
+  const effTerms = terms.slice();
+  if (topic.jobLabel && !terms.some((t) => KB.findJob(t))) effTerms.push(...askTerms(topic.jobLabel));
+  if (topic.houseLabel && !terms.some((t) => KB.findHouse(t))) effTerms.push(...askTerms(topic.houseLabel));
+  if (city && !terms.includes(city)) effTerms.push(city);
+
+  const qLower = q.toLowerCase();
+  const isScam = /scam|arnaqu|fraud|fake|escroc|419|cheat|tromp|voleur|thief|avoid scam|eviter.*arnaque|is this.*(safe|real|true)|c.est.*(une arnaque|sur)|dangereux|dangerous/i.test(q);
+  const amount = extractAmount(q);
+  const isFair = !!amount && /(fair|juste|worth|combien|how much|too much|too little|trop cher|pas cher|cher|bon prix|good price|pay.*enough|enough)/i.test(q);
+  const isWrite = /write|draft|r[eé]dig|ecris|écris|compose|help me write|aide.*(ecrire|rédiger)|write (a |an |me )?(job|house|application|post|message|reply)|rediger/i.test(q);
+  const isGuide = /(document|id card|carte d.identit|first job|premier emploi|prepare|interview|entretien|viewing|visit.*(house|room|flat)|budget|how do i (start|find|prepare|become)|comment (trouver|preparer|devenir))/i.test(q);
+  const isKnowledge = /(tell me about|about|avantage|disadvantage|inconv[eé]nient|pros|cons|what is|what does|qu.est|explique|parle|good side|bad side|what.*involve|risks?|que fait|comment.*(marche|fonctionne))/i.test(q);
+
   try {
     const [jobsRes, housesRes] = await Promise.all([
-      pool.query("SELECT j.*, u.name AS employer_name, u.city AS employer_city FROM jobs j JOIN users u ON u.id = j.employer_id WHERE j.status <> 'taken' ORDER BY j.created_at DESC LIMIT 100"),
-      pool.query("SELECT h.*, u.name AS landlord_name, u.city AS landlord_city FROM houses h JOIN users u ON u.id = h.landlord_id WHERE h.status <> 'taken' ORDER BY h.created_at DESC LIMIT 100"),
+      pool.query("SELECT j.*, u.name AS employer_name, u.city AS employer_city, u.has_id_card AS poster_has_id_card FROM jobs j JOIN users u ON u.id = j.employer_id WHERE j.status <> 'taken' ORDER BY j.created_at DESC LIMIT 100"),
+      pool.query("SELECT h.*, u.name AS landlord_name, u.city AS landlord_city, u.has_id_card AS poster_has_id_card FROM houses h JOIN users u ON u.id = h.landlord_id WHERE h.status <> 'taken' ORDER BY h.created_at DESC LIMIT 100"),
     ]);
-    const jobs = jobsRes.rows.map((r) => ({ ...r, _s: askScore(r, terms) })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s).slice(0, 6).map(({ _s, ...r }) => r);
-    const houses = housesRes.rows.map((r) => ({ ...r, _s: askScore(r, terms) })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s).slice(0, 6).map(({ _s, ...r }) => r);
+    const allJobs = jobsRes.rows, allHouses = housesRes.rows;
+    const matchJobs = allJobs.map((r) => ({ ...r, _s: askScore(r, effTerms) })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s);
+    const matchHouses = allHouses.map((r) => ({ ...r, _s: askScore(r, effTerms) })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s);
+    const strip = (rows) => rows.slice(0, 6).map(({ _s, ...r }) => r);
+
+    // --- Scam advice ------------------------------------------------------
+    if (isScam) {
+      const flags = scamFlags(q, lang);
+      const jobHit = KB.findJob(q), houseHit = KB.findHouse(q);
+      let priceFlag = '';
+      if (amount && (jobHit || houseHit)) {
+        const rows = jobHit ? matchJobs : matchHouses;
+        const nums = rows.map((r) => Number(jobHit ? r.pay_amount : r.price_amount)).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+        if (nums.length >= 2) {
+          const med = nums[Math.floor(nums.length / 2)];
+          if (amount < med * 0.5) priceFlag = (lang === 'fr' ? '• Ce prix est très en dessous des annonces réelles ici (médiane : ' + med.toLocaleString('en-US') + ' FCFA) — un prix trop beau pour être vrai est un signal d’alarme.' : lang === 'pidgin' ? '• Dis price very low pass real listing for here (middle: ' + med.toLocaleString('en-US') + ' FCFA) — price wey too good to be true na red flag.' : '• That price is far below the real listings here (middle: ' + med.toLocaleString('en-US') + ' FCFA) — a price too good to be true is a warning sign.');
+        }
+      }
+      const head = lang === 'fr' ? 'Vérification d’arnaque — signaux d’alarme à chercher :' : lang === 'pidgin' ? 'Scam check — red flag to look for:' : 'Scam check — red flags to look for:';
+      const rules = lang === 'fr'
+        ? 'Règles d’or :\n• Ne payez jamais avant d’avoir vu la maison ou rencontré l’employeur.\n• Ne payez jamais de frais d’agent à l’avance.\n• Vérifiez la pièce d’identité et les avis du profil sur HomeWork237.\n• Si on vous met la pression, arrêtez et signalez l’annonce (bouton « Signaler »).'
+        : lang === 'pidgin'
+          ? 'Golden rule:\n• No pay before you see di haus or meet di employer.\n• No pay agent fee before.\n• Check ID and review for di profile for HomeWork237.\n• If dem dey pressure you, stop and report di listing (Report button).'
+          : 'Golden rules:\n• Never pay before you have seen the house or met the employer.\n• Never pay an agent fee upfront.\n• Check the ID and the reviews on the profile on HomeWork237.\n• If someone pressures you, stop and report the listing (Report button).';
+      const found = flags.length || priceFlag ? (flags.join('\n') + (priceFlag ? '\n' + priceFlag : '')) : (lang === 'fr' ? 'Je ne vois pas de signal précis dans votre message — mais restez prudent :' : lang === 'pidgin' ? 'I no see clear red flag for your message — but stay sharp:' : 'I see no specific red flag in your message — but stay careful:');
+      return res.json({ answer: head + '\n' + found + '\n\n' + rules + '\n\n' + L.adviceTag, intent: 'scam', lang, query: q, jobs: [], houses: [] });
+    }
+
+    // --- Fair-price advice --------------------------------------------------
+    if (isFair) {
+      const jobHit = KB.findJob(q), houseHit = KB.findHouse(q);
+      const isHouseQ = !!houseHit && !jobHit;
+      const rows = (isHouseQ ? matchHouses : matchJobs).filter((r) => !city || String(r.city || '').toLowerCase().includes(city));
+      const field = isHouseQ ? 'price_amount' : 'pay_amount';
+      const nums = rows.map((r) => Number(r[field])).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+      const label = (jobHit && jobHit.entry.label) || (houseHit && houseHit.entry.label) || (isHouseQ ? 'house' : 'job');
+      const where = city ? ' in ' + city.charAt(0).toUpperCase() + city.slice(1) : '';
+      const fmt = (n) => n.toLocaleString('en-US') + ' FCFA';
+      let verdict;
+      if (!nums.length) {
+        verdict = lang === 'fr'
+          ? 'Je ne peux pas juger ce prix : il n’y a aucune annonce réelle pour ' + label + where + ' sur HomeWork237 en ce moment. Je ne veux pas inventer un prix — vérifiez quand de nouvelles annonces arrivent, ou demandez à plusieurs employeurs/bailleurs.'
+          : lang === 'pidgin'
+            ? 'I no fit judge dis price: no real listing for ' + label + where + ' for HomeWork237 right now. I no go invent price — check when new post come, or ask plenty employer/landlord.'
+            : 'I cannot judge that price: there are no real listings for ' + label + where + ' on HomeWork237 right now. I will not invent a price — check again when new posts arrive, or ask several employers/landlords.';
+      } else if (nums.length === 1) {
+        verdict = lang === 'fr'
+          ? 'Il n’y a qu’une seule annonce réelle pour ' + label + where + ' (' + fmt(nums[0]) + '), donc je ne peux pas vraiment comparer. Votre prix de ' + fmt(amount) + ' est ' + (amount < nums[0] ? 'en dessous' : amount > nums[0] ? 'au-dessus' : 'égal à') + ' cette seule annonce.'
+          : lang === 'pidgin'
+            ? 'Na only one real listing for ' + label + where + ' (' + fmt(nums[0]) + '), so I no fit really compare. Your price of ' + fmt(amount) + ' dey ' + (amount < nums[0] ? 'below' : amount > nums[0] ? 'above' : 'same as') + ' dat one listing.'
+            : 'There is only one real listing for ' + label + where + ' (' + fmt(nums[0]) + '), so I cannot really compare. Your price of ' + fmt(amount) + ' is ' + (amount < nums[0] ? 'below' : amount > nums[0] ? 'above' : 'the same as') + ' that one listing.';
+      } else {
+        const med = nums[Math.floor(nums.length / 2)];
+        const ratio = amount / med;
+        const word = ratio < 0.7 ? (lang === 'fr' ? 'BAS' : lang === 'pidgin' ? 'LOW' : 'LOW') : ratio > 1.3 ? (lang === 'fr' ? 'ÉLEVÉ' : lang === 'pidgin' ? 'HIGH' : 'HIGH') : (lang === 'fr' ? 'JUSTE' : lang === 'pidgin' ? 'FAIR' : 'FAIR');
+        verdict = lang === 'fr'
+          ? 'Pour ' + label + where + ', les annonces réelles sur HomeWork237 vont de ' + fmt(nums[0]) + ' à ' + fmt(nums[nums.length - 1]) + ' (médiane : ' + fmt(med) + ', sur ' + nums.length + ' annonces). Votre prix de ' + fmt(amount) + ' semble ' + word + ' par rapport à ces annonces réelles.'
+          : lang === 'pidgin'
+            ? 'For ' + label + where + ', real listing for HomeWork237 dey from ' + fmt(nums[0]) + ' go ' + fmt(nums[nums.length - 1]) + ' (middle: ' + fmt(med) + ', from ' + nums.length + ' listing). Your price of ' + fmt(amount) + ' look ' + word + ' compare to dis real listing.'
+            : 'For ' + label + where + ', the real listings on HomeWork237 run from ' + fmt(nums[0]) + ' to ' + fmt(nums[nums.length - 1]) + ' (middle: ' + fmt(med) + ', from ' + nums.length + ' listings). Your price of ' + fmt(amount) + ' looks ' + word + ' against those real listings.';
+      }
+      return res.json({ answer: verdict + '\n\n' + L.scamRule + '\n\n' + L.adviceTag, intent: 'fair-price', lang, query: q, jobs: strip(isHouseQ ? [] : matchJobs), houses: strip(isHouseQ ? matchHouses : []) });
+    }
+
+    // --- Help writing ---------------------------------------------------------
+    if (isWrite) {
+      const jobHit = KB.findJob(q), houseHit = KB.findHouse(q);
+      const kind = /house|room|apartment|studio|maison|chambre|haus|rum/i.test(q) ? 'house' : /application|apply|postuler|candidature/i.test(q) ? 'application' : 'job';
+      const topicLabel = (jobHit && jobHit.entry.label) || (houseHit && houseHit.entry.label) || null;
+      const draft = draftText(kind, topicLabel, city, amount, lang);
+      const intro = lang === 'fr' ? 'Voici un brouillon — modifiez-le avec vos vraies informations :' : lang === 'pidgin' ? 'Here na draft — change am with your real tins:' : 'Here is a draft — change it to your real details:';
+      return res.json({ answer: intro + '\n\n' + draft + '\n\n' + L.adviceTag, intent: 'write', lang, query: q, jobs: [], houses: [] });
+    }
+
+    // --- Guidance ---------------------------------------------------------------
+    if (isGuide) {
+      let kind = 'documents';
+      if (/first job|premier emploi|prepare|interview|entretien/i.test(q)) kind = 'firstjob';
+      else if (/viewing|visit.*(house|room|flat)|visite|voir.*maison/i.test(q)) kind = 'viewing';
+      else if (/budget/i.test(q)) kind = 'budget';
+      return res.json({ answer: guidanceText(kind, lang) + '\n\n' + L.adviceTag, intent: 'guidance', lang, query: q, jobs: [], houses: [] });
+    }
+
+    // --- Knowledge: jobs, houses, places --------------------------------------
+    // A short follow-up ("what about in Yaoundé?") keeps the topic of the
+    // conversation instead of becoming a lesson about the new place.
+    const isFollowUp = !!(topic.jobKey || topic.houseKey) && /(what about|and (in|there)|there|also|same|that one|et là|et à)/i.test(q);
+    const jobHit = KB.findJob(q), houseHit = KB.findHouse(q), locHit = KB.findLocation(q);
+    const asksAbout = isKnowledge || /(tell me|about|avantage|disadvantage|inconv|pros|cons|good side|bad side|what is|what does|explique|parle)/i.test(q);
+    if (asksAbout && !isFollowUp && (jobHit || houseHit || locHit)) {
+      // A job or house word wins: "plumbing jobs in Bonabéri" is about
+      // the job, with Bonabéri as the place filter. A place wins only
+      // when the question names no job or house type.
+      const pick = jobHit ? { kind: 'job', hit: jobHit } : houseHit ? { kind: 'house', hit: houseHit } : { kind: 'location', hit: locHit };
+      const { kind, hit } = pick;
+      const keyTerms = askTerms(hit.entry.label + ' ' + (hit.entry.aliases || []).slice(0, 2).join(' '));
+      const liveRows = (kind === 'house' ? matchHouses : matchJobs).filter((r) => !city || String(r.city || '').toLowerCase().includes(city));
+      const liveLine = liveRows.length
+        ? liveSummary(liveRows, kind === 'house' ? 'price_amount' : 'pay_amount', lang, kind === 'house' ? 'houses' : 'jobs')
+        : (lang === 'fr' ? L.noLive + ' — ' + hit.entry.label + (city ? ' à ' + city : '') + '. Je donne seulement la partie générale ci-dessus, sans inventer de prix.' : lang === 'pidgin' ? L.noLive + ' — ' + hit.entry.label + (city ? ' for ' + city : '') + '. I give only di general part above, I no invent price.' : L.noLive + ' — ' + hit.entry.label + (city ? ' in ' + city : '') + '. I give only the general part above, with no invented prices.');
+      const answer = renderKnowledge(hit.entry, kind, lang, liveLine);
+      return res.json({ answer, intent: 'knowledge', lang, query: q, jobs: strip(kind === 'house' ? [] : liveRows), houses: strip(kind === 'house' ? liveRows : []), knowledge: { kind, key: hit.key, label: hit.entry.label } });
+    }
+    if (asksAbout && !isFollowUp && /(tell me about|about|avantage|disadvantage|inconv|what is|what does|explique|parle)/i.test(q)) {
+      // Asked about something the knowledge base does not cover: say so.
+      const known = lang === 'fr'
+        ? 'Je connais : ' + KB.knownJobs() + ' ; maisons : ' + KB.knownHouses() + ' ; lieux : ' + KB.knownLocations() + '.'
+        : lang === 'pidgin'
+          ? 'Wetin I know: ' + KB.knownJobs() + ' ; haus: ' + KB.knownHouses() + ' ; place: ' + KB.knownLocations() + '.'
+          : 'What I know: ' + KB.knownJobs() + ' ; houses: ' + KB.knownHouses() + ' ; places: ' + KB.knownLocations() + '.';
+      const msg = lang === 'fr'
+        ? L.dontKnow + ' — je ne veux pas inventer des faits sur un métier, une maison ou un endroit que je ne connais pas.\n\n' + known + '\nEssayez l’un de ceux-là, ou cherchez dans les annonces en direct.'
+        : lang === 'pidgin'
+          ? L.dontKnow + ' — I no go invent fact about work, haus or place wey I no know.\n\n' + known + '\nTry one of dem, or search di live listing.'
+          : L.dontKnow + ' — I will not invent facts about a job, house or place I do not know.\n\n' + known + '\nTry one of those, or search the live listings.';
+      return res.json({ answer: msg, intent: 'knowledge-unknown', lang, query: q, jobs: [], houses: [] });
+    }
+
+    // --- Default: search live listings ------------------------------------------
+    const jobs = matchJobs, houses = matchHouses;
     const total = jobs.length + houses.length;
     let answer;
     if (!total) {
-      answer = 'I searched the live listings and found no ' + (terms.some((t) => ['house', 'room', 'apartment', 'studio'].includes(t)) ? 'houses' : 'jobs or houses') + ' matching "' + q + '" right now. Try a wider search — for example just "plumber" or just "Douala" — or check back soon, because new posts appear as employers and landlords add them. ' + ASK_SCAM;
+      answer = lang === 'fr'
+        ? 'J’ai cherché dans les annonces en direct et je n’ai rien trouvé pour « ' + q + ' » en ce moment. Essayez une recherche plus large — par exemple juste « plombier » ou juste « Douala » — ou revenez bientôt, car de nouvelles annonces arrivent quand les employeurs et bailleurs publient. ' + L.scamRule
+        : lang === 'pidgin'
+          ? 'I search di live listing and I find notin for "' + q + '" right now. Try wide search — for example just "plomba" or just "Douala" — or check back soon, because new post dey come as employer and landlord dey add dem. ' + L.scamRule
+          : 'I searched the live listings and found no ' + (effTerms.some((t) => ['house', 'room', 'apartment', 'studio'].includes(t)) ? 'houses' : 'jobs or houses') + ' matching "' + q + '" right now. Try a wider search — for example just "plumber" or just "Douala" — or check back soon, because new posts appear as employers and landlords add them. ' + L.scamRule;
     } else {
-      const parts = ['I found ' + jobs.length + ' job' + (jobs.length === 1 ? '' : 's') + ' and ' + houses.length + ' house' + (houses.length === 1 ? '' : 's') + ' matching "' + q + '" in the live listings.'];
-      if (jobs.length) { const p = askPriceSummary(jobs, 'pay_amount'); if (p) parts.push('The jobs here pay ' + p + ' — these are the real amounts on the listings below, not an estimate.'); }
-      if (houses.length) { const p = askPriceSummary(houses, 'price_amount'); if (p) parts.push('The houses here cost ' + p + ' — these are the real rents on the listings below.'); }
-      parts.push('Tap a card below to see photos, requirements and the poster\'s ratings, then message them from there. ' + ASK_SCAM);
+      const parts = [lang === 'fr'
+        ? 'J’ai trouvé ' + jobs.length + ' emploi(s) et ' + houses.length + ' maison(s) pour « ' + q + ' » dans les annonces en direct.'
+        : lang === 'pidgin'
+          ? 'I find ' + jobs.length + ' job and ' + houses.length + ' haus for "' + q + '" for di live listing.'
+          : 'I found ' + jobs.length + ' job' + (jobs.length === 1 ? '' : 's') + ' and ' + houses.length + ' house' + (houses.length === 1 ? '' : 's') + ' matching "' + q + '" in the live listings.'];
+      if (jobs.length) { const p = askPriceSummary(jobs, 'pay_amount'); if (p) parts.push((lang === 'fr' ? 'Ces emplois paient ' : lang === 'pidgin' ? 'Dis work dem dey pay ' : 'The jobs here pay ') + p + (lang === 'fr' ? ' — ce sont les vrais montants des annonces ci-dessous, pas une estimation.' : lang === 'pidgin' ? ' — na di real moni for di listing below, no be guess.' : ' — these are the real amounts on the listings below, not an estimate.')); }
+      if (houses.length) { const p = askPriceSummary(houses, 'price_amount'); if (p) parts.push((lang === 'fr' ? 'Ces maisons coûtent ' : lang === 'pidgin' ? 'Dis haus dem cost ' : 'The houses here cost ') + p + (lang === 'fr' ? ' — ce sont les vrais loyers des annonces ci-dessous.' : lang === 'pidgin' ? ' — na di real rent for di listing below.' : ' — these are the real rents on the listings below.')); }
+      // Honest city note: a follow-up like "what about in Yaoundé?" may
+      // match listings from another city — say so plainly.
+      if (city) {
+        const inCity = [...jobs, ...houses].some((r) => String(r.city || '').toLowerCase().includes(city) || String(r.location || '').toLowerCase().includes(city));
+        if (!inCity) parts.push(lang === 'fr' ? 'Note : ces annonces ne sont pas à ' + city + ' — aucune annonce correspondante n’est publiée à ' + city + ' pour le moment.' : lang === 'pidgin' ? 'Note: dis listing no dey for ' + city + ' — no matching post dey for ' + city + ' right now.' : 'Note: these listings are not in ' + city + ' — no matching listings are posted in ' + city + ' right now.');
+      }
+      parts.push((lang === 'fr' ? 'Touchez une carte ci-dessous pour voir les photos, les conditions et les avis de l’annonceur, puis envoyez-lui un message. ' : lang === 'pidgin' ? 'Tap one card below to see photo, condition and poster review, then message dem from there. ' : 'Tap a card below to see photos, requirements and the poster\'s ratings, then message them from there. ') + L.scamRule);
       answer = parts.join(' ');
     }
-    res.json({ answer, query: q, terms, jobs, houses });
+    res.json({ answer, intent: 'search', lang, query: q, terms: effTerms, jobs: strip(jobs), houses: strip(houses) });
   } catch (e) { sendError(res, 500, e.message); }
 });
 
@@ -185,18 +535,21 @@ app.post('/api/contact', async (req, res) => {
 
 // --- Auth ------------------------------------------------------------------
 app.post('/api/auth/register', async (req, res) => {
-  const { name, email, password, role, phone, city } = req.body || {};
+  const { name, email, password, role, phone, city, idCardNumber, id_card_number } = req.body || {};
   if (!name || !email || !password) return sendError(res, 400, 'Name, email and password are required.');
   if (!['seeker', 'employer', 'landlord'].includes(role)) return sendError(res, 400, 'Pick a role: seeker, employer or landlord.');
   if (String(password).length < 6) return sendError(res, 400, 'Password must be at least 6 characters.');
+  const idCard = hashIdCardNumber(idCardNumber || id_card_number);
+  if ((idCardNumber || id_card_number) && !idCard) return sendError(res, 400, 'ID card number must be 6–20 letters or digits.');
   try {
     const hash = await bcrypt.hash(String(password), 10);
     const { rows } = await pool.query(
-      `INSERT INTO users (name, email, password_hash, role, phone, city, is_owner)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      `INSERT INTO users (name, email, password_hash, role, phone, city, is_owner, has_id_card, id_card_number_hash, id_card_last4)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
       [String(name).trim(), String(email).trim().toLowerCase(), hash, role,
        phone ? String(phone).trim() : null, city ? String(city).trim() : null,
-       String(email).trim().toLowerCase() === OWNER_EMAIL]);
+       String(email).trim().toLowerCase() === OWNER_EMAIL,
+       !!idCard, idCard ? idCard.hash : null, idCard ? idCard.last4 : null]);
     const user = publicUser(rows[0]);
     res.status(201).json({ user, token: signToken(user) });
   } catch (e) {
@@ -221,8 +574,76 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/auth/me', auth, (req, res) => res.json(publicUser(req.user)));
 
+// --- Forgot password -------------------------------------------------------
+// One-time reset tokens: random, SHA-256 hashed in the database, expire
+// after 1 hour, single-use (deleted after use). The response NEVER reveals
+// whether the email has an account — the same message either way.
+// EMAIL LIMIT (honest): this port has no SMTP/email sender configured,
+// so no reset email is actually delivered yet. Interim path: the owner
+// admin sees pending requests in GET /api/admin/overview and can create
+// a reset link for the user (POST /api/admin/reset-link, owner only)
+// and send it to them directly (e.g. WhatsApp). Real email delivery
+// needs an SMTP / transactional-email account configured later.
+function resetTokenHash(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+app.post('/api/auth/forgot-password', async (req, res) => {
+  const email = String((req.body && req.body.email) || '').trim().toLowerCase();
+  const neutral = 'If an account exists for that email, a reset link has been sent. No email sender is set up yet — ask the owner (Marc Rodney) for your reset link.';
+  if (!email) return res.json({ message: neutral });
+  try {
+    const { rows } = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+    const user = rows[0];
+    if (user) {
+      const token = crypto.randomBytes(32).toString('hex');
+      await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1 AND (expires_at < now() OR used_at IS NOT NULL)", [user.id]);
+      await pool.query(
+        "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')",
+        [user.id, resetTokenHash(token)]);
+      // The raw token is NOT returned and NOT logged: without an email
+      // sender there is no safe way to deliver it to the requester.
+      // The owner admin creates a fresh link for the user instead.
+    }
+    res.json({ message: neutral });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.post('/api/auth/reset-password', async (req, res) => {
+  const token = String((req.body && req.body.token) || '').trim();
+  const password = String((req.body && (req.body.password || req.body.newPassword)) || '');
+  if (!token || password.length < 6) return sendError(res, 400, 'This reset link is invalid or has expired. Passwords must be at least 6 characters.');
+  try {
+    const { rows } = await pool.query(
+      "SELECT * FROM password_reset_tokens WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()",
+      [resetTokenHash(token)]);
+    const row = rows[0];
+    if (!row) return sendError(res, 400, 'This reset link is invalid or has expired. Ask for a new one.');
+    const hash = await bcrypt.hash(password, 10);
+    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, row.user_id]);
+    await pool.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [row.user_id]);
+    res.json({ ok: true, message: 'Your password has been changed. Log in with your new password.' });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+// Owner-only interim path: create a fresh reset link for a user and show
+// it to the owner (who sends it to the user directly). The raw token is
+// only ever shown here, to the owner, once.
+app.post('/api/admin/reset-link', auth, requireOwner, async (req, res) => {
+  const { userId, email } = req.body || {};
+  try {
+    let user = null;
+    if (userId) user = (await pool.query('SELECT id, email FROM users WHERE id = $1', [userId])).rows[0];
+    else if (email) user = (await pool.query('SELECT id, email FROM users WHERE email = $1', [String(email).trim().toLowerCase()])).rows[0];
+    if (!user) return sendError(res, 404, 'No account with that email.');
+    const token = crypto.randomBytes(32).toString('hex');
+    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1 AND (expires_at < now() OR used_at IS NOT NULL)", [user.id]);
+    await pool.query(
+      "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')",
+      [user.id, resetTokenHash(token)]);
+    res.json({ email: user.email, resetLink: '/?reset=' + token, expiresIn: '1 hour' });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
 app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
-  const { name, phone, city, bio, skills, hasIdCard, has_id_card, removeAvatar } = req.body || {};
+  const { name, phone, city, bio, skills, hasIdCard, has_id_card, removeAvatar, idCardNumber, id_card_number } = req.body || {};
   try {
     let avatarUrl;
     if (removeAvatar === 'true' || removeAvatar === true) {
@@ -230,24 +651,41 @@ app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
       avatarUrl = null;
     }
     if (req.file) {
+      // Upload the new photo FIRST; only delete the old one once the new
+      // one is safely stored, so a failed upload never loses the photo.
+      const newUrl = await processPhoto(req.file); // gallery photo, stored like listing photos
       await deletePhoto(req.user.avatar_url);
-      avatarUrl = await processPhoto(req.file); // gallery photo, stored like listing photos
+      avatarUrl = newUrl;
     }
     const idCard = hasIdCard !== undefined ? hasIdCard : has_id_card;
+    // ID-card number: hashed, never stored or returned in plain text.
+    // Saving one marks the user ID-verified (badge = "ID number provided",
+    // not a government-register check).
+    const idNum = hashIdCardNumber(idCardNumber || id_card_number);
+    if ((idCardNumber || id_card_number) && !idNum) return sendError(res, 400, 'ID card number must be 6–20 letters or digits.');
+    const verified = idNum ? true : (idCard === 'true' || idCard === true ? true : (idCard === 'false' || idCard === false ? false : null));
     const { rows } = await pool.query(
       `UPDATE users SET name = COALESCE($1, name), phone = COALESCE($2, phone),
        city = COALESCE($3, city), bio = COALESCE($4, bio),
        skills = COALESCE($5, skills),
        has_id_card = COALESCE($6, has_id_card),
-       avatar_url = COALESCE($7, avatar_url)
-       WHERE id = $8 RETURNING *`,
+       id_card_number_hash = COALESCE($7, id_card_number_hash),
+       id_card_last4 = COALESCE($8, id_card_last4),
+       avatar_url = COALESCE($9, avatar_url)
+       WHERE id = $10 RETURNING *`,
       [name ? String(name).trim() : null, phone ? String(phone).trim() : null,
        city ? String(city).trim() : null, bio ? String(bio).trim() : null,
        skills !== undefined ? String(skills).trim() : null,
-       idCard === 'true' || idCard === true ? true : (idCard === 'false' || idCard === false ? false : null),
+       verified,
+       idNum ? idNum.hash : null, idNum ? idNum.last4 : null,
        avatarUrl === undefined ? req.user.avatar_url : avatarUrl, req.user.id]);
     res.json(publicUser(rows[0]));
-  } catch (e) { sendError(res, 500, e.message); }
+  } catch (e) {
+    // A photo-service failure (e.g. the Supabase service key in Render is
+    // wrong) must say so in plain words, not fail silently.
+    if (/photo upload failed/i.test(e.message)) return sendError(res, 500, 'Photo upload failed — the photo service is not set up correctly on the server. Your other profile changes were not saved. Please try again later.');
+    sendError(res, 500, e.message);
+  }
 });
 
 app.get('/api/profile/:id', async (req, res) => {
@@ -306,30 +744,99 @@ function searchWhere(q, cols) {
   return { clause: `(${cols.map((c, i) => `${c} ILIKE $${i + 1}`).join(' OR ')})`, params: cols.map(() => like) };
 }
 
+// --- Feed paging + "near me" ------------------------------------------------
+// Server-side paging: GET /api/jobs and /api/houses accept ?limit=&offset=
+// and return { items, total, hasMore }. Coordinates stored with a listing
+// are NEVER returned to other users — only a rounded distance_km, and only
+// when the viewer shared their own location (?lat=&lng=).
+function pageParams(req) {
+  const limit = Math.min(Math.max(parseInt(req.query.limit || '0', 10) || 0, 0), 50);
+  const offset = Math.max(parseInt(req.query.offset || '0', 10) || 0, 0);
+  return { limit, offset };
+}
+function nearParams(req) {
+  const lat = parseFloat(req.query.lat), lng = parseFloat(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { lat, lng };
+}
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371, dLa = (lat2 - lat1) * Math.PI / 180, dLo = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLa / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+// Strip stored coordinates from a public row; attach a rounded distance
+// only when the viewer shared a location.
+function publicListing(row, near) {
+  const { latitude, longitude, ...rest } = row;
+  if (near && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude))) {
+    rest.distance_km = Math.round(haversineKm(near.lat, near.lng, Number(latitude), Number(longitude)) * 10) / 10;
+  }
+  return rest;
+}
+function pageRows(rows, near, nearCity, limit, offset) {
+  let out = rows.slice();
+  if (near) {
+    out.sort((a, b) => {
+      const da = Number.isFinite(Number(a.latitude)) && Number.isFinite(Number(a.longitude)) ? haversineKm(near.lat, near.lng, Number(a.latitude), Number(a.longitude)) : Infinity;
+      const db = Number.isFinite(Number(b.latitude)) && Number.isFinite(Number(b.longitude)) ? haversineKm(near.lat, near.lng, Number(b.latitude), Number(b.longitude)) : Infinity;
+      return da - db || new Date(b.created_at || 0) - new Date(a.created_at || 0);
+    });
+  } else if (nearCity) {
+    const c = String(nearCity).toLowerCase();
+    out.sort((a, b) => ((String(b.city || '').toLowerCase() === c) - (String(a.city || '').toLowerCase() === c)) || new Date(b.created_at || 0) - new Date(a.created_at || 0));
+  }
+  const total = out.length;
+  const page = limit > 0 ? out.slice(offset, offset + limit) : out.slice(offset);
+  return { items: page.map((r) => publicListing(r, near)), total, hasMore: limit > 0 ? offset + page.length < total : false };
+}
+// One page of listings. Normal path: SQL COUNT + LIMIT/OFFSET. When the
+// viewer asked for distance/city-first ordering, the rows must be sorted
+// before the page is cut, so that path fetches the matches and slices
+// them in memory instead.
+async function pagedListings({ base, countBase, where, params, orderBy, limit, offset, near, nearCity }) {
+  if (near || nearCity) {
+    const rows = (await pool.query(base + where + ' ' + orderBy, params)).rows;
+    return pageRows(rows, near, nearCity, limit, offset);
+  }
+  const total = (await pool.query(countBase + where, params)).rows[0].n;
+  const lp = params.length;
+  const rows = (await pool.query(base + where + ' ' + orderBy + ` LIMIT $${lp + 1} OFFSET $${lp + 2}`, [...params, limit > 0 ? limit : 1000000, offset])).rows;
+  return { items: rows.map((r) => publicListing(r, null)), total, hasMore: limit > 0 ? offset + rows.length < total : false };
+}
+// Optional coordinates from a post form: validated, never trusted blindly.
+function listingCoords(b) {
+  const lat = b.latitude !== undefined && b.latitude !== '' && b.latitude !== null ? Number(b.latitude) : null;
+  const lng = b.longitude !== undefined && b.longitude !== '' && b.longitude !== null ? Number(b.longitude) : null;
+  if ((lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) || (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180))) return { error: 'Location coordinates are not valid.' };
+  return { latitude: lat, longitude: lng };
+}
+
 app.get('/api/jobs', async (req, res) => {
   try {
     const { q, mine } = listingSearch(req);
-    let rows;
+    const { limit, offset } = pageParams(req);
+    const near = nearParams(req);
+    const nearCity = (req.query.nearCity || '').toString().trim() || null;
+    const category = (req.query.category || '').toString().trim() || null;
+    const base = 'SELECT j.*, u.name AS employer_name, u.city AS employer_city, u.has_id_card AS poster_has_id_card FROM jobs j JOIN users u ON u.id = j.employer_id';
+    const countBase = 'SELECT COUNT(*)::int AS n FROM jobs j JOIN users u ON u.id = j.employer_id';
+    let where, params;
     if (mine) {
-      // Own jobs (owner sees taken ones too) — needs a token, checked below.
       const h = req.headers.authorization || '';
       const token = h.startsWith('Bearer ') ? h.slice(7) : null;
       if (!token) return sendError(res, 401, 'Please log in first.');
       const payload = jwt.verify(token, JWT_SECRET);
       const s = searchWhere(q, ['j.title', 'j.description', 'j.location', 'j.city']);
-      rows = (await pool.query(
-        `SELECT j.*, u.name AS employer_name, u.city AS employer_city FROM jobs j
-         JOIN users u ON u.id = j.employer_id WHERE j.employer_id = $${s.params.length + 1}
-         ${s.clause ? 'AND ' + s.clause : ''} ORDER BY j.created_at DESC`,
-        [...s.params, payload.id])).rows;
+      params = [...s.params, payload.id];
+      where = ` WHERE j.employer_id = $${s.params.length + 1}` + (s.clause ? ' AND ' + s.clause : '');
     } else {
       const s = searchWhere(q, ['j.title', 'j.description', 'j.location', 'j.city']);
-      rows = (await pool.query(
-        `SELECT j.*, u.name AS employer_name, u.city AS employer_city FROM jobs j
-         JOIN users u ON u.id = j.employer_id WHERE j.status <> 'taken'
-         ${s.clause ? 'AND ' + s.clause : ''} ORDER BY j.created_at DESC`, s.params)).rows;
+      params = [...s.params];
+      where = " WHERE j.status <> 'taken'" + (s.clause ? ' AND ' + s.clause : '');
     }
-    res.json({ items: rows });
+    if (category) { where += ` AND j.category ILIKE $${params.length + 1}`; params.push(category); }
+    const out = await pagedListings({ base, countBase, where, params, orderBy: 'ORDER BY j.created_at DESC', limit, offset, near, nearCity });
+    res.json(out);
   } catch (e) { sendError(res, 500, e.message); }
 });
 
@@ -337,17 +844,20 @@ app.post('/api/jobs', auth, requireRole('employer'), upload.single('photo'), asy
   const b = listingFields(req.body);
   if (!b.title) return sendError(res, 400, 'Give the job a title.');
   try {
+    const coords = listingCoords(b);
+    if (coords.error) return sendError(res, 400, coords.error);
     const photoUrl = await processPhoto(req.file);
     const { rows } = await pool.query(
       `INSERT INTO jobs (employer_id, title, description, category, location, city,
         pay_amount, pay_period, requirements, conditions, photo_url,
-        company, id_required, clean_record)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+        company, id_required, clean_record, latitude, longitude)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
       [req.user.id, b.title, b.description || null, b.category || null, b.location || null,
        b.city || null, b.pay_amount ? Number(b.pay_amount) : null, b.pay_period || null,
        b.requirements || null, b.conditions || null, photoUrl,
        b.company || null, b.id_required === 'true' || b.id_required === true,
-       b.clean_record === 'true' || b.clean_record === true]);
+       b.clean_record === 'true' || b.clean_record === true, coords.latitude, coords.longitude]);
+    await notifySeekersInCity(rows[0].city, 'new_job', 'New job in ' + (rows[0].city || 'Cameroon'), rows[0].title, 'job', rows[0].id, req.user.id);
     res.status(201).json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -359,6 +869,8 @@ app.patch('/api/jobs/:id', auth, requireRole('employer'), upload.single('photo')
     if (!job) return sendError(res, 404, 'Job not found.');
     if (job.employer_id !== req.user.id && !isOwner(req.user)) return sendError(res, 403, 'You can only edit your own posts.');
     const b = listingFields(req.body);
+    const coords = listingCoords(b);
+    if (coords.error) return sendError(res, 400, coords.error);
     let photoUrl = job.photo_url;
     if (req.body.removePhoto === 'true' || req.body.removePhoto === true) {
       await deletePhoto(job.photo_url);
@@ -374,13 +886,15 @@ app.patch('/api/jobs/:id', auth, requireRole('employer'), upload.single('photo')
        pay_amount = COALESCE($6,pay_amount), pay_period = COALESCE($7,pay_period),
        requirements = COALESCE($8,requirements), conditions = COALESCE($9,conditions),
        photo_url = $10, company = COALESCE($11,company),
-       id_required = COALESCE($12,id_required), clean_record = COALESCE($13,clean_record)
-       WHERE id = $14 RETURNING *`,
+       id_required = COALESCE($12,id_required), clean_record = COALESCE($13,clean_record),
+       latitude = COALESCE($14,latitude), longitude = COALESCE($15,longitude)
+       WHERE id = $16 RETURNING *`,
       [b.title || null, b.description || null, b.category || null, b.location || null, b.city || null,
        b.pay_amount ? Number(b.pay_amount) : null, b.pay_period || null, b.requirements || null,
        b.conditions || null, photoUrl, b.company || null,
        b.id_required !== undefined ? (b.id_required === 'true' || b.id_required === true) : null,
        b.clean_record !== undefined ? (b.clean_record === 'true' || b.clean_record === true) : null,
+       coords.latitude, coords.longitude,
        req.params.id]);
     res.json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
@@ -403,26 +917,53 @@ app.patch('/api/jobs/:id/status', auth, async (req, res) => {
 app.get('/api/houses', async (req, res) => {
   try {
     const { q, mine } = listingSearch(req);
-    let rows;
+    const { limit, offset } = pageParams(req);
+    const near = nearParams(req);
+    const nearCity = (req.query.nearCity || '').toString().trim() || null;
+    const category = (req.query.category || '').toString().trim() || null;
+    const base = 'SELECT h.*, u.name AS landlord_name, u.city AS landlord_city, u.has_id_card AS poster_has_id_card FROM houses h JOIN users u ON u.id = h.landlord_id';
+    const countBase = 'SELECT COUNT(*)::int AS n FROM houses h JOIN users u ON u.id = h.landlord_id';
+    let where, params;
     if (mine) {
       const h = req.headers.authorization || '';
       const token = h.startsWith('Bearer ') ? h.slice(7) : null;
       if (!token) return sendError(res, 401, 'Please log in first.');
       const payload = jwt.verify(token, JWT_SECRET);
       const s = searchWhere(q, ['h.title', 'h.description', 'h.location', 'h.city']);
-      rows = (await pool.query(
-        `SELECT h.*, u.name AS landlord_name, u.city AS landlord_city FROM houses h
-         JOIN users u ON u.id = h.landlord_id WHERE h.landlord_id = $${s.params.length + 1}
-         ${s.clause ? 'AND ' + s.clause : ''} ORDER BY h.created_at DESC`,
-        [...s.params, payload.id])).rows;
+      params = [...s.params, payload.id];
+      where = ` WHERE h.landlord_id = $${s.params.length + 1}` + (s.clause ? ' AND ' + s.clause : '');
     } else {
       const s = searchWhere(q, ['h.title', 'h.description', 'h.location', 'h.city']);
-      rows = (await pool.query(
-        `SELECT h.*, u.name AS landlord_name, u.city AS landlord_city FROM houses h
-         JOIN users u ON u.id = h.landlord_id WHERE h.status <> 'taken'
-         ${s.clause ? 'AND ' + s.clause : ''} ORDER BY h.created_at DESC`, s.params)).rows;
+      params = [...s.params];
+      where = " WHERE h.status <> 'taken'" + (s.clause ? ' AND ' + s.clause : '');
     }
-    res.json({ items: rows });
+    if (category) { where += ` AND h.house_type ILIKE $${params.length + 1}`; params.push(category); }
+    const out = await pagedListings({ base, countBase, where, params, orderBy: 'ORDER BY h.created_at DESC', limit, offset, near, nearCity });
+    res.json(out);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// --- Popular tabs ----------------------------------------------------------
+// Real counts from the database only: the most-posted job categories and
+// house types. A tab only exists when at least one listing uses it —
+// nothing is invented.
+app.get('/api/popular', async (_req, res) => {
+  try {
+    const [j, h] = await Promise.all([
+      pool.query("SELECT category, COUNT(*)::int AS count FROM jobs WHERE status <> 'taken' GROUP BY category ORDER BY count DESC, category ASC LIMIT 8"),
+      pool.query("SELECT house_type, COUNT(*)::int AS count FROM houses WHERE status <> 'taken' GROUP BY house_type ORDER BY count DESC, house_type ASC LIMIT 8"),
+    ]);
+    // Normalise missing/blank labels to "Other" in JS (not SQL, so the
+    // query works on real Postgres and on the in-memory test database).
+    const norm = (rows, key) => {
+      const out = {};
+      for (const r of rows) {
+        const name = String(r[key] || '').trim() || 'Other';
+        out[name] = (out[name] || 0) + (r.count || 0);
+      }
+      return Object.entries(out).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    };
+    res.json({ jobs: norm(j.rows, 'category'), houses: norm(h.rows, 'house_type') });
   } catch (e) { sendError(res, 500, e.message); }
 });
 
@@ -430,15 +971,18 @@ app.post('/api/houses', auth, requireRole('landlord'), upload.single('photo'), a
   const b = listingFields(req.body);
   if (!b.title) return sendError(res, 400, 'Give the house a title.');
   try {
+    const coords = listingCoords(b);
+    if (coords.error) return sendError(res, 400, coords.error);
     const photoUrl = await processPhoto(req.file);
     const { rows } = await pool.query(
       `INSERT INTO houses (landlord_id, title, description, location, city,
-        price_amount, price_period, rooms, conditions, requirements, photo_url, house_type)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+        price_amount, price_period, rooms, conditions, requirements, photo_url, house_type, latitude, longitude)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [req.user.id, b.title, b.description || null, b.location || null, b.city || null,
        b.price_amount ? Number(b.price_amount) : null, b.price_period || 'month',
        b.rooms ? Number(b.rooms) : null, b.conditions || null, b.requirements || null, photoUrl,
-       b.house_type || b.type || null]);
+       b.house_type || b.type || null, coords.latitude, coords.longitude]);
+    await notifySeekersInCity(rows[0].city, 'new_house', 'New house in ' + (rows[0].city || 'Cameroon'), rows[0].title, 'house', rows[0].id, req.user.id);
     res.status(201).json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -450,6 +994,8 @@ app.patch('/api/houses/:id', auth, requireRole('landlord'), upload.single('photo
     if (!house) return sendError(res, 404, 'House not found.');
     if (house.landlord_id !== req.user.id && !isOwner(req.user)) return sendError(res, 403, 'You can only edit your own posts.');
     const b = listingFields(req.body);
+    const coords = listingCoords(b);
+    if (coords.error) return sendError(res, 400, coords.error);
     let photoUrl = house.photo_url;
     if (req.body.removePhoto === 'true' || req.body.removePhoto === true) {
       await deletePhoto(house.photo_url);
@@ -465,11 +1011,12 @@ app.patch('/api/houses/:id', auth, requireRole('landlord'), upload.single('photo
        price_amount = COALESCE($5,price_amount), price_period = COALESCE($6,price_period),
        rooms = COALESCE($7,rooms), conditions = COALESCE($8,conditions),
        requirements = COALESCE($9,requirements), photo_url = $10,
-       house_type = COALESCE($11,house_type) WHERE id = $12 RETURNING *`,
+       house_type = COALESCE($11,house_type),
+       latitude = COALESCE($12,latitude), longitude = COALESCE($13,longitude) WHERE id = $14 RETURNING *`,
       [b.title || null, b.description || null, b.location || null, b.city || null,
        b.price_amount ? Number(b.price_amount) : null, b.price_period || null,
        b.rooms ? Number(b.rooms) : null, b.conditions || null, b.requirements || null,
-       photoUrl, b.house_type || b.type || null, req.params.id]);
+       photoUrl, b.house_type || b.type || null, coords.latitude, coords.longitude, req.params.id]);
     res.json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -552,6 +1099,7 @@ app.post('/api/jobs/:id/apply', auth, requireRole('seeker'), async (req, res) =>
       `INSERT INTO applications (job_id, seeker_id, employer_id, message)
        VALUES ($1,$2,$3,$4) RETURNING *`,
       [job.id, req.user.id, job.employer_id, req.body && req.body.message ? String(req.body.message).trim() : null]);
+    await notify(job.employer_id, 'application', 'New application for ' + job.title, (req.user.name || 'A seeker') + ' applied for your job.', 'job', job.id);
     res.status(201).json(rows[0]);
   } catch (e) {
     if (e.code === '23505') return sendError(res, 409, 'You have already applied to this job.');
@@ -568,6 +1116,8 @@ app.patch('/api/applications/:id/status', auth, async (req, res) => {
     if (!appRow) return sendError(res, 404, 'Application not found.');
     if (appRow.employer_id !== req.user.id && !isOwner(req.user)) return sendError(res, 403, 'Only the employer can decide on this application.');
     const { rows } = await pool.query('UPDATE applications SET status = $1 WHERE id = $2 RETURNING *', [status, req.params.id]);
+    const jobTitle = (await pool.query('SELECT title FROM jobs WHERE id = $1', [appRow.job_id])).rows[0];
+    await notify(appRow.seeker_id, 'application_' + status, 'Application ' + status + (jobTitle ? ' — ' + jobTitle.title : ''), status === 'accepted' ? 'Good news — your application was accepted. Message the employer to agree on the start.' : 'Your application was not accepted this time. Keep looking — new jobs appear every day.', 'job', appRow.job_id);
     res.json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -614,7 +1164,8 @@ app.get('/api/messages', auth, async (req, res) => {
   try {
     const rows = (await pool.query(
       `SELECT m.*, s.name AS sender_name, r.name AS receiver_name,
-         s.avatar_url AS sender_avatar_url, r.avatar_url AS receiver_avatar_url
+         s.avatar_url AS sender_avatar_url, r.avatar_url AS receiver_avatar_url,
+         s.has_id_card AS sender_has_id_card, r.has_id_card AS receiver_has_id_card
        FROM messages m JOIN users s ON s.id = m.sender_id JOIN users r ON r.id = m.receiver_id
        WHERE (m.sender_id = $1 OR m.receiver_id = $1) AND NOT (m.sender_id = $1 AND m.deleted_by_sender = true)
        ORDER BY m.created_at ASC`, [req.user.id])).rows;
@@ -633,6 +1184,7 @@ app.post('/api/messages', auth, async (req, res) => {
       `INSERT INTO messages (sender_id, receiver_id, listing_type, listing_id, body)
        VALUES ($1,$2,$3,$4,$5) RETURNING *`,
       [req.user.id, receiverId, listingType || null, listingId || null, String(body).trim()]);
+    await notify(receiverId, 'message', 'New message from ' + (req.user.name || 'someone'), String(body).trim().slice(0, 120), listingType || null, listingId || null);
     res.status(201).json(rows[0]);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -648,22 +1200,193 @@ app.delete('/api/messages/:id', auth, async (req, res) => {
   } catch (e) { sendError(res, 500, e.message); }
 });
 
+// Voice note in Messages: browser MediaRecorder audio, stored like a
+// photo (Supabase bucket when configured, ./uploads otherwise), playable
+// in the thread. Body is just the label "Voice message".
+const voiceUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith('audio/')) cb(null, true);
+    else cb(new Error('Only audio files can be sent as voice notes.'));
+  },
+});
+app.post('/api/messages/voice', auth, voiceUpload.single('audio'), async (req, res) => {
+  const { receiverId, listingType, listingId } = req.body || {};
+  if (!receiverId) return sendError(res, 400, 'Choose who to message.');
+  if (receiverId === req.user.id) return sendError(res, 400, 'You cannot message yourself.');
+  if (!req.file) return sendError(res, 400, 'No voice recording received.');
+  try {
+    const other = (await pool.query('SELECT id FROM users WHERE id = $1', [receiverId])).rows[0];
+    if (!other) return sendError(res, 404, 'That person does not exist.');
+    const ext = (req.file.mimetype.split('/')[1] || 'webm').split(';')[0].replace(/[^a-z0-9]/g, '') || 'webm';
+    const audioUrl = await storeAudio(req.file.buffer, ext, req.file.mimetype);
+    const { rows } = await pool.query(
+      `INSERT INTO messages (sender_id, receiver_id, listing_type, listing_id, body, audio_url)
+       VALUES ($1,$2,$3,$4,'Voice message',$5) RETURNING *`,
+      [req.user.id, receiverId, listingType || null, listingId || null, audioUrl]);
+    await notify(receiverId, 'message', 'New voice message from ' + (req.user.name || 'someone'), 'Tap to listen.', listingType || null, listingId || null);
+    res.status(201).json(rows[0]);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// --- Notifications ---------------------------------------------------------
+app.get('/api/notifications', auth, async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50', [req.user.id]);
+    const unread = (await pool.query('SELECT COUNT(*)::int AS n FROM notifications WHERE user_id = $1 AND is_read = false', [req.user.id])).rows[0].n;
+    res.json({ items: rows, unread });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.patch('/api/notifications/:id/read', auth, async (req, res) => {
+  try {
+    const { rows } = await pool.query('UPDATE notifications SET is_read = true WHERE id = $1 AND user_id = $2 RETURNING *', [req.params.id, req.user.id]);
+    if (!rows[0]) return sendError(res, 404, 'Notification not found.');
+    res.json(rows[0]);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.post('/api/notifications/read-all', auth, async (req, res) => {
+  try {
+    await pool.query('UPDATE notifications SET is_read = true WHERE user_id = $1', [req.user.id]);
+    res.json({ read: true });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// --- Payments (TEST / DEMO flow only) --------------------------------------
+// No real money moves and no payment API is called until a real MTN /
+// Orange Money merchant account is connected. A payment intent is a
+// record: payer asks to pay, payee confirms it was received (or cancels).
+app.post('/api/payments', auth, async (req, res) => {
+  const { listingType, listingId, amount, method, phone, purpose, applicationId } = req.body || {};
+  if (!['job', 'house'].includes(listingType) || !listingId) return sendError(res, 400, 'Choose a job or house to pay for.');
+  const amt = Number(amount);
+  if (!Number.isFinite(amt) || amt <= 0) return sendError(res, 400, 'Enter an amount in FCFA.');
+  if (!['MTN', 'Orange'].includes(method)) return sendError(res, 400, 'Choose MTN or Orange Money.');
+  try {
+    const table = listingType === 'job' ? 'jobs' : 'houses';
+    const ownerCol = listingType === 'job' ? 'employer_id' : 'landlord_id';
+    const listing = (await pool.query(`SELECT * FROM ${table} WHERE id = $1`, [listingId])).rows[0];
+    if (!listing) return sendError(res, 404, 'Listing not found.');
+    const payeeId = listing[ownerCol];
+    if (payeeId === req.user.id) return sendError(res, 400, 'You cannot pay yourself.');
+    const { rows } = await pool.query(
+      `INSERT INTO payments (payer_id, payee_id, listing_type, listing_id, application_id, amount, method, phone, purpose)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [req.user.id, payeeId, listingType, listingId, applicationId || null, amt, method, phone ? String(phone).trim() : null, purpose ? String(purpose).trim() : null]);
+    const pay = rows[0];
+    await notify(payeeId, 'payment', 'Test payment intent: ' + amt.toLocaleString('en-US') + ' FCFA via ' + method, (req.user.name || 'Someone') + ' started a test payment for "' + listing.title + '". No real money has moved.', listingType, listingId);
+    // Also show it in the chat with the payee, so both sides see it.
+    await pool.query(
+      `INSERT INTO messages (sender_id, receiver_id, listing_type, listing_id, body)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [req.user.id, payeeId, listingType, listingId, 'Test payment intent: ' + amt.toLocaleString('en-US') + ' FCFA via ' + method + ' Money for "' + listing.title + '". This is a test — no real money has moved yet.']);
+    res.status(201).json(pay);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.get('/api/payments', auth, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT p.*, j.title AS job_title, h.title AS house_title,
+         pu.name AS payer_name, pe.name AS payee_name
+       FROM payments p
+       LEFT JOIN jobs j ON j.id = p.listing_id AND p.listing_type = 'job'
+       LEFT JOIN houses h ON h.id = p.listing_id AND p.listing_type = 'house'
+       JOIN users pu ON pu.id = p.payer_id JOIN users pe ON pe.id = p.payee_id
+       WHERE p.payer_id = $1 OR p.payee_id = $1 ORDER BY p.created_at DESC`,
+      [req.user.id]);
+    res.json({ items: rows });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.patch('/api/payments/:id', auth, async (req, res) => {
+  const { status } = req.body || {};
+  if (!['confirmed', 'cancelled'].includes(status)) return sendError(res, 400, 'Status must be confirmed or cancelled.');
+  try {
+    const cur = (await pool.query('SELECT * FROM payments WHERE id = $1', [req.params.id])).rows[0];
+    if (!cur) return sendError(res, 404, 'Payment not found.');
+    if (status === 'confirmed' && cur.payee_id !== req.user.id && !isOwner(req.user)) return sendError(res, 403, 'Only the person receiving the payment can confirm it was received.');
+    if (status === 'cancelled' && cur.payer_id !== req.user.id && cur.payee_id !== req.user.id && !isOwner(req.user)) return sendError(res, 403, 'Only the payer or payee can cancel this payment.');
+    if (cur.status !== 'pending') return sendError(res, 400, 'This payment is already ' + cur.status + '.');
+    const { rows } = await pool.query('UPDATE payments SET status = $1 WHERE id = $2 RETURNING *', [status, req.params.id]);
+    const otherId = status === 'confirmed' ? cur.payer_id : (cur.payer_id === req.user.id ? cur.payee_id : cur.payer_id);
+    await notify(otherId, 'payment', 'Test payment ' + status + ': ' + Number(cur.amount).toLocaleString('en-US') + ' FCFA via ' + cur.method, 'No real money has moved — this is a test flow.', cur.listing_type, cur.listing_id);
+    res.json(rows[0]);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// --- Saved searches / alerts -----------------------------------------------
+app.get('/api/saved-searches', auth, async (req, res) => {
+  try {
+    const saved = (await pool.query('SELECT * FROM saved_searches WHERE user_id = $1 ORDER BY created_at DESC', [req.user.id])).rows;
+    const [jobsRes, housesRes] = await Promise.all([
+      pool.query("SELECT * FROM jobs WHERE status <> 'taken' ORDER BY created_at DESC LIMIT 100"),
+      pool.query("SELECT * FROM houses WHERE status <> 'taken' ORDER BY created_at DESC LIMIT 100"),
+    ]);
+    const withCounts = saved.map((s) => {
+      const terms = askTerms(s.query || '');
+      const poolRows = s.listing_type === 'house' ? housesRes.rows : s.listing_type === 'job' ? jobsRes.rows : [...jobsRes.rows, ...housesRes.rows];
+      const matches = poolRows.filter((r) => {
+        if (s.city && String(r.city || '').toLowerCase() !== String(s.city).toLowerCase()) return false;
+        const price = Number(s.listing_type === 'house' || r.price_amount != null ? r.price_amount : r.pay_amount);
+        if (s.max_price != null && Number.isFinite(price) && price > Number(s.max_price)) return false;
+        return !terms.length || askScore(r, terms) > 0;
+      }).length;
+      return { ...s, match_count: matches };
+    });
+    res.json({ items: withCounts });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.post('/api/saved-searches', auth, async (req, res) => {
+  const { query, city, maxPrice, listingType } = req.body || {};
+  if (!query && !city) return sendError(res, 400, 'Save a search with a word or a city.');
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO saved_searches (user_id, query, city, max_price, listing_type) VALUES ($1,$2,$3,$4,$5) RETURNING *',
+      [req.user.id, query ? String(query).trim() : null, city ? String(city).trim() : null,
+       maxPrice ? Number(maxPrice) : null, ['job', 'house', 'both'].includes(listingType) ? listingType : 'both']);
+    res.status(201).json(rows[0]);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.delete('/api/saved-searches/:id', auth, async (req, res) => {
+  try {
+    const { rowCount } = await pool.query('DELETE FROM saved_searches WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+    if (!rowCount) return sendError(res, 404, 'Saved search not found.');
+    res.json({ deleted: true });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// --- Reports (flag a listing or a user for the owner admin) -----------------
+app.post('/api/reports', auth, async (req, res) => {
+  const { targetType, targetId, reason } = req.body || {};
+  if (!['listing', 'user'].includes(targetType) || !targetId || !reason) return sendError(res, 400, 'Say what you are reporting and why.');
+  try {
+    const { rows } = await pool.query(
+      'INSERT INTO reports (reporter_id, target_type, target_id, reason) VALUES ($1,$2,$3,$4) RETURNING *',
+      [req.user.id, targetType, targetId, String(reason).trim()]);
+    res.status(201).json(rows[0]);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
 // --- Founder admin ---------------------------------------------------------
 app.get('/api/admin/overview', auth, requireOwner, async (_req, res) => {
   try {
-    const [users, jobs, houses, applications, messages, ratings, contact] = await Promise.all([
-      pool.query('SELECT id, name, email, role, phone, city, created_at FROM users ORDER BY created_at DESC'),
+    const [users, jobs, houses, applications, messages, ratings, contact, reports, payments, resetRequests] = await Promise.all([
+      pool.query('SELECT id, name, email, role, phone, city, has_id_card, id_card_last4, created_at FROM users ORDER BY created_at DESC'),
       pool.query('SELECT * FROM jobs ORDER BY created_at DESC'),
       pool.query('SELECT * FROM houses ORDER BY created_at DESC'),
       pool.query('SELECT * FROM applications ORDER BY created_at DESC'),
       pool.query('SELECT * FROM messages ORDER BY created_at DESC'),
       pool.query('SELECT * FROM ratings ORDER BY created_at DESC'),
       pool.query('SELECT * FROM contact_messages ORDER BY created_at DESC'),
+      pool.query('SELECT * FROM reports ORDER BY created_at DESC'),
+      pool.query('SELECT * FROM payments ORDER BY created_at DESC'),
+      pool.query("SELECT prt.id, prt.created_at, prt.expires_at, u.id AS user_id, u.name, u.email FROM password_reset_tokens prt JOIN users u ON u.id = prt.user_id WHERE prt.used_at IS NULL AND prt.expires_at > now() ORDER BY prt.created_at DESC"),
     ]);
     res.json({
       users: users.rows, jobs: jobs.rows, houses: houses.rows,
       applications: applications.rows, messages: messages.rows,
       ratings: ratings.rows, contact_messages: contact.rows,
+      reports: reports.rows, payments: payments.rows,
+      reset_requests: resetRequests.rows,
     });
   } catch (e) { sendError(res, 500, e.message); }
 });
