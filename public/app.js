@@ -106,6 +106,11 @@ const state = {
   feedTotals: { job: 0, house: 0 },
   feedHasMore: { job: false, house: false },
   feedLoading: false,
+  feedLoadedOnce: false, // set after the first successful feed load
+  feedError: null,       // last feed load error, shown in plain words + retry
+  feedLoadingSince: 0,   // when the current feed load started (stale-lock guard)
+  currentView: 'landing', // dashboard view the user is on (saved for refresh)
+  currentTab: 'home',     // dashboard tab the user is on (saved for refresh)
   feedCategory: '',    // popular-tab filter: job category or house type
   nearOn: false,       // "Near me" toggle: sort nearest first
   nearLoc: null,       // { lat, lng } from browser geolocation (never sent to other users)
@@ -147,11 +152,23 @@ async function api(path, options) {
   if (!opts.isForm) headers['Content-Type'] = 'application/json';
   if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
 
-  const res = await fetch(path, {
-    method: opts.method || 'GET',
-    headers,
-    body: opts.isForm ? opts.body : (opts.body ? JSON.stringify(opts.body) : undefined),
-  });
+  // No request may hang forever: Render's free tier can take a while to
+  // wake up, but after 30 s the user gets a plain error + retry instead
+  // of a spinner that never ends (and a feedLoading flag stuck on).
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  let res;
+  try {
+    res = await fetch(path, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.isForm ? opts.body : (opts.body ? JSON.stringify(opts.body) : undefined),
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error(t('apiTimeout'));
+    throw e;
+  } finally { clearTimeout(timer); }
 
   // The API returns JSON; an empty body is treated as {}.
   const text = await res.text();
@@ -453,6 +470,8 @@ Object.assign(I18N.en, {
   feedShowing: 'Showing {n} of {total} {type}s — keep scrolling for more.',
   feedShowingAll: 'Showing all {n} {type}{s}.',
   feedLoadFail: 'Could not load listings: ',
+  apiTimeout: 'The server is taking too long to answer. Check your connection and try again.',
+  tryAgain: 'TRY AGAIN',
   feedEmptySearch: 'NO MATCHING {TYPE}S YET',
   feedEmptySearchSub: 'Try a different search — a job, a quarter, or a budget.',
   feedEmpty: 'NO {TYPE}S POSTED YET…',
@@ -795,6 +814,8 @@ Object.assign(I18N.fr, {
   feedShowing: 'Affichage de {n} sur {total} {type}s — continuez à défiler pour en voir plus.',
   feedShowingAll: 'Affichage des {n} {type}{s}.',
   feedLoadFail: 'Impossible de charger les annonces : ',
+  apiTimeout: 'Le serveur met trop de temps à répondre. Vérifiez votre connexion et réessayez.',
+  tryAgain: 'RÉESSAYER',
   feedEmptySearch: 'AUCUN(E) {TYPE} CORRESPONDANT(E) POUR L’INSTANT',
   feedEmptySearchSub: 'Essayez une autre recherche — un emploi, un quartier, ou un budget.',
   feedEmpty: 'AUCUN(E) {TYPE} PUBLIÉ(E) POUR L’INSTANT…',
@@ -1156,6 +1177,8 @@ Object.assign(I18N.pidgin, {
   feedShowing: 'E dey show {n} out of {total} {type}s — keep scroll for more.',
   feedShowingAll: 'E dey show all {n} {type}{s}.',
   feedLoadFail: 'E no fit load listing dem: ',
+  apiTimeout: 'Server dey take too long to answer. Check your connection and try again.',
+  tryAgain: 'TRY AGAIN',
   feedEmptySearch: 'NO {TYPE} MATCH YET',
   feedEmptySearchSub: 'Try different search — wok, quarter, or budget.',
   feedEmpty: 'NO {TYPE} POST YET…',
@@ -1404,7 +1427,39 @@ Object.assign(I18N.pidgin, {
 /* ---------- view switching (no page reloads) ---------- */
 
 const VIEWS = ['landing', 'auth', 'role', 'app', 'detail', 'userprofile', 'post', 'admin'];
+/* ---------- stay where you are after a refresh ---------- */
+// The dashboard view/tab, feed filter/mode and the Find Work / Find a
+// Home choice are saved in localStorage ('hw237_ui') on every navigation,
+// so a refresh returns the user to exactly where they were — never back
+// on the Find Work / Find a Home chooser, and never back on the landing
+// page while logged in. The login token already lives in 'hw237_token'.
+// The ONLY way back to the landing page is a deliberate tap (Menu →
+// "View Landing Page"); a refresh, reload or reopened tab is never a
+// reason to show it while a login token exists.
+function saveUiState() {
+  try {
+    localStorage.setItem('hw237_ui', JSON.stringify({
+      view: state.currentView || 'landing',
+      tab: state.currentTab || 'home',
+      feedFilter: state.feedFilter,
+      feedMode: state.feedMode,
+      roleChoice: state.roleChoice,
+    }));
+  } catch (_) { /* private mode — the page still works, it just won't remember */ }
+}
+function readUiState() {
+  try { return JSON.parse(localStorage.getItem('hw237_ui') || 'null') || {}; }
+  catch (_) { return {}; }
+}
+function clearDashboardParam() {
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.has('dashboard')) { u.searchParams.delete('dashboard'); window.history.replaceState(null, '', u.pathname + u.search + u.hash); }
+  } catch (_) { /* ignore */ }
+}
+
 function showView(name) {
+  state.currentView = name;
   VIEWS.forEach(v => {
     const el = $('#view-' + v);
     if (el) el.classList.toggle('hidden', v !== name);
@@ -1413,16 +1468,19 @@ function showView(name) {
   const onLanding = name === 'landing';
   $('#topnav').classList.toggle('hidden', !onLanding && !!state.user);
   window.scrollTo({ top: 0 });
+  saveUiState();
 }
 
 /** Switch the dashboard tab: home | profile | messages | menu. */
 function showTab(tab) {
+  state.currentTab = tab;
   ['home', 'profile', 'messages', 'menu'].forEach(t => {
     const panel = $('#tab-' + t);
     if (panel) panel.classList.toggle('hidden', t !== tab);
   });
   $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   updateDashTitle();
+  saveUiState();
   if (tab === 'home') { renderHome(); loadSavedSearches(); }
   if (tab === 'profile') loadProfileTab();
   if (tab === 'messages') loadConversations();
@@ -1571,7 +1629,12 @@ async function afterAuth(data, msg) {
   toast(msg);
 }
 
-/** GET /api/auth/me — who is logged in? */
+/** GET /api/auth/me — who is logged in?
+    Returns 'ok' | 'invalid' | 'offline'. Only a genuinely bad token
+    ('invalid') clears the login: a network failure or a server that is
+    still waking up ('offline') keeps the token, so a refresh never drops
+    a logged-in user back to the landing page just because the first
+    request did not get through. */
 async function loadMe() {
   try {
     const data = await api('/api/auth/me');
@@ -1582,12 +1645,22 @@ async function loadMe() {
       try { localStorage.setItem('hw237_lang', currentLang); } catch (_) {}
       applyI18n();
     }
+    updateAuthUI();
+    return 'ok';
   } catch (e) {
-    state.user = null;
-    state.token = null;
-    localStorage.removeItem('hw237_token');
+    // The server only rejects a token with "log in" wording (401:
+    // "Please log in first.", "Account not found…", "Session expired…").
+    // Anything else is the network/server, not the login — keep the token.
+    if (/log in|account not found|session expired/i.test(e.message || '')) {
+      state.user = null;
+      state.token = null;
+      localStorage.removeItem('hw237_token');
+      updateAuthUI();
+      return 'invalid';
+    }
+    updateAuthUI();
+    return 'offline';
   }
-  updateAuthUI();
 }
 
 function updateAuthUI() {
@@ -1616,6 +1689,7 @@ function logout() {
   state.user = null;
   state.saved.clear();
   localStorage.removeItem('hw237_token');
+  localStorage.removeItem('hw237_ui'); // forget where they were — they chose to leave
   updateAuthUI();
   showView('landing');
   loadStats();
@@ -1712,8 +1786,17 @@ async function toggleLike(type, id, btn) {
 /** Load one page of the feed. append=false replaces (new search/filter);
     append=true adds the next page (endless scroll / Load more). */
 async function loadFeedPage(append) {
-  if (state.feedLoading) return;
+  // A fetch that never settles used to leave feedLoading stuck on true
+  // forever, so every later load returned at the guard below and the feed
+  // stayed on "Loading listings…" for good. The api() timeout now settles
+  // every request, and a stale lock older than the timeout is cleared
+  // here as a second safety net — the feed can always try again.
+  if (state.feedLoading) {
+    if (Date.now() - (state.feedLoadingSince || 0) > 35000) state.feedLoading = false;
+    else return;
+  }
   state.feedLoading = true;
+  state.feedLoadingSince = Date.now();
   $('#feedLoading').classList.remove('hidden');
   const page = append ? state.feedPage + 1 : 0;
   try {
@@ -1729,13 +1812,22 @@ async function loadFeedPage(append) {
     state.feedTotals.house = typeof housesData.total === 'number' ? housesData.total : state.houses.length;
     state.feedHasMore.job = jobsData.hasMore === true;
     state.feedHasMore.house = housesData.hasMore === true;
+    state.feedLoadedOnce = true;
+    state.feedError = null;
   } catch (e) {
+    state.feedError = e.message;
     $('#feedStatus').textContent = t('feedLoadFail') + e.message;
   } finally {
     state.feedLoading = false;
     $('#feedLoading').classList.add('hidden');
   }
-  renderFeed();
+  // A render crash used to leave the "Loading listings…" text on screen
+  // with an empty feed and no way forward — say so in plain words instead.
+  try { renderFeed(); }
+  catch (e) {
+    state.feedError = e.message;
+    $('#feedStatus').textContent = t('feedLoadFail') + e.message;
+  }
 }
 
 /** One listing card, like the prototype: photo first, title, status badge,
@@ -1810,13 +1902,22 @@ function renderFeed() {
         ? '<p><strong>' + esc(t('feedEmptySearch', { TYPE: type.toUpperCase() })) + '</strong></p><p>' + esc(t('feedEmptySearchSub')) + '</p>'
         : '<p><strong>' + esc(t('feedEmpty', { TYPE: type.toUpperCase() })) + '</strong></p><p>' + esc(t('feedEmptySub')) + '</p>') +
       '</div>';
-    $('#feedStatus').textContent = '';
+    // A failed load is not an empty feed: say why, and offer a retry
+    // instead of leaving "Loading listings…" on screen forever.
+    if (state.feedError) {
+      $('#feedStatus').textContent = t('feedLoadFail') + state.feedError;
+      feed.insertAdjacentHTML('beforeend', '<p class="center"><button type="button" class="btn btn-primary" id="feedRetryBtn">' + esc(t('tryAgain')) + '</button></p>');
+      const rb = $('#feedRetryBtn');
+      if (rb) rb.addEventListener('click', () => loadFeed());
+    } else {
+      $('#feedStatus').textContent = '';
+    }
     $('#loadMoreBtn').classList.add('hidden');
   } else if (hasMore) {
-    $('#feedStatus').textContent = t('feedShowing', { n: list.length, total, type });
+    $('#feedStatus').textContent = t('feedShowing', { n: list.length, total, type }) + (state.feedError ? ' ' + t('feedLoadFail') + state.feedError : '');
     $('#loadMoreBtn').classList.remove('hidden');
   } else {
-    $('#feedStatus').textContent = t('feedShowingAll', { n: list.length, type, s: list.length === 1 ? '' : 's' });
+    $('#feedStatus').textContent = t('feedShowingAll', { n: list.length, type, s: list.length === 1 ? '' : 's' }) + (state.feedError ? ' ' + t('feedLoadFail') + state.feedError : '');
     $('#loadMoreBtn').classList.add('hidden');
   }
   // Popular tabs follow the Jobs/Houses pill.
@@ -1838,6 +1939,7 @@ function setFeedMode(mode) {
   $('#feedModeReel').classList.toggle('active', mode === 'reel');
   state.reelCount = 0;
   renderFeed();
+  saveUiState();
 }
 
 function reelCard(item, type) {
@@ -2067,6 +2169,9 @@ function renderHome() {
   $('#homeLandlord').classList.toggle('hidden', role !== 'landlord');
   if (role === 'seeker') {
     renderFeed();
+    // Tapping Home must never show a stale empty feed: if the feed has
+    // never loaded successfully, load it now.
+    if (!state.feedLoadedOnce && !state.feedLoading) loadFeed();
     loadPopular();
     renderSeekerApplicationsHome();
   } else if (role === 'employer') {
@@ -3494,6 +3599,10 @@ function init() {
       state.feedFilter = btn.dataset.roleChoice === 'home' ? 'house' : 'job';
       $$('[data-feed-filter]').forEach(c => c.classList.toggle('active', c.dataset.feedFilter === state.feedFilter));
       showView('app'); showTab('home'); loadFeed(); loadApplications();
+      // Remember the choice and drop ?dashboard=1 from the address bar,
+      // so a refresh never throws the user back on this chooser.
+      saveUiState();
+      clearDashboardParam();
     });
   });
 
@@ -3521,6 +3630,7 @@ function init() {
       state.feedCategory = '';
       loadFeed();
       loadPopular();
+      saveUiState();
     });
   });
   $('#loadMoreBtn').addEventListener('click', () => loadFeedPage(true));
@@ -3833,22 +3943,56 @@ function init() {
   document.querySelectorAll('[data-landing-tab]').forEach(btn => {
     btn.addEventListener('click', () => { landingTab = btn.getAttribute('data-landing-tab'); renderLandingPreview(); });
   });
+  // A login token exists: the user is logged in, so a refresh NEVER
+  // sends them back to the landing/welcome page, under any circumstance.
+  // Restore the dashboard at once from the saved place (tab, feed
+  // filter/mode) — even before /api/auth/me answers — then confirm the
+  // token. Only a genuinely invalid token ('invalid') sends them to the
+  // landing page; a network failure ('offline') keeps them on the
+  // dashboard and retries, because the login is still valid.
+  // The ONLY way back to the landing page is a deliberate tap
+  // (Menu → "View Landing Page").
   if (state.token) {
-    loadMe().then(() => {
-      if (!state.user) return;
-      // ?dashboard=1 — opened in a new tab after creating an account:
-      // seekers still pick Find Work / Find a Home first; employers and
-      // landlords go straight to their dashboard home.
-      if (new URLSearchParams(window.location.search).get('dashboard') === '1') {
-        if (state.user.role === 'seeker') {
-          $('#roleWelcome').textContent = t('welcomeTitle').replace(/!$/, '') + ', ' + (state.user.name || '').toUpperCase() + '!';
-          showView('role');
-        } else {
-          showView('app'); showTab('home'); loadFeed(); loadApplications();
-        }
+    const savedUi = readUiState();
+    const fromDashboardTab = new URLSearchParams(window.location.search).get('dashboard') === '1';
+    const restoreDashboard = (tab) => {
+      if (savedUi.feedFilter === 'job' || savedUi.feedFilter === 'house') {
+        state.feedFilter = savedUi.feedFilter;
+        $$('[data-feed-filter]').forEach(c => c.classList.toggle('active', c.dataset.feedFilter === state.feedFilter));
+      }
+      if (savedUi.roleChoice) state.roleChoice = savedUi.roleChoice;
+      showView('app');
+      showTab(['home', 'profile', 'messages', 'menu'].includes(tab) ? tab : 'home');
+      if (savedUi.feedMode === 'list' || savedUi.feedMode === 'reel') setFeedMode(savedUi.feedMode);
+      loadFeed(); loadApplications();
+    };
+    // First time after sign-up/log-in (?dashboard=1, seeker, no choice
+    // saved yet): the Find Work / Find a Home chooser, decided once
+    // loadMe confirms the role below. Until then the dashboard is
+    // already restored above, so the page never flashes the landing
+    // page while the token is checked.
+    restoreDashboard(savedUi.tab || 'home');
+    clearDashboardParam();
+    loadMe().then((status) => {
+      if (status === 'invalid') { showView('landing'); return; }
+      if (status === 'offline') {
+        // Still logged in — stay on the dashboard and try once more.
+        setTimeout(async () => {
+          const retry = await loadMe();
+          if (retry === 'ok') { restoreDashboard(readUiState().tab || state.currentTab || 'home'); }
+          else if (retry === 'invalid') showView('landing');
+        }, 8000);
         return;
       }
-      showView('app'); showTab('home'); loadFeed(); loadApplications();
+      // Token confirmed. Seekers who have never picked Find Work /
+      // Find a Home get the chooser once; everyone else (and seekers who
+      // already picked) stays on the dashboard they were restored to.
+      if (state.user && state.user.role === 'seeker' && !readUiState().roleChoice && fromDashboardTab) {
+        $('#roleWelcome').textContent = t('welcomeTitle').replace(/!$/, '') + ', ' + (state.user.name || '').toUpperCase() + '!';
+        showView('role');
+        return;
+      }
+      restoreDashboard(readUiState().tab || state.currentTab || 'home');
     });
   }
 

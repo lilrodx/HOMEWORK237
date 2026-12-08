@@ -1,5 +1,29 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Feed stuck on "Loading listings…" + refresh drops you back — FIXED locally, NOT live yet (parent handles the push)
+
+The founder reported on a voice call, twice, that posted jobs/houses never appear in his feed — it sticks on "Loading listings…" and never opens — and that every refresh throws him back to the Find Work / Find a Home chooser, then strictly: when logged in, a refresh must NEVER send him back to the landing/welcome page under any circumstance; the only way back is a deliberate tap (Menu → View Landing Page).
+
+**Root causes found (live evidence).** The server is innocent: live `/api/jobs` returns 200 with the 2 real jobs, `/api/houses` 200 (empty — nobody has posted a house yet), `/api/featured` 200, `/health` 200, and live `app.js` is byte-identical to the local port. The bug is client-side, three ways:
+1. `api()` had NO timeout. Render's free tier sleeps after 15 min idle and can take a long time to wake; the first fetch hung, the feed showed "Loading listings…" and there was no error and no retry.
+2. `loadFeedPage()` had a `state.feedLoading` guard with no expiry: one hung fetch left the flag stuck on `true` forever, so every later load returned at the guard and the feed could never recover — permanently stuck on "Loading listings…".
+3. Refresh: after log-in/sign-up the new tab sits on `/?dashboard=1`, and boot always showed seekers the Find Work / Find a Home chooser when that param was present — the param was never stripped, so EVERY refresh re-showed the chooser and `loadFeed()` never ran. Separately, boot only restored the dashboard after `loadMe()` succeeded, and `loadMe()` wiped the token on ANY error — so a network blip or a sleeping server on refresh dropped a logged-in user back to the landing page.
+
+**Fixes (`public/app.js` only, plus 3 new test checks).**
+- `api()`: 30 s AbortController timeout; on timeout it throws a plain-words error (`apiTimeout`, EN/FR/Pidgin).
+- `loadFeedPage()`: stale-lock guard — a `feedLoading` older than 35 s is cleared and the load retried; `feedLoadedOnce`/`feedError` tracked; a render crash is caught and shown in plain words instead of leaving "Loading listings…" on screen.
+- `renderFeed()`: a failed load shows the plain error plus a TRY AGAIN button (`#feedRetryBtn` → `loadFeed()`); a failed later page keeps the listings and appends the error to the status line.
+- `renderHome()` (seeker): tapping Home reloads the feed if it never loaded successfully.
+- Refresh persistence: `saveUiState()`/`readUiState()` save view/tab/feed filter/mode/role choice to `localStorage` (`hw237_ui`) on every navigation (showView/showTab/role choice/feed pills/setFeedMode); `clearDashboardParam()` strips `?dashboard=1` once the choice is made; logout forgets the saved place.
+- Strict refresh rule: boot restores the dashboard AT ONCE from the saved place (before `/api/auth/me` answers), then confirms the token. `loadMe()` now returns `'ok' | 'invalid' | 'offline'` — only a genuinely bad token (`invalid`: the server's "log in" 401 wording) clears the login and shows the landing page; a network failure (`offline`) keeps the token, stays on the dashboard, and retries once after 8 s. First-time seekers (`?dashboard=1`, no saved choice) still get the chooser once.
+- New i18n keys EN/FR/Pidgin: `apiTimeout`, `tryAgain`.
+
+**Verification done here.** `node --check` clean; `npm test` **173 passed, 0 failed** (was 170; +3 new checks). Local end-to-end smoke test against a freshly booted server: registered an employer and a landlord, posted a job ("Plumber needed in Akwa") and a house ("2-bedroom flat in Bastos"), then `GET /api/jobs` → 1 item, `GET /api/houses` → 1 item, `GET /api/featured` → 1 job + 1 house — the posted-listings data path works.
+
+**NOT live yet — parent action required.** No git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push `public/app.js` and `test/e2e.js` to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route, as in all previous passes) and wait for the Render redeploy. No binary files changed, so no browser upload is needed. **Live verification still needed after the deploy, in a real browser:** (a) log in as a seeker, confirm the 2 live jobs show in the feed (post a house too and confirm it appears); (b) go to Messages/Profile, refresh, confirm the page stays on that dashboard tab and never shows the landing page or the chooser; (c) with the server asleep, open the feed and confirm it either loads or shows a plain error + TRY AGAIN within ~30 s, never an endless "Loading listings…". Note: live `/api/houses` is currently empty because nobody has posted a house yet — the feed will only show houses once one is posted.
+
+**One product note for the parent (not changed):** employers/landlords never see the public feed on their Home tab by design — `renderHome()` shows them only their own posts ("JOBS YOU POSTED" / "HOUSES YOU LISTED") plus applications. If the founder was checking the feed from an employer/landlord account, that is why he saw no other people's listings. Worth confirming which role account he uses; changing that is a product decision, not part of this fix.
+
 ## Founder photo added to the About section (2026-12-08, local — not pushed; parent handles the push)
 
 The founder finally sent his picture, so the empty About space is filled. Source: `workspace/user/media_library/image/meee.jpeg` (1440×2560, black leather jacket, white shirt and tie, by a wooden door). Cropped to focus on him — crop box (260,1020)–(1180,2380), 920×1360 — ceiling and light switch cut out, same crop style as the portfolio photo; verified by viewing the crop. Saved as `public/images/founder.jpg` (132 KB, real JPEG).
