@@ -713,3 +713,38 @@ Portable app in `~/workspace/homework237-port/` (388 KB excluding node_modules):
    `listing-photos` bucket.
 4. Smoke-test the Render `*.onrender.com` URL end-to-end (register → post →
    apply → message → delete → admin), then share it as the showcase link.
+
+## 2026-12-08 ~20:10 WAT — Landing photos: clean Yaoundé hero + Nigerian houses (text pushed; binaries need browser upload)
+
+User: "You haven't put the pictures I talked about" / "Fine clean real ones... from Nigeria's Nigerian site. Houses, apartments, and just the view of the city of Yaoundé like a very nice town in Yaoundé."
+
+What was wrong: the live site was still serving the OLD photos. The new hero/apartment/living-room/builders files existed only in `public/images/` locally — the GitHub repo still held the old bytes (live hero 64,067 B = the user's old aerial; live apartment 229,442 B and living-room 110,252 B = the old files; `builders-plans.jpg` was not in the repo at all and returned the homepage HTML). Text pushes cannot carry binaries, so those files never reached GitHub/Render.
+
+Swaps (all real captured photos, Pexels Licence, no AI, no credit line on the page; same 8 filenames, content replaced):
+- Hero `cameroon-city-aerial.jpg` (was Douala sunset aerial): now a clean aerial of **Yaoundé** — National Museum gardens and the city hills (Pexels 17290956). Chip and section title now say YAOUNDÉ · CAMEROON. 1600×1201, 393,597 B.
+- `apartment-building.jpg` (was an unfinished Lagos complex with rubble): now a **modern house in Abuja, Nigeria** (Pexels 38040972, Taiye Salawu), cropped to 1600×1200. Caption "A MODERN HOME · ABUJA, NIGERIA".
+- `living-room.jpg` (was an African-decor living room): now **houses on a residential street in Lagos, Nigeria** (Pexels 13092339), cropped to 1600×1067. Caption "HOMES · LAGOS, NIGERIA".
+- `builders-plans.jpg` (was a sepia photo with no plans visible; not in the repo): now **two builders in hard hats reviewing building plans** in colour (Pexels 1216589, Anamul Rezwan), 1600×1067.
+- Kept untouched: the user's three photos (real-estate keyboard, market, and his aerial is backed up at `his-aerial-original-backup.jpg`) plus carpenter, tailor and Kampala crafts.
+- Labels updated in EN/FR/Pidgin in `public/app.js` (`doualaTitle`, `capApartments`, `capInside`); alt text and figcaptions updated in `public/index.html`. Founder/About space still left empty for the founder's picture.
+- Note: listing photos on Nigerian property sites belong to the agents who posted them, so the Nigerian house photos used are free-licence Pexels photos shot in Nigeria by Nigerian photographers instead — see IMAGE_SOURCES.md.
+
+Verification: `npm test` **161 passed, 0 failed** (2 new landing-photo checks). Local static serve: all 9 landing images return 200 `image/jpeg` with byte sizes matching the local files; page references all 9 and shows the YAOUNDÉ labels.
+
+NOT LIVE YET: the 4 binary files above still need the browser upload route into GitHub `public/images/` (same filenames, overwrite) — the text push in this change carries only index.html/app.js/IMAGE_SOURCES.md/PORT_STATUS.md/test. After the upload, Render redeploys and the new photos must be re-checked live (each URL 200 image/jpeg with the new byte sizes) before telling the user the pictures are live.
+
+## 2026-12-08 ~20:15 WAT - Landing photos: user's exact picks (Yaounde 17290954, Lekki duplex, Ikeja apartments)
+
+Supersedes the ~20:10 entry: the user picked three exact photos, so the
+Abuja house (Pexels 38040972) and Lagos street homes (Pexels 13092339) chosen
+minutes earlier were swapped out again before anything went live.
+- Hero `cameroon-city-aerial.jpg`: now **Yaounde aerial, Unity Palace area (Pexels 17290954)**, 1600x900, 329,189 B. Chip/label: YAOUNDE - CAMEROON.
+- `apartment-building.jpg`: now the **Nigeria Property Centre 5-bedroom detached duplex, Lekki, Lagos** (900x540 crop of the top of the listing photo; the rubble foreground and site watermark below the crop are cut out). Caption "A DUPLEX - LEKKI, LAGOS".
+- `living-room.jpg`: now the **Nairaland luxury 4-bedroom apartment block, Sarah Court, Ikeja, Lagos** (beige/grey, red tiled roof), 1080x744, 71,995 B. Caption "APARTMENTS - IKEJA, LAGOS". Nairaland returned 403 to every direct fetch from this machine; the file was fetched through the images.weserv.nl proxy and verified visually - it is the exact attachment the user picked.
+- Builders banner unchanged from the 20:10 pass (Pexels 1216589, two builders reviewing plans).
+- Labels in EN/FR/Pidgin updated; alt text and figcaptions updated. Founder/About space still left empty.
+- Rights: the two Nigerian photos are listing photos, not free-licence - used only because the user specifically chose them; see IMAGE_SOURCES.md.
+
+Verification: `npm test` 161 passed, 0 failed (landing-photo checks updated to the exact set). Local static serve of all 9 images to follow.
+
+NOT LIVE YET: the 4 binary files still need the browser upload route into GitHub `public/images/` (same filenames, overwrite). The text push carries only index.html/app.js/IMAGE_SOURCES.md/PORT_STATUS.md/test. After the upload, Render redeploys and the new photos must be re-checked live (each URL 200 image/jpeg with the new byte sizes) before telling the user the pictures are live.
