@@ -1,0 +1,27 @@
+# Render blueprint for HomeWork237 (template — use after the portable port exists)
+# The database is Supabase (external), NOT Render free Postgres:
+# Render free Postgres expires after 30 days, so do not add a Render database here.
+services:
+  - type: web
+    name: homework237
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OWNER_EMAIL
+        value: marcrodneyxx@gmail.com
+      - key: APP_URL
+        sync: false

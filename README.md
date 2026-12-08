@@ -1,44 +1,75 @@
-# HomeWork237
+# HomeWork237 — portable build (Render + Supabase)
 
-Find work · Find a home · Cameroon.
+Find work and find a home in Cameroon, in one place, at a fair price, without
+being cheated. Founder: Marc Rodney, first-year software student at
+Saint Louis University Institute. Pilot city: Douala.
 
-HomeWork237 helps young Cameroonians find paid work and find a real home — in one place, at a fair price, without being cheated.
+This is the portable port of the HomeWork237 app that lived in Muse. It is a
+single Node service: an Express JSON API + a static single-page frontend.
+It runs on **Render (free web service)** with **Supabase Free** for Postgres
+and photo storage.
 
-> "I'm Marc Rodney, a first-year software student at Saint Louis University Institute, and I built HomeWork237 so no young person gets cheated out of a job or a home."
+## What it does
 
-## What is in this repository
+- Landing page (Home / About / Contact) with the founder story and live stats
+- Sign-up / login with email + password, three roles: seeker, employer, landlord
+  (Google and Facebook sign-in are not available yet — the sign-up screen says so)
+- Three dashboards, each with Home / Profile / Messages / Menu tabs
+- Search + "Ask HomeWork" helper (simple keyword helper in English, French and
+  Pidgin — labelled honestly in the app, not a real AI model)
+- Employers post jobs and landlords post houses, with photos from the gallery
+- Available → Reserved → Taken, with taken listings hidden from the feed
+- Requirements & Conditions on every listing (ID card and clean-record checks)
+- Applications, ratings/reviews, saved listings, messages
+- Delete anything posted or sent by mistake (with confirmation first)
+- Founder admin for marcrodneyxx@gmail.com, with CSV/JSON download
+- Light and dark themes, Cameroon colours used sparingly
 
-`index.html` is a **static showcase copy** of the current HomeWork237 website. It mirrors the live site:
+## Run it locally
 
-- The landing page (Home / About / Contact) with the founder story and a live-looking feed
-- Login and sign-up with the three account types: job seeker, employer, landlord
-- The three dashboards — job seeker, employer, landlord — each with Home, Profile, Messages and Menu tabs
-- Light and dark themes, with just a touch of the Cameroon flag colours (green, red, yellow)
-- The official logo: two hands holding a house, with a briefcase in the centre
-- Posting jobs and houses with a photo from your gallery, status **Available → Reserved → Taken**
-- Requirements & Conditions on every job (national ID card and clean-record checks), profiles with ratings and reviews
-- Edit and delete features: delete your own posts, withdraw an application, delete a message you sent, remove saved listings, delete or replace a post's photo — every delete asks for confirmation first
-- The founder admin view (sign in with the founder account) with every table, CSV downloads, a full JSON export, and delete buttons
+```bash
+npm install
+cp .env.example .env   # then fill in your Supabase values
+npm run seed           # optional: a few clearly-labelled SAMPLE listings
+npm start              # serves the app on http://localhost:10000
+```
 
-## Honest status
+## Deploy to Render + Supabase (free tiers)
 
-**The fully functional version of HomeWork237 — real accounts, a real database, saved posts, photos and messages — lives in Muse for now.** That is the version people actually use.
+1. **Supabase** (the user creates this): create a free project called
+   `homework237` at supabase.com. In the Supabase SQL editor, run
+   `db/schema.sql`. In Storage, create a public bucket called
+   `listing-photos`. Copy the project URL, anon key and service-role key.
+2. **Render** (the user creates this): sign in with GitHub, create a new
+   Web Service from this repo, using `render.yaml` (or set the build command
+   to `npm install` and the start command to `npm start`).
+3. **Environment variables on Render** (from `.env.example`):
+   `DATABASE_URL` (Supabase pooled connection string, port 6543),
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
+   `SUPABASE_STORAGE_BUCKET=listing-photos`, `JWT_SECRET` (Render can
+   generate one), `OWNER_EMAIL=marcrodneyxx@gmail.com`, `APP_URL` (the
+   Render URL, e.g. `https://homework237.onrender.com`).
+4. Open the Render URL and smoke-test: register → post a job with a photo →
+   apply → message → delete the post → open the admin view as the founder.
 
-This GitHub copy is for **showcasing the project and keeping the code**. In this static copy:
+**Free-tier notes:** Render free sleeps after 15 minutes idle (first visit
+takes about a minute to wake). Supabase Free pauses after 1 week of
+inactivity. Photos need the Supabase keys — without them, uploads fall back
+to a local `uploads/` folder, which does not survive on Render's free disk,
+so set the Supabase keys before sharing the link.
 
-- The listings you see are **examples**, not real posts.
-- Anything you do here (sign up, post, delete) is saved **only in your own browser** (localStorage) — there is no server and no database behind this file, and nobody else can see it.
-- Phone numbers, prices and names in the examples are illustrative.
+## What is NOT in this build yet
 
-## What comes next
+- Google/Facebook sign-in (needs a Google Cloud OAuth client — free, but it
+  needs the founder's Google account)
+- MTN / Orange Money payments (needs a payment aggregator / operator agreement)
+- A custom domain (about $10–15/year, only with the founder's say-so)
 
-- Public hosting with the real database behind it, so anyone can open HomeWork237 from a link
-- A domain name
-- Google sign-in (the live MVP uses email + password accounts)
-- Then a mobile app
+## Files
 
-## How to view the showcase
-
-Open `index.html` in any browser, or serve this folder with any static host (for example GitHub Pages).
-
-Tip: to preview the founder admin view in this showcase, create an account or log in with the founder email `marcrodneyxx@gmail.com` — the Menu tab then shows **Founder admin — all data**.
+- `server/index.js` — the API (all 29 actions from the original app)
+- `server/db.js` — Postgres pool + photo storage (Supabase or local fallback)
+- `server/seed.js` — SAMPLE listings for the showcase
+- `db/schema.sql` — Postgres schema (same file to run in Supabase)
+- `public/` — the frontend (index.html, styles.css, app.js, logo.webp)
+- `render.yaml` — Render blueprint (web service only; the database is Supabase)

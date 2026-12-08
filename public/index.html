@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HomeWork237 — Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
+  <title>HomeWork237 — Find Work. Find a Home.</title>
+  <link rel="icon" type="image/webp" href="logo.webp">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- ============ TOP NAV (landing + logged-in header) ============ -->
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#" data-nav="landing" aria-label="HomeWork237 home">
+      <img src="logo.webp" alt="HomeWork237 logo — two hands holding a house with a briefcase" class="brand-logo">
+      <span class="brand-name">HOMEWORK<span class="brand-237">237</span></span>
+    </a>
+    <button class="icon-btn nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="topnav" aria-label="Open menu">☰</button>
+    <nav class="topnav" id="topnav" aria-label="Main navigation">
+      <a href="#" data-nav="landing">HOME</a>
+      <a href="#" data-nav="about">ABOUT</a>
+      <a href="#" data-nav="contact">CONTACT</a>
+    </nav>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="themeToggleTop" type="button" aria-label="Toggle light / dark theme">🌙</button>
+      <span id="authButtons">
+        <button class="btn btn-ghost" type="button" data-nav="login">LOG IN</button>
+        <button class="btn btn-primary" type="button" data-nav="register">CREATE ACCOUNT</button>
+      </span>
+      <span id="userChip" class="user-chip hidden"></span>
+    </div>
+  </header>
+  <!-- thin Cameroon flag accent: green / red / yellow, used sparingly -->
+  <div class="flag-strip" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <main id="app">
+    <!-- ================= 1. LANDING PAGE ================= -->
+    <section id="view-landing" class="view">
+      <div class="hero reveal">
+        <div class="hero-text">
+          <p class="eyebrow">DOUALA · CAMEROON · PILOT CITY</p>
+          <h1>FIND WORK.<br>FIND A HOME.<br><span class="hero-accent">WITHOUT BEING CHEATED.</span></h1>
+          <p class="hero-sub">A Cameroon where a young person can find work and find a home — in one place, at a fair price, without being cheated.</p>
+          <div class="hero-cta">
+            <button class="btn btn-primary btn-lg" type="button" data-nav="register">GET STARTED — IT'S FREE</button>
+            <button class="btn btn-outline btn-lg" type="button" data-nav="login">LOG IN</button>
+          </div>
+          <p class="hero-note">Jobs and houses, with real photos, real prices and real ratings. Payments by MTN / Orange Money are coming later.</p>
+        </div>
+        <div class="hero-art">
+          <img src="logo.webp" alt="HomeWork237 logo — two hands holding a house with a briefcase in the centre" class="hero-logo">
+        </div>
+      </div>
+
+      <!-- live stats from GET /api/stats -->
+      <div class="stats reveal" id="statsRow" aria-live="polite">
+        <div class="stat"><strong id="statJobs">—</strong><span>JOBS LISTED</span></div>
+        <div class="stat"><strong id="statHouses">—</strong><span>HOUSES LISTED</span></div>
+        <div class="stat"><strong id="statUsers">—</strong><span>USERS</span></div>
+        <div class="stat"><strong id="statApps">—</strong><span>APPLICATIONS</span></div>
+      </div>
+      <p class="stats-note" id="statsNote">Live numbers from HomeWork237.</p>
+
+      <!-- the problem -->
+      <div class="section reveal" id="about">
+        <h2>THE PROBLEM</h2>
+        <p class="section-lead">Young people in Cameroon struggle to find jobs and houses — and too often get scammed by agents who just want their money.</p>
+        <div class="cards-3">
+          <article class="card"><h3>FAKE LISTINGS</h3><p>Photos that are not real, houses that do not exist, jobs that never pay.</p></article>
+          <article class="card"><h3>UNFAIR PRICES</h3><p>No clear price, no comparison — so the person who knows least pays most.</p></article>
+          <article class="card"><h3>NO ACCOUNTABILITY</h3><p>Once an agent takes your money, there is no rating, no record, no way back.</p></article>
+        </div>
+      </div>
+
+      <!-- how it answers -->
+      <div class="section reveal">
+        <h2>HOW HOMEWORK237 ANSWERS</h2>
+        <div class="cards-3">
+          <article class="card"><h3>REAL PHOTOS</h3><p>Every job and house shows its real photo first — before anything else.</p></article>
+          <article class="card"><h3>FAIR PRICES</h3><p>Pay and rent are shown in FCFA, upfront, so you can compare before you apply.</p></article>
+          <article class="card"><h3>RATINGS &amp; REVIEWS</h3><p>Workers, employers and landlords build a reputation from real jobs and tenancies.</p></article>
+          <article class="card"><h3>REAL-TIME AVAILABILITY</h3><p>Available → Reserved → Taken. Taken listings disappear from the feed.</p></article>
+          <article class="card"><h3>VERIFICATION</h3><p>Job posts include ID-card and clean-record checks, so everyone knows what is required.</p></article>
+          <article class="card"><h3>PAYMENTS COMING</h3><p>MTN / Orange Money payment is planned for a later step — we do not fake a payment flow today.</p></article>
+        </div>
+      </div>
+
+      <!-- how it works -->
+      <div class="section reveal">
+        <h2>HOW IT WORKS</h2>
+        <ol class="steps">
+          <li><strong>1 · CREATE AN ACCOUNT</strong><span>Sign up with your email and password, then pick your role: seeker, employer or landlord.</span></li>
+          <li><strong>2 · FIND WORK OR FIND A HOME</strong><span>Browse the feed near you in Douala, search, save what you like, and ask the HomeWork helper.</span></li>
+          <li><strong>3 · APPLY &amp; MESSAGE</strong><span>Apply to a job or message the owner of a house. Your phone number stays private.</span></li>
+          <li><strong>4 · RATE EACH OTHER</strong><span>After a job or a tenancy, leave a rating — good reputations are how trust grows.</span></li>
+        </ol>
+      </div>
+
+      <!-- founder story -->
+      <div class="section founder reveal">
+        <img src="logo.webp" alt="HomeWork237 logo" class="founder-logo">
+        <div>
+          <h2>THE FOUNDER</h2>
+          <blockquote>“I'm Marc Rodney, a first-year software student at Saint Louis University Institute, and I built HomeWork237 so no young person should be cheated out of a job or a home.”</blockquote>
+          <p>Marc Rodney is a first-year software engineering student at Saint Louis University Institute. He built HomeWork237 because youth in Cameroon face difficulties finding jobs and houses and get scammed by agents who just want their money — while this app is reliable for finding a job and a house. The pilot city is Douala.</p>
+        </div>
+      </div>
+
+      <!-- contact -->
+      <div class="section reveal" id="contact">
+        <h2>CONTACT US</h2>
+        <p class="section-lead">Questions, feedback, or want to help build HomeWork237? Send us a message.</p>
+        <form id="contactForm" class="form narrow">
+          <label>YOUR NAME <input type="text" name="name" required autocomplete="name"></label>
+          <label>YOUR EMAIL <input type="email" name="email" required autocomplete="email"></label>
+          <label>YOUR MESSAGE <textarea name="message" rows="4" required></textarea></label>
+          <button class="btn btn-primary" type="submit">SEND MESSAGE</button>
+          <p class="form-msg" id="contactMsg" role="status"></p>
+        </form>
+      </div>
+
+      <footer class="footer">
+        <img src="logo.webp" alt="HomeWork237 logo" class="footer-logo">
+        <p><strong>HOMEWORK237</strong> — Find work. Find a home. Without being cheated.</p>
+        <p class="dim">Pilot city: Douala, Cameroon · Founded by Marc Rodney · Payments by MTN / Orange Money coming later.</p>
+        <p class="dim" id="healthLine">Checking server status…</p>
+      </footer>
+    </section>
+
+    <!-- ================= 2. AUTH ================= -->
+    <section id="view-auth" class="view hidden">
+      <div class="auth-wrap">
+        <img src="logo.webp" alt="HomeWork237 logo" class="auth-logo">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" id="tabLogin" class="auth-tab active" data-auth-tab="login">LOG IN</button>
+          <button type="button" id="tabRegister" class="auth-tab" data-auth-tab="register">CREATE ACCOUNT</button>
+        </div>
+
+        <form id="loginForm" class="form">
+          <label>EMAIL <input type="email" name="email" required autocomplete="email"></label>
+          <label>PASSWORD <input type="password" name="password" required autocomplete="current-password"></label>
+          <button class="btn btn-primary btn-block" type="submit">LOG IN</button>
+          <p class="form-msg" id="loginMsg" role="status"></p>
+        </form>
+
+        <form id="registerForm" class="form hidden">
+          <label>FULL NAME <input type="text" name="name" required autocomplete="name"></label>
+          <label>EMAIL <input type="email" name="email" required autocomplete="email"></label>
+          <label>PASSWORD <input type="password" name="password" required minlength="6" autocomplete="new-password"></label>
+          <label>PHONE <input type="tel" name="phone" autocomplete="tel" placeholder="e.g. 6XX XXX XXX"></label>
+          <label>CITY <input type="text" name="city" value="Douala" autocomplete="address-level2"></label>
+          <fieldset class="role-pick">
+            <legend>I AM A…</legend>
+            <label class="radio"><input type="radio" name="role" value="seeker" checked> SEEKER <span>looking for work / a home</span></label>
+            <label class="radio"><input type="radio" name="role" value="employer"> EMPLOYER <span>hiring people</span></label>
+            <label class="radio"><input type="radio" name="role" value="landlord"> LANDLORD / AGENT <span>offering houses</span></label>
+          </fieldset>
+          <p class="notice">Google and Facebook sign-in are not available yet — accounts are email + password for now.</p>
+          <button class="btn btn-primary btn-block" type="submit">CREATE ACCOUNT</button>
+          <p class="form-msg" id="registerMsg" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= 3. ROLE CHOICE ================= -->
+    <section id="view-role" class="view hidden">
+      <div class="role-wrap">
+        <img src="logo.webp" alt="HomeWork237 logo" class="auth-logo">
+        <h2 id="roleWelcome">WELCOME!</h2>
+        <p class="section-lead">What are you looking for today?</p>
+        <div class="role-cards">
+          <button type="button" class="role-card" data-role-choice="work">
+            <span class="role-emoji" aria-hidden="true">💼</span>
+            <strong>FIND WORK</strong><span>Browse jobs near you</span>
+          </button>
+          <button type="button" class="role-card" data-role-choice="home">
+            <span class="role-emoji" aria-hidden="true">🏠</span>
+            <strong>FIND A HOME</strong><span>Browse houses near you</span>
+          </button>
+        </div>
+        <p class="dim">You can switch between jobs and houses any time from the feed.</p>
+      </div>
+    </section>
+
+    <!-- ================= 4. DASHBOARD ================= -->
+    <section id="view-app" class="view hidden">
+      <div class="dash-head">
+        <h2 id="dashTitle">HOME</h2>
+        <p class="dim" id="dashSub"></p>
+      </div>
+
+      <!-- HOME tab -->
+      <div id="tab-home" class="tab-panel">
+        <div class="search-row">
+          <input type="search" id="searchInput" placeholder="Search jobs or houses — try “plumber in Douala”…"
+            aria-label="Search jobs or houses">
+          <button class="btn btn-primary" type="button" id="searchBtn">SEARCH</button>
+        </div>
+        <div class="feed-filter" role="group" aria-label="Filter feed">
+          <button type="button" class="chip active" data-feed-filter="all">ALL</button>
+          <button type="button" class="chip" data-feed-filter="job">JOBS</button>
+          <button type="button" class="chip" data-feed-filter="house">HOUSES</button>
+        </div>
+
+        <!-- Ask HomeWork helper: simple keyword helper, NOT a real AI model -->
+        <div class="ask-box">
+          <h3>ASK HOMEWORK <span class="helper-tag">SIMPLE HELPER — NOT A REAL AI MODEL</span></h3>
+          <p class="dim">Ask in English, French or Pidgin — e.g. “plumber in Douala”, “room under 50000 in Bonaberi”, “how do I apply?”</p>
+          <div class="ask-row">
+            <input type="text" id="askInput" placeholder="Ask about jobs or houses…" aria-label="Ask HomeWork">
+            <button class="btn btn-outline" type="button" id="askBtn">ASK</button>
+          </div>
+          <div id="askAnswer" class="ask-answer" role="status"></div>
+        </div>
+
+        <div id="ownerPostBar" class="owner-bar hidden">
+          <button class="btn btn-primary" type="button" id="newPostBtn">+ POST A NEW LISTING</button>
+          <p class="dim" id="ownerPostNote"></p>
+        </div>
+
+        <div id="employerApps" class="hidden">
+          <h3>APPLICATIONS RECEIVED</h3>
+          <div id="employerAppsList"></div>
+        </div>
+
+        <div id="feed" class="feed" aria-live="polite"></div>
+        <p class="dim center" id="feedStatus">Loading listings…</p>
+        <button class="btn btn-outline btn-block hidden" type="button" id="loadMoreBtn">LOAD MORE</button>
+      </div>
+
+      <!-- PROFILE tab -->
+      <div id="tab-profile" class="tab-panel hidden">
+        <div class="profile-card" id="profileCard"></div>
+        <form id="profileForm" class="form">
+          <h3>EDIT MY PROFILE</h3>
+          <label>FULL NAME <input type="text" name="name" id="pfName"></label>
+          <label>PHONE <input type="tel" name="phone" id="pfPhone"></label>
+          <label>CITY <input type="text" name="city" id="pfCity"></label>
+          <label>BIO <textarea name="bio" id="pfBio" rows="3" placeholder="Tell people a little about yourself…"></textarea></label>
+          <button class="btn btn-primary" type="submit">SAVE PROFILE</button>
+          <p class="form-msg" id="profileMsg" role="status"></p>
+        </form>
+        <div id="seekerAppsWrap" class="hidden">
+          <h3>MY APPLICATIONS</h3>
+          <div id="seekerAppsList"></div>
+        </div>
+        <div>
+          <h3>SAVED LISTINGS</h3>
+          <div id="savedList" class="feed"></div>
+        </div>
+      </div>
+
+      <!-- MESSAGES tab -->
+      <div id="tab-messages" class="tab-panel hidden">
+        <h3>MESSAGES</h3>
+        <p class="dim">Your phone number is never shown to other users. Messages are between you and the other person only.</p>
+        <form id="messageForm" class="form">
+          <label>START A MESSAGE — RECIPIENT USER ID <input type="text" id="msgReceiverId" placeholder="Paste the user ID from a listing owner"></label>
+          <label>MESSAGE <textarea id="msgBody" rows="3" required placeholder="Hello, I'm interested in your listing…"></textarea></label>
+          <button class="btn btn-primary" type="submit">SEND MESSAGE</button>
+          <p class="form-msg" id="messageMsg" role="status"></p>
+        </form>
+        <div id="messagesList"></div>
+      </div>
+
+      <!-- MENU / SETTINGS tab -->
+      <div id="tab-menu" class="tab-panel hidden">
+        <h3>MENU / SETTINGS</h3>
+        <div class="menu-list">
+          <div class="menu-row"><span>THEME</span><button class="btn btn-outline" type="button" id="themeToggleMenu">SWITCH TO DARK</button></div>
+          <div class="menu-row"><span>MY ROLE</span><strong id="menuRole">—</strong></div>
+          <div class="menu-row"><span>SIGNED IN AS</span><strong id="menuEmail">—</strong></div>
+          <div class="menu-row hidden" id="adminRow"><span>OWNER ADMIN</span><button class="btn btn-primary" type="button" data-nav="admin">OPEN ADMIN</button></div>
+          <div class="menu-row"><span>ACCOUNT</span><button class="btn btn-danger" type="button" id="logoutBtn">LOG OUT</button></div>
+        </div>
+        <p class="dim">HomeWork237 — pilot city Douala. Payments by MTN / Orange Money are coming later.</p>
+      </div>
+
+      <!-- bottom tab bar (mobile-first, also shown on desktop) -->
+      <nav class="tabbar" aria-label="Dashboard tabs">
+        <button type="button" class="tab-btn active" data-tab="home">🏠<span>HOME</span></button>
+        <button type="button" class="tab-btn" data-tab="profile">👤<span>PROFILE</span></button>
+        <button type="button" class="tab-btn" data-tab="messages">💬<span>MESSAGES</span></button>
+        <button type="button" class="tab-btn" data-tab="menu">☰<span>MENU</span></button>
+      </nav>
+    </section>
+
+    <!-- ================= 5. POST DETAIL ================= -->
+    <section id="view-detail" class="view hidden">
+      <button class="btn btn-ghost" type="button" data-nav="app">← BACK TO FEED</button>
+      <article id="detailBody" class="detail"></article>
+    </section>
+
+    <!-- ================= 6. POST / EDIT FORM ================= -->
+    <section id="view-post" class="view hidden">
+      <button class="btn btn-ghost" type="button" data-nav="app">← BACK</button>
+      <h2 id="postFormTitle">POST A JOB</h2>
+      <form id="postForm" class="form" enctype="multipart/form-data">
+        <input type="hidden" id="postKind" value="job">
+        <input type="hidden" id="postEditId" value="">
+        <label>PHOTO (FROM GALLERY) <input type="file" id="postPhoto" name="photo" accept="image/*"></label>
+        <div id="photoPreviewWrap" class="hidden">
+          <img id="photoPreview" alt="Current listing photo" class="photo-preview">
+          <label class="check"><input type="checkbox" id="removePhoto"> REMOVE CURRENT PHOTO</label>
+        </div>
+        <label>TITLE <input type="text" name="title" id="postTitle" required></label>
+        <label>DESCRIPTION <textarea name="description" id="postDescription" rows="4" required></textarea></label>
+        <div id="jobFields">
+          <label>CATEGORY <input type="text" name="category" id="postCategory" placeholder="e.g. Plumbing, Cleaning, Driving"></label>
+          <label>PAY AMOUNT (FCFA) <input type="number" name="pay_amount" id="postPayAmount" min="0" step="1"></label>
+          <label>PAY PERIOD
+            <select name="pay_period" id="postPayPeriod">
+              <option value="day">per day</option>
+              <option value="week">per week</option>
+              <option value="month">per month</option>
+              <option value="once">one-time</option>
+            </select>
+          </label>
+        </div>
+        <div id="houseFields" class="hidden">
+          <label>PRICE AMOUNT (FCFA) <input type="number" name="price_amount" id="postPriceAmount" min="0" step="1"></label>
+          <label>PRICE PERIOD
+            <select name="price_period" id="postPricePeriod">
+              <option value="month">per month</option>
+              <option value="year">per year</option>
+              <option value="day">per day</option>
+            </select>
+          </label>
+          <label>ROOMS <input type="number" name="rooms" id="postRooms" min="0" step="1"></label>
+        </div>
+        <label>LOCATION / QUARTER <input type="text" name="location" id="postLocation" required placeholder="e.g. Bonaberi"></label>
+        <label>CITY <input type="text" name="city" id="postCity" value="Douala" required></label>
+        <label>REQUIREMENTS <textarea name="requirements" id="postRequirements" rows="3" placeholder="For jobs: include ID-card and clean-record checks where needed."></textarea></label>
+        <label>CONDITIONS <textarea name="conditions" id="postConditions" rows="3"></textarea></label>
+        <div id="statusField" class="hidden">
+          <label>STATUS
+            <select id="postStatus">
+              <option value="available">Available</option>
+              <option value="reserved">Reserved</option>
+              <option value="taken">Taken (hidden from feed)</option>
+            </select>
+          </label>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="postSubmitBtn">PUBLISH LISTING</button>
+        <p class="form-msg" id="postMsg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- ================= 8. OWNER ADMIN ================= -->
+    <section id="view-admin" class="view hidden">
+      <button class="btn btn-ghost" type="button" data-nav="app">← BACK TO DASHBOARD</button>
+      <h2>OWNER ADMIN</h2>
+      <p class="dim">Only the owner (marcrodneyxx@gmail.com) can see this. Data comes from GET /api/admin/overview.</p>
+      <div class="admin-actions">
+        <button class="btn btn-outline" type="button" id="dlCsvBtn">DOWNLOAD CSV</button>
+        <button class="btn btn-outline" type="button" id="dlJsonBtn">DOWNLOAD JSON</button>
+        <button class="btn btn-outline" type="button" id="adminRefreshBtn">REFRESH</button>
+      </div>
+      <p class="form-msg" id="adminMsg" role="status"></p>
+      <div id="adminTables"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>

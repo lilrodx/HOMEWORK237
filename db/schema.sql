@@ -1,0 +1,80 @@
+-- HomeWork237 — Supabase starter schema (run AFTER the portable port exists)
+-- Mirrors SCHEMA.md. Do not run against the Muse-managed database.
+create extension if not exists "pgcrypto";
+
+create table users (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz default now(),
+  name text not null, email text unique not null,
+  password_hash text not null,
+  role text check (role in ('seeker','employer','landlord')) not null,
+  phone text, city text, bio text,
+  is_owner boolean default false,
+  avatar_url text
+);
+create table jobs (
+  id uuid primary key default gen_random_uuid(),
+  employer_id uuid references users(id) not null,
+  created_at timestamptz default now(),
+  title text not null, description text, category text,
+  location text, city text,
+  pay_amount numeric, pay_currency text default 'XAF', pay_period text,
+  requirements text, conditions text,
+  photo_url text,
+  status text check (status in ('available','reserved','taken')) default 'available'
+);
+create table houses (
+  id uuid primary key default gen_random_uuid(),
+  landlord_id uuid references users(id) not null,
+  created_at timestamptz default now(),
+  title text not null, description text,
+  location text, city text,
+  price_amount numeric, price_currency text default 'XAF', price_period text default 'month',
+  rooms int, conditions text, requirements text,
+  photo_url text,
+  status text check (status in ('available','reserved','taken')) default 'available'
+);
+create table applications (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid references jobs(id) on delete cascade not null,
+  seeker_id uuid references users(id) not null,
+  employer_id uuid references users(id) not null,
+  message text,
+  status text check (status in ('pending','accepted','rejected')) default 'pending',
+  created_at timestamptz default now(),
+  unique (job_id, seeker_id)
+);
+create table messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid references users(id) not null,
+  receiver_id uuid references users(id) not null,
+  listing_type text, listing_id uuid,
+  body text not null, created_at timestamptz default now(),
+  deleted_by_sender boolean default false
+);
+create table ratings (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid references applications(id) on delete cascade not null,
+  rater_id uuid references users(id) not null,
+  rated_id uuid references users(id) not null,
+  stars int check (stars between 1 and 5) not null,
+  comment text, created_at timestamptz default now()
+);
+create table saved_listings (
+  user_id uuid references users(id) not null,
+  listing_type text check (listing_type in ('job','house')) not null,
+  listing_id uuid not null,
+  created_at timestamptz default now(),
+  primary key (user_id, listing_type, listing_id)
+);
+create table contact_messages (
+  id uuid primary key default gen_random_uuid(),
+  name text, email text, message text,
+  created_at timestamptz default now()
+);
+create index jobs_status_created_idx on jobs (status, created_at desc);
+create index houses_status_created_idx on houses (status, created_at desc);
+create index applications_job_idx on applications (job_id);
+create index applications_seeker_idx on applications (seeker_id);
+create index messages_receiver_idx on messages (receiver_id, created_at);
+create index ratings_rated_idx on ratings (rated_id);
