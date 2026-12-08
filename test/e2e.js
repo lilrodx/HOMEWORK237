@@ -495,6 +495,8 @@ async function main() {
     check('deleting the job removed its saved copies', savedAfter.json.items.length === 0);
     const feedAfter = await req('GET', '/api/jobs');
     check('deleted job is gone from the feed', !feedAfter.json.items.some(j => j.id === jobId));
+    const mineAfter = await req('GET', '/api/jobs?mine=true', { token: empToken });
+    check('deleted job is gone from the owner’s own-posts list too', !mineAfter.json.items.some(j => j.id === jobId));
 
     // Seeker withdraws an application (second job, to test the path).
     const job2 = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Painter needed', description: 'Paint two rooms.', location: 'Deïdo', city: 'Douala', pay_amount: '20000', pay_period: 'per job' }) });
