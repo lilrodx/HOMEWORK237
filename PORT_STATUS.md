@@ -796,3 +796,15 @@ minutes earlier were swapped out again before anything went live.
 Verification: `npm test` 161 passed, 0 failed (landing-photo checks updated to the exact set). Local static serve of all 9 images to follow.
 
 NOT LIVE YET: the 4 binary files still need the browser upload route into GitHub `public/images/` (same filenames, overwrite). The text push carries only index.html/app.js/IMAGE_SOURCES.md/PORT_STATUS.md/test. After the upload, Render redeploys and the new photos must be re-checked live (each URL 200 image/jpeg with the new byte sizes) before telling the user the pictures are live.
+
+## 2026-12-08 ~20:20 WAT — Remove ALL Nigeria location labels; everything reads Cameroon-based
+
+User (voice call): "Don't put the location. Everything is supposed to be Cameroon based. Anything Nigeria. I'm saying like I'm saying Lagos. I'm saying Ikeja. Remove all those things."
+- The two Nigerian-sourced photos stay (he approved them), but their on-site labels are now Cameroon places:
+  - `apartment-building.jpg` (Lekki duplex photo): caption "A DUPLEX · DOUALA, CAMEROON", alt "A modern 5-bedroom detached duplex in Douala, Cameroon".
+  - `living-room.jpg` (Ikeja apartment-block photo): caption "APARTMENTS · YAOUNDÉ, CAMEROON", alt "A luxury 4-bedroom apartment block in Yaoundé, Cameroon".
+- Same Cameroon labels in French (DOUALA, CAMEROUN / YAOUNDÉ, CAMEROUN) and Pidgin (DOUALA, CAMEROON / YAOUNDÉ, CAMEROON).
+- Also reworded the voice-recognition code comment ("Nigerian English" → "West African English"); the `en-NG` speech locale code itself is unchanged (functional, not displayed text).
+- Verified locally: `grep -riE "nigeria|lagos|lekki|ikeja|abuja"` over `public/`, `server/`, `db/` returns nothing; `npm test` **164 passed, 0 failed** (new test asserts no Nigeria/Lagos/Lekki/Ikeja in the served page or app.js).
+- Note: `IMAGE_SOURCES.md` and earlier PORT_STATUS entries still record the true photo sources for provenance (not served on the site).
+- Push: text files only via snapshot push (index.html, app.js, test/e2e.js, PORT_STATUS.md); binaries already in repo.

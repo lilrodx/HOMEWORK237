@@ -335,7 +335,7 @@ Object.assign(I18N.en, {
   answer3: 'You message the employer or landlord directly inside the app — no middleman taking your money.',
   doualaTitle: 'YAOUNDÉ, CAMEROON',
   doualaLead: 'Real streets, real neighbourhoods, real people — this is where HomeWork237 starts.',
-  capMarket: 'MARKET DAY · CAMEROON', capApartments: 'A DUPLEX · LEKKI, LAGOS', capInside: 'APARTMENTS · IKEJA, LAGOS',
+  capMarket: 'MARKET DAY · CAMEROON', capApartments: 'A DUPLEX · DOUALA, CAMEROON', capInside: 'APARTMENTS · YAOUNDÉ, CAMEROON',
   capTailor: 'SKILLED HANDS · TAILORING', capCrafts: 'CRAFTS · AFRICAN MARKET',
   bannerCap: 'REAL WORK · REAL HOMES — BUILT TOGETHER',
   howTitle: 'HOW IT WORKS',
@@ -709,7 +709,7 @@ Object.assign(I18N.fr, {
   answer3: 'Vous écrivez directement à l’employeur ou au propriétaire dans l’application — aucun intermédiaire qui prend votre argent.',
   doualaTitle: 'YAOUNDÉ, CAMEROUN',
   doualaLead: 'De vraies rues, de vrais quartiers, de vraies personnes — c’est ici que HomeWork237 commence.',
-  capMarket: 'JOUR DE MARCHÉ · CAMEROUN', capApartments: 'UN DUPLEX · LEKKI, LAGOS', capInside: 'APPARTEMENTS · IKEJA, LAGOS',
+  capMarket: 'JOUR DE MARCHÉ · CAMEROUN', capApartments: 'UN DUPLEX · DOUALA, CAMEROUN', capInside: 'APPARTEMENTS · YAOUNDÉ, CAMEROUN',
   capTailor: 'MAINS HABILES · COUTURE', capCrafts: 'ARTISANAT · MARCHÉ AFRICAIN',
   bannerCap: 'VRAI TRAVAIL · VRAIS LOGEMENTS — CONSTRUITS ENSEMBLE',
   howTitle: 'COMMENT ÇA MARCHE',
@@ -1068,7 +1068,7 @@ Object.assign(I18N.pidgin, {
   answer3: 'You message di employer or landlord direct inside di app — no middle man to chop your moni.',
   doualaTitle: 'YAOUNDÉ, CAMEROON',
   doualaLead: 'Real street, real quarter, real people — na here HomeWork237 start.',
-  capMarket: 'MARKET DAY · CAMEROON', capApartments: 'DUPLEX · LEKKI, LAGOS', capInside: 'APARTMENT DEM · IKEJA, LAGOS',
+  capMarket: 'MARKET DAY · CAMEROON', capApartments: 'DUPLEX · DOUALA, CAMEROON', capInside: 'APARTMENT DEM · YAOUNDÉ, CAMEROON',
   capTailor: 'SKILL HAND · TAILOR', capCrafts: 'CRAFT · AFRICAN MARKET',
   bannerCap: 'REAL WOK · REAL HAUS — WE BUILD AM TOGEDA',
   howTitle: 'HOW E DEY WOK',
@@ -1956,7 +1956,7 @@ function askByVoice() {
   }
   const rec = new SR();
   // Voice recognition in the language the site is showing (Pidgin has no
-  // speech model of its own — Nigerian English is the closest match).
+  // speech model of its own — West African English is the closest match).
   rec.lang = currentLang === 'fr' ? 'fr-FR' : currentLang === 'pidgin' ? 'en-NG' : 'en-US';
   rec.interimResults = false;
   rec.maxAlternatives = 1;
