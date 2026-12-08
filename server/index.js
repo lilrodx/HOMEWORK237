@@ -29,7 +29,7 @@ function publicUser(row) {
   if (!row) return null;
   // Never expose the password hash or the ID-card hash. id_card_last4
   // (e.g. "1234") is only ever returned for the logged-in user themselves.
-  const { password_hash, id_card_number_hash, ...rest } = row;
+  const { password_hash, id_card_number_hash, two_factor_secret, ...rest } = row;
   return { ...rest, is_owner: row.email.toLowerCase() === OWNER_EMAIL };
 }
 /** Site-wide language: 'en' | 'fr' | 'pidgin'. Anything else is invalid. */
@@ -61,6 +61,78 @@ function hashIdCardNumber(value) {
   if (!ok) return null;
   return { hash: crypto.createHash('sha256').update(v).digest('hex'), last4: v.slice(-4) };
 }
+/** Strong password (2026-12-08, founder's request): at least 8
+    characters, with a letter, a number and a special character.
+    Returns { ok, missing: [...] } so the client can tick the rules off
+    one by one while the user types. */
+function strongPassword(pw) {
+  const v = String(pw || '');
+  const missing = [];
+  if (v.length < 8) missing.push('length');
+  if (!/[A-Za-z]/.test(v)) missing.push('letter');
+  if (!/[0-9]/.test(v)) missing.push('number');
+  if (!/[^A-Za-z0-9]/.test(v)) missing.push('special');
+  return { ok: missing.length === 0, missing };
+}
+const STRONG_PASSWORD_MSG = 'Your password must be at least 8 characters and include a letter, a number and a special character (like ! @ # $).';
+
+/** Two-factor authentication (TOTP, RFC 6238) — no email sender needed:
+    the user adds the secret to any authenticator app (Google
+    Authenticator, Microsoft Authenticator, …) and types the 6-digit code
+    it shows. Implemented with plain crypto (HMAC-SHA1), no new
+    dependency. Codes are valid for 30 s, checked ±1 step for clock skew. */
+const TOTP_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function totpSecret() {
+  const bytes = crypto.randomBytes(20);
+  let out = '';
+  for (const b of bytes) out += TOTP_ALPHABET[b % 32];
+  return out;
+}
+function base32Decode(str) {
+  const clean = String(str || '').toUpperCase().replace(/=+$/, '');
+  let bits = '';
+  for (const ch of clean) {
+    const v = TOTP_ALPHABET.indexOf(ch);
+    if (v < 0) return null;
+    bits += v.toString(2).padStart(5, '0');
+  }
+  const bytes = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(bytes);
+}
+function totpCode(secret, stepOffset) {
+  const key = base32Decode(secret);
+  if (!key) return null;
+  const counter = Math.floor(Date.now() / 30000) + (stepOffset || 0);
+  const buf = Buffer.alloc(8);
+  buf.writeBigUInt64BE(BigInt(counter));
+  const hmac = crypto.createHmac('sha1', key).update(buf).digest();
+  const off = hmac[hmac.length - 1] & 0x0f;
+  const code = ((hmac[off] & 0x7f) << 24 | (hmac[off + 1] & 0xff) << 16 | (hmac[off + 2] & 0xff) << 8 | (hmac[off + 3] & 0xff)) % 1000000;
+  return String(code).padStart(6, '0');
+}
+function verifyTotp(secret, code) {
+  const c = String(code || '').trim();
+  if (!/^\d{6}$/.test(c)) return false;
+  return [-1, 0, 1].some((off) => totpCode(secret, off) === c);
+}
+function backupCodeHash(code) {
+  return crypto.createHash('sha256').update(String(code || '').trim().toUpperCase()).digest('hex');
+}
+function makeBackupCodes() {
+  const codes = [];
+  for (let i = 0; i < 8; i++) codes.push(crypto.randomBytes(5).toString('hex').toUpperCase());
+  return codes;
+}
+async function consumeBackupCode(userId, code) {
+  const hash = backupCodeHash(code);
+  const { rows } = await pool.query(
+    "SELECT id FROM two_factor_backup_codes WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL",
+    [userId, hash]);
+  if (!rows[0]) return false;
+  await pool.query("UPDATE two_factor_backup_codes SET used_at = now() WHERE id = $1", [rows[0].id]);
+  return true;
+}
 const ID_CARD_FORMAT_HINT =
   'Enter the number printed on your ID card — at least 6 digits; letters, spaces and dashes are fine.';
 /** In-app notification (best-effort: a failed insert must never break
@@ -81,7 +153,10 @@ async function notifySeekersInCity(city, kind, title, body, linkType, linkId, ex
   } catch (e) { console.error('notifySeekersInCity failed:', e.message); }
 }
 function signToken(user) {
-  return jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '30d' });
+  // v = token version: "log out everywhere" / a password change bumps it,
+  // and every old token stops working. Tokens issued before this field
+  // existed carry no v and are still accepted while v is 0.
+  return jwt.sign({ id: user.id, email: user.email, role: user.role, v: user.token_version || 0 }, JWT_SECRET, { expiresIn: '30d' });
 }
 async function auth(req, res, next) {
   const h = req.headers.authorization || '';
@@ -91,6 +166,9 @@ async function auth(req, res, next) {
     const payload = jwt.verify(token, JWT_SECRET);
     const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [payload.id]);
     if (!rows[0]) return sendError(res, 401, 'Account not found. Please log in again.');
+    if (payload.v !== undefined && payload.v !== (rows[0].token_version || 0)) {
+      return sendError(res, 401, 'Session expired. Please log in again.');
+    }
     req.user = rows[0];
     next();
   } catch (_) {
@@ -599,10 +677,11 @@ app.post('/api/contact', async (req, res) => {
 
 // --- Auth ------------------------------------------------------------------
 app.post('/api/auth/register', async (req, res) => {
-  const { name, email, password, role, phone, city, idCardNumber, id_card_number, language } = req.body || {};
+  const { name, email, password, passwordConfirm, role, phone, city, idCardNumber, id_card_number, language } = req.body || {};
   if (!name || !email || !password) return sendError(res, 400, 'Name, email and password are required.');
   if (!['seeker', 'employer', 'landlord'].includes(role)) return sendError(res, 400, 'Pick a role: seeker, employer or landlord.');
-  if (String(password).length < 6) return sendError(res, 400, 'Password must be at least 6 characters.');
+  if (passwordConfirm !== undefined && String(passwordConfirm) !== String(password)) return sendError(res, 400, 'The two passwords do not match.');
+  if (!strongPassword(password).ok) return sendError(res, 400, STRONG_PASSWORD_MSG);
   if (language !== undefined && !validLang(language)) return sendError(res, 400, 'Language must be en, fr or pidgin.');
   const idCard = hashIdCardNumber(idCardNumber || id_card_number);
   if ((idCardNumber || id_card_number) && !idCard) return sendError(res, 400, 'That does not look like an ID card number. ' + ID_CARD_FORMAT_HINT);
@@ -634,11 +713,166 @@ app.post('/api/auth/login', async (req, res) => {
       return sendError(res, 401, 'Wrong email or password.');
     }
     const pub = publicUser(user);
+    if (user.two_factor_enabled) {
+      // Password is right, but 2FA is on: do NOT issue a login token yet.
+      // The temp token (5 min, purpose '2fa') only lets the user finish
+      // the code step — it cannot open the dashboard on its own.
+      const tempToken = jwt.sign({ id: user.id, purpose: '2fa' }, JWT_SECRET, { expiresIn: '5m' });
+      return res.json({ twoFactorRequired: true, tempToken, user: pub });
+    }
     res.json({ user: pub, token: signToken(pub) });
   } catch (e) { sendError(res, 500, e.message); }
 });
 
 app.get('/api/auth/me', auth, (req, res) => res.json(publicUser(req.user)));
+
+// --- Two-factor authentication (TOTP authenticator app) -----------------
+// Setup returns the secret ONCE so the user can add it to their app;
+// enable only works with a correct 6-digit code. Backup codes (8, shown
+// once at enable time, stored hashed) let the user back in if the phone
+// is lost — each works once.
+app.get('/api/auth/2fa/status', auth, (req, res) => {
+  res.json({ enabled: !!req.user.two_factor_enabled, hasSecret: !!req.user.two_factor_secret });
+});
+app.post('/api/auth/2fa/setup', auth, async (req, res) => {
+  try {
+    if (req.user.two_factor_enabled) return sendError(res, 400, 'Two-factor authentication is already on for this account.');
+    const secret = totpSecret();
+    await pool.query('UPDATE users SET two_factor_secret = $1 WHERE id = $2', [secret, req.user.id]);
+    const label = encodeURIComponent('HomeWork237:' + req.user.email);
+    res.json({ secret, otpauthUrl: `otpauth://totp/${label}?secret=${secret}&issuer=HomeWork237` });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.post('/api/auth/2fa/enable', auth, async (req, res) => {
+  const { code } = req.body || {};
+  try {
+    if (req.user.two_factor_enabled) return sendError(res, 400, 'Two-factor authentication is already on for this account.');
+    if (!req.user.two_factor_secret) return sendError(res, 400, 'Set up two-factor authentication first, then enter the code from your app.');
+    if (!verifyTotp(req.user.two_factor_secret, code)) return sendError(res, 400, 'That code is not correct. Check your authenticator app and try again.');
+    const codes = makeBackupCodes();
+    await pool.query('UPDATE users SET two_factor_enabled = true WHERE id = $1', [req.user.id]);
+    await pool.query('DELETE FROM two_factor_backup_codes WHERE user_id = $1', [req.user.id]);
+    for (const c of codes) {
+      await pool.query('INSERT INTO two_factor_backup_codes (user_id, code_hash) VALUES ($1, $2)', [req.user.id, backupCodeHash(c)]);
+    }
+    res.json({ enabled: true, backupCodes: codes });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.post('/api/auth/2fa/disable', auth, async (req, res) => {
+  const { password, code } = req.body || {};
+  try {
+    if (!req.user.two_factor_enabled) return sendError(res, 400, 'Two-factor authentication is not on for this account.');
+    if (!password || !(await bcrypt.compare(String(password), req.user.password_hash))) {
+      return sendError(res, 401, 'Wrong password.');
+    }
+    const okCode = verifyTotp(req.user.two_factor_secret, code) || await consumeBackupCode(req.user.id, code);
+    if (!okCode) return sendError(res, 400, 'That code is not correct. Check your authenticator app and try again.');
+    await pool.query('UPDATE users SET two_factor_enabled = false, two_factor_secret = NULL WHERE id = $1', [req.user.id]);
+    await pool.query('DELETE FROM two_factor_backup_codes WHERE user_id = $1', [req.user.id]);
+    res.json({ enabled: false });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.post('/api/auth/2fa/verify', async (req, res) => {
+  const { tempToken, code } = req.body || {};
+  if (!tempToken || !code) return sendError(res, 400, 'Enter the 6-digit code from your authenticator app.');
+  try {
+    const payload = jwt.verify(tempToken, JWT_SECRET);
+    if (payload.purpose !== '2fa') return sendError(res, 401, 'That login step has expired. Log in again.');
+    const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [payload.id]);
+    const user = rows[0];
+    if (!user || !user.two_factor_enabled) return sendError(res, 401, 'That login step has expired. Log in again.');
+    const okCode = verifyTotp(user.two_factor_secret, code) || await consumeBackupCode(user.id, code);
+    if (!okCode) return sendError(res, 401, 'That code is not correct. Check your authenticator app and try again.');
+    const pub = publicUser(user);
+    res.json({ user: pub, token: signToken(pub) });
+  } catch (_) {
+    return sendError(res, 401, 'That login step has expired. Log in again.');
+  }
+});
+
+// Owner-only recovery: if a user loses their phone AND their backup
+// codes, the founder can turn 2FA off for them (after checking who they
+// are, e.g. on WhatsApp) so they are not locked out for good.
+app.post('/api/admin/2fa-reset', auth, requireOwner, async (req, res) => {
+  const { userId, email } = req.body || {};
+  try {
+    let user = null;
+    if (userId) user = (await pool.query('SELECT id, email FROM users WHERE id = $1', [userId])).rows[0];
+    else if (email) user = (await pool.query('SELECT id, email FROM users WHERE email = $1', [String(email).trim().toLowerCase()])).rows[0];
+    if (!user) return sendError(res, 404, 'No account with that email.');
+    await pool.query('UPDATE users SET two_factor_enabled = false, two_factor_secret = NULL WHERE id = $1', [user.id]);
+    await pool.query('DELETE FROM two_factor_backup_codes WHERE user_id = $1', [user.id]);
+    res.json({ ok: true, email: user.email, message: 'Two-factor authentication has been turned off for this account.' });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// --- Change password / log out everywhere / delete account --------------
+app.post('/api/auth/change-password', auth, async (req, res) => {
+  const { currentPassword, newPassword, newPasswordConfirm } = req.body || {};
+  try {
+    if (!currentPassword || !(await bcrypt.compare(String(currentPassword), req.user.password_hash))) {
+      return sendError(res, 401, 'Your current password is not correct.');
+    }
+    if (newPasswordConfirm !== undefined && String(newPasswordConfirm) !== String(newPassword)) {
+      return sendError(res, 400, 'The two new passwords do not match.');
+    }
+    if (!strongPassword(newPassword).ok) return sendError(res, 400, STRONG_PASSWORD_MSG);
+    const hash = await bcrypt.hash(String(newPassword), 10);
+    // Bumping token_version signs every other device out; a fresh token
+    // is returned so this device stays logged in.
+    const { rows } = await pool.query(
+      'UPDATE users SET password_hash = $1, token_version = COALESCE(token_version, 0) + 1 WHERE id = $2 RETURNING *',
+      [hash, req.user.id]);
+    res.json({ ok: true, token: signToken(rows[0]), message: 'Password changed.' });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.post('/api/auth/logout-all', auth, async (req, res) => {
+  try {
+    await pool.query('UPDATE users SET token_version = COALESCE(token_version, 0) + 1 WHERE id = $1', [req.user.id]);
+    res.json({ ok: true, message: 'Logged out everywhere.' });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+app.delete('/api/auth/account', auth, async (req, res) => {
+  const { password, confirmText } = req.body || {};
+  try {
+    if (isOwner(req.user)) return sendError(res, 403, 'The founder account cannot be deleted.');
+    if (!password || !(await bcrypt.compare(String(password), req.user.password_hash))) {
+      return sendError(res, 401, 'Wrong password.');
+    }
+    if (String(confirmText || '').trim().toUpperCase() !== 'DELETE') {
+      return sendError(res, 400, 'Type DELETE to confirm that you want to delete your account for good.');
+    }
+    const uid = req.user.id;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [uid]);
+      await client.query('DELETE FROM two_factor_backup_codes WHERE user_id = $1', [uid]);
+      await client.query('DELETE FROM likes WHERE user_id = $1', [uid]);
+      await client.query('DELETE FROM saved_listings WHERE user_id = $1', [uid]);
+      await client.query('DELETE FROM saved_searches WHERE user_id = $1', [uid]);
+      await client.query('DELETE FROM notifications WHERE user_id = $1', [uid]);
+      await client.query('DELETE FROM payments WHERE payer_id = $1 OR payee_id = $1', [uid]);
+      await client.query('DELETE FROM reports WHERE reporter_id = $1', [uid]);
+      await client.query('DELETE FROM ratings WHERE rater_id = $1 OR rated_id = $1', [uid]);
+      await client.query('DELETE FROM messages WHERE sender_id = $1 OR receiver_id = $1', [uid]);
+      await client.query('DELETE FROM applications WHERE seeker_id = $1 OR employer_id = $1', [uid]);
+      await client.query('DELETE FROM applications WHERE job_id IN (SELECT id FROM jobs WHERE employer_id = $1)', [uid]);
+      await client.query('DELETE FROM jobs WHERE employer_id = $1', [uid]);
+      await client.query('DELETE FROM houses WHERE landlord_id = $1', [uid]);
+      await client.query('DELETE FROM users WHERE id = $1', [uid]);
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+    // Best-effort photo cleanup; a missing file must never block the delete.
+    try { await deletePhoto(req.user.avatar_url); } catch (_) {}
+    res.json({ ok: true, message: 'Your account has been deleted.' });
+  } catch (e) { sendError(res, 500, e.message); }
+});
 
 // --- Forgot password -------------------------------------------------------
 // One-time reset tokens: random, SHA-256 hashed in the database, expire
@@ -676,7 +910,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
 app.post('/api/auth/reset-password', async (req, res) => {
   const token = String((req.body && req.body.token) || '').trim();
   const password = String((req.body && (req.body.password || req.body.newPassword)) || '');
-  if (!token || password.length < 6) return sendError(res, 400, 'This reset link is invalid or has expired. Passwords must be at least 6 characters.');
+  if (!token || !strongPassword(password).ok) return sendError(res, 400, 'This reset link is invalid or has expired. ' + STRONG_PASSWORD_MSG);
   try {
     const { rows } = await pool.query(
       "SELECT * FROM password_reset_tokens WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()",
@@ -684,7 +918,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
     const row = rows[0];
     if (!row) return sendError(res, 400, 'This reset link is invalid or has expired. Ask for a new one.');
     const hash = await bcrypt.hash(password, 10);
-    await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, row.user_id]);
+    await pool.query('UPDATE users SET password_hash = $1, token_version = COALESCE(token_version, 0) + 1 WHERE id = $2', [hash, row.user_id]);
     await pool.query('DELETE FROM password_reset_tokens WHERE user_id = $1', [row.user_id]);
     res.json({ ok: true, message: 'Your password has been changed. Log in with your new password.' });
   } catch (e) { sendError(res, 500, e.message); }

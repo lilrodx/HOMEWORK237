@@ -28,6 +28,26 @@ async function req(method, url, { token, body, form } = {}) {
   return { status: res.status, json, text, headers: res.headers };
 }
 
+
+// TOTP (RFC 6238) helper, so the test can compute the code the server
+// expects from a 2FA setup secret — mirrors server/index.js exactly.
+const crypto = require('crypto');
+const TOTP_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function testTotp(secret) {
+  const clean = String(secret).toUpperCase().replace(/=+$/, '');
+  let bits = '';
+  for (const ch of clean) bits += TOTP_ALPHABET.indexOf(ch).toString(2).padStart(5, '0');
+  const bytes = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  const key = Buffer.from(bytes);
+  const counter = Math.floor(Date.now() / 30000);
+  const buf = Buffer.alloc(8); buf.writeBigUInt64BE(BigInt(counter));
+  const hmac = crypto.createHmac('sha1', key).update(buf).digest();
+  const off = hmac[hmac.length - 1] & 0x0f;
+  const code = ((hmac[off] & 0x7f) << 24 | (hmac[off + 1] & 0xff) << 16 | (hmac[off + 2] & 0xff) << 8 | (hmac[off + 3] & 0xff)) % 1000000;
+  return String(code).padStart(6, '0');
+}
+
 // A valid 16x16 PNG, generated with sharp inside main(), so the server
 // accepts it as a gallery photo.
 const sharp = require('sharp');
@@ -66,19 +86,19 @@ async function main() {
 
   try {
     // --- Auth -------------------------------------------------------------
-    const emp = await req('POST', '/api/auth/register', { body: { name: 'Amina', email: 'amina@test.cm', password: 'secret123', role: 'employer', phone: '690000001', city: 'Douala' } });
+    const emp = await req('POST', '/api/auth/register', { body: { name: 'Amina', email: 'amina@test.cm', password: 'Secret123!', role: 'employer', phone: '690000001', city: 'Douala' } });
     check('employer registers', emp.status === 201 && !!emp.json.token, JSON.stringify(emp.json));
     const empToken = emp.json.token; const empId = emp.json.user.id;
 
-    const land = await req('POST', '/api/auth/register', { body: { name: 'Jean', email: 'jean@test.cm', password: 'secret123', role: 'landlord', city: 'Douala' } });
+    const land = await req('POST', '/api/auth/register', { body: { name: 'Jean', email: 'jean@test.cm', password: 'Secret123!', role: 'landlord', city: 'Douala' } });
     check('landlord registers', land.status === 201);
     const landToken = land.json.token; const landId = land.json.user.id;
 
-    const seek = await req('POST', '/api/auth/register', { body: { name: 'Serge', email: 'serge@test.cm', password: 'secret123', role: 'seeker', city: 'Douala' } });
+    const seek = await req('POST', '/api/auth/register', { body: { name: 'Serge', email: 'serge@test.cm', password: 'Secret123!', role: 'seeker', city: 'Douala' } });
     check('seeker registers', seek.status === 201);
-    const seekToken = seek.json.token; const seekId = seek.json.user.id;
+    let seekToken = seek.json.token; const seekId = seek.json.user.id;
 
-    const owner = await req('POST', '/api/auth/register', { body: { name: 'Marc Rodney', email: 'marcrodneyxx@gmail.com', password: 'secret123', role: 'seeker', city: 'Douala' } });
+    const owner = await req('POST', '/api/auth/register', { body: { name: 'Marc Rodney', email: 'marcrodneyxx@gmail.com', password: 'Secret123!', role: 'seeker', city: 'Douala' } });
     check('founder registers and is owner', owner.status === 201 && owner.json.user.is_owner === true, JSON.stringify(owner.json.user));
     const ownerToken = owner.json.token;
 
@@ -87,11 +107,94 @@ async function main() {
     const me = await req('GET', '/api/auth/me', { token: seekToken });
     check('me returns the logged-in seeker', me.status === 200 && me.json.email === 'serge@test.cm');
 
-    const dup = await req('POST', '/api/auth/register', { body: { name: 'Serge 2', email: 'serge@test.cm', password: 'secret123', role: 'seeker' } });
+    const dup = await req('POST', '/api/auth/register', { body: { name: 'Serge 2', email: 'serge@test.cm', password: 'Secret123!', role: 'seeker' } });
     check('duplicate email is rejected (409)', dup.status === 409);
 
     const stats0 = await req('GET', '/api/stats');
     check('stats start at zero users/jobs/houses', stats0.json.users === 4 && stats0.json.jobs === 0, JSON.stringify(stats0.json));
+
+    // --- Account security: strong passwords, 2FA, change / logout-all / delete
+    for (const [label, pw] of [['too short', 'Ab1!'], ['no number', 'Password!'], ['no letter', '12345678!'], ['no special character', 'Secret123']]) {
+      const w = await req('POST', '/api/auth/register', { body: { name: 'Weak', email: 'weak-' + label.replace(/\W/g, '') + '@test.cm', password: pw, role: 'seeker' } });
+      check('weak password is rejected (' + label + ')', w.status === 400 && /8 characters/i.test(w.json.error || ''), JSON.stringify(w.json));
+    }
+    const mismatch = await req('POST', '/api/auth/register', { body: { name: 'Mismatch', email: 'mismatch@test.cm', password: 'Strong123!', passwordConfirm: 'Strong123?', role: 'seeker' } });
+    check('register rejects mismatched confirm password', mismatch.status === 400 && /do not match/i.test(mismatch.json.error || ''), JSON.stringify(mismatch.json));
+
+    const tfa = await req('POST', '/api/auth/register', { body: { name: 'Tfa User', email: 'tfa@test.cm', password: 'Strong123!', passwordConfirm: 'Strong123!', role: 'seeker', city: 'Douala' } });
+    check('register accepts a strong password with matching confirmation', tfa.status === 201 && !!tfa.json.token, JSON.stringify(tfa.json));
+    const tfaToken = tfa.json.token;
+
+    const setup = await req('POST', '/api/auth/2fa/setup', { token: tfaToken, body: {} });
+    check('2FA setup returns a secret + otpauth URL', setup.status === 200 && !!setup.json.secret && /otpauth:\/\/totp\//.test(setup.json.otpauthUrl || ''), JSON.stringify(setup.json));
+    const statusOff = await req('GET', '/api/auth/2fa/status', { token: tfaToken });
+    check('2FA status is off before enabling', statusOff.status === 200 && statusOff.json.enabled === false);
+    const enableBad = await req('POST', '/api/auth/2fa/enable', { token: tfaToken, body: { code: '000000' } });
+    check('2FA enable rejects a wrong code', enableBad.status === 400);
+    const enable = await req('POST', '/api/auth/2fa/enable', { token: tfaToken, body: { code: testTotp(setup.json.secret) } });
+    check('2FA enable accepts the authenticator code and returns 8 backup codes', enable.status === 200 && enable.json.enabled === true && Array.isArray(enable.json.backupCodes) && enable.json.backupCodes.length === 8, JSON.stringify(enable.json));
+    const backupCodes = enable.json.backupCodes;
+    const statusOn = await req('GET', '/api/auth/2fa/status', { token: tfaToken });
+    check('2FA status is on after enabling', statusOn.status === 200 && statusOn.json.enabled === true);
+
+    const login2fa = await req('POST', '/api/auth/login', { body: { email: 'tfa@test.cm', password: 'Strong123!' } });
+    check('login with 2FA on returns a temp token, not a login token', login2fa.status === 200 && login2fa.json.twoFactorRequired === true && !!login2fa.json.tempToken && !login2fa.json.token, JSON.stringify(login2fa.json));
+    const verifyBad = await req('POST', '/api/auth/2fa/verify', { body: { tempToken: login2fa.json.tempToken, code: '000000' } });
+    check('2FA verify rejects a wrong code', verifyBad.status === 401);
+    const verify = await req('POST', '/api/auth/2fa/verify', { body: { tempToken: login2fa.json.tempToken, code: testTotp(setup.json.secret) } });
+    check('2FA verify with the authenticator code logs the user in', verify.status === 200 && !!verify.json.token, JSON.stringify(verify.json));
+    const tfaToken2 = verify.json.token;
+    const me2fa = await req('GET', '/api/auth/me', { token: tfaToken2 });
+    check('token from 2FA login works', me2fa.status === 200 && me2fa.json.email === 'tfa@test.cm');
+
+    const loginBackup = await req('POST', '/api/auth/login', { body: { email: 'tfa@test.cm', password: 'Strong123!' } });
+    const verifyBackup = await req('POST', '/api/auth/2fa/verify', { body: { tempToken: loginBackup.json.tempToken, code: backupCodes[0] } });
+    check('a backup code logs the user in once', verifyBackup.status === 200 && !!verifyBackup.json.token, JSON.stringify(verifyBackup.json));
+    const loginBackup2 = await req('POST', '/api/auth/login', { body: { email: 'tfa@test.cm', password: 'Strong123!' } });
+    const verifyBackupAgain = await req('POST', '/api/auth/2fa/verify', { body: { tempToken: loginBackup2.json.tempToken, code: backupCodes[0] } });
+    check('a used backup code is rejected the second time', verifyBackupAgain.status === 401);
+
+    const chgWrong = await req('POST', '/api/auth/change-password', { token: tfaToken2, body: { currentPassword: 'Wrong123!', newPassword: 'NewStrong123!' } });
+    check('change password rejects a wrong current password', chgWrong.status === 401);
+    const chgWeak = await req('POST', '/api/auth/change-password', { token: tfaToken2, body: { currentPassword: 'Strong123!', newPassword: 'weak' } });
+    check('change password rejects a weak new password', chgWeak.status === 400);
+    const chgMismatch = await req('POST', '/api/auth/change-password', { token: tfaToken2, body: { currentPassword: 'Strong123!', newPassword: 'NewStrong123!', newPasswordConfirm: 'NewStrong123?' } });
+    check('change password rejects a mismatched confirmation', chgMismatch.status === 400);
+    const chg = await req('POST', '/api/auth/change-password', { token: tfaToken2, body: { currentPassword: 'Strong123!', newPassword: 'NewStrong123!', newPasswordConfirm: 'NewStrong123!' } });
+    check('change password works and returns a fresh token', chg.status === 200 && !!chg.json.token, JSON.stringify(chg.json));
+    const meOld = await req('GET', '/api/auth/me', { token: tfaToken2 });
+    check('old token stops working after a password change', meOld.status === 401, JSON.stringify(meOld.json));
+    const meNew = await req('GET', '/api/auth/me', { token: chg.json.token });
+    check('fresh token from change password works', meNew.status === 200);
+    const logoutAll = await req('POST', '/api/auth/logout-all', { token: chg.json.token, body: {} });
+    check('log out everywhere succeeds', logoutAll.status === 200 && logoutAll.json.ok === true, JSON.stringify(logoutAll.json));
+    const meAfterLogoutAll = await req('GET', '/api/auth/me', { token: chg.json.token });
+    check('token stops working after log out everywhere', meAfterLogoutAll.status === 401);
+
+    const del = await req('POST', '/api/auth/register', { body: { name: 'Dele Te', email: 'dele@test.cm', password: 'Strong123!', role: 'seeker', city: 'Douala' } });
+    check('delete-test account registers', del.status === 201);
+    const delWrongPw = await req('DELETE', '/api/auth/account', { token: del.json.token, body: { password: 'Wrong123!', confirmText: 'DELETE' } });
+    check('delete account rejects a wrong password', delWrongPw.status === 401);
+    const delNoConfirm = await req('DELETE', '/api/auth/account', { token: del.json.token, body: { password: 'Strong123!', confirmText: 'NO' } });
+    check('delete account rejects without typing DELETE', delNoConfirm.status === 400);
+    const delOk = await req('DELETE', '/api/auth/account', { token: del.json.token, body: { password: 'Strong123!', confirmText: 'DELETE' } });
+    check('delete account works with password + DELETE', delOk.status === 200 && delOk.json.ok === true, JSON.stringify(delOk.json));
+    const loginDeleted = await req('POST', '/api/auth/login', { body: { email: 'dele@test.cm', password: 'Strong123!' } });
+    check('deleted account cannot log in', loginDeleted.status === 401);
+    const admin2fa = await req('POST', '/api/admin/2fa-reset', { token: ownerToken, body: { email: 'tfa@test.cm' } });
+    check('founder can turn off 2FA for a user who lost their phone + backup codes', admin2fa.status === 200 && admin2fa.json.ok === true, JSON.stringify(admin2fa.json));
+    const statusAfterReset = await req('GET', '/api/auth/2fa/status', { token: chg.json.token });
+    check('2FA is off again after the founder reset (token was invalidated by logout-all, so this is a fresh login check below)', statusAfterReset.status === 401);
+    const loginAfterReset = await req('POST', '/api/auth/login', { body: { email: 'tfa@test.cm', password: 'NewStrong123!' } });
+    check('user logs in with password only after the founder turns 2FA off', loginAfterReset.status === 200 && !!loginAfterReset.json.token && !loginAfterReset.json.twoFactorRequired, JSON.stringify(loginAfterReset.json));
+    const ownerDel = await req('DELETE', '/api/auth/account', { token: ownerToken, body: { password: 'Secret123!', confirmText: 'DELETE' } });
+    check('founder account cannot be deleted', ownerDel.status === 403, JSON.stringify(ownerDel.json));
+
+    const secPage = await req('GET', '/');
+    check('served page has eye toggles, confirm password, strength rules and the Security section', secPage.text.includes('pw-eye') && secPage.text.includes('registerPassword2') && secPage.text.includes('pw-rules') && secPage.text.includes('securitySection') && secPage.text.includes('changePwForm') && secPage.text.includes('deleteAccountBox') && secPage.text.includes('twoFaSetupBtn') && secPage.text.includes('twoFactorLoginBox') && secPage.text.includes('reg2fa'));
+    const secJs = await req('GET', '/app.js');
+    check('app.js wires 2FA, change password, logout-all and delete account', secJs.text.includes('/api/auth/2fa/verify') && secJs.text.includes('/api/auth/2fa/enable') && secJs.text.includes('pwIsStrong') && secJs.text.includes('/api/auth/change-password') && secJs.text.includes('/api/auth/logout-all') && secJs.text.includes('/api/auth/account'));
+
 
     // --- Posting with photos ----------------------------------------------
     const job = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Plumber needed in Akwa', description: 'Fix leaking pipes.', category: 'Plumbing', location: 'Akwa', city: 'Douala', pay_amount: '25000', pay_period: 'per job', requirements: 'ID card required. Clean record required.', conditions: 'Pay by MTN Mobile Money on completion.' }) });
@@ -404,7 +507,7 @@ async function main() {
     const adminNo = await req('GET', '/api/admin/overview', { token: seekToken });
     check('non-founder cannot open admin (403)', adminNo.status === 403);
     const admin = await req('GET', '/api/admin/overview', { token: ownerToken });
-    check('founder admin sees users, jobs, houses', admin.status === 200 && admin.json.users.length === 4 && admin.json.houses.length >= 1, JSON.stringify(Object.keys(admin.json)));
+    check('founder admin sees users, jobs, houses', admin.status === 200 && admin.json.users.length >= 5 && admin.json.users.some(u => u.email === 'tfa@test.cm') && admin.json.houses.length >= 1, JSON.stringify(Object.keys(admin.json)));
     check('founder admin sees reports + payments, and ID last-4 only (no hash)', admin.json.reports.length >= 1 && admin.json.payments.length >= 1 && !JSON.stringify(admin.json.users).includes('id_card_number_hash'), JSON.stringify(admin.json));
     const contact = await req('POST', '/api/contact', { body: { name: 'Visitor', email: 'v@test.cm', message: 'How do I join?' } });
     check('contact form saves a message', contact.status === 201);
@@ -421,15 +524,18 @@ async function main() {
     const resetLink = await req('POST', '/api/admin/reset-link', { token: ownerToken, body: { email: 'serge@test.cm' } });
     check('owner creates a one-use reset link', resetLink.status === 200 && resetLink.json.resetLink.startsWith('/?reset='), JSON.stringify(resetLink.json));
     const token = resetLink.json.resetLink.replace('/?reset=', '');
-    const reset = await req('POST', '/api/auth/reset-password', { body: { token, password: 'newpass123' } });
+    const reset = await req('POST', '/api/auth/reset-password', { body: { token, password: 'Newpass123!' } });
     check('reset with a valid token sets the new password', reset.status === 200 && reset.json.ok === true, JSON.stringify(reset.json));
-    const loginNew = await req('POST', '/api/auth/login', { body: { email: 'serge@test.cm', password: 'newpass123' } });
+    const loginNew = await req('POST', '/api/auth/login', { body: { email: 'serge@test.cm', password: 'Newpass123!' } });
     check('login works with the new password', loginNew.status === 200 && !!loginNew.json.token, JSON.stringify(loginNew.json));
-    const loginOld = await req('POST', '/api/auth/login', { body: { email: 'serge@test.cm', password: 'secret123' } });
+    // The reset bumped the token version, so the pre-reset token is
+    // now invalid by design — later tests use the fresh token.
+    seekToken = loginNew.json.token;
+    const loginOld = await req('POST', '/api/auth/login', { body: { email: 'serge@test.cm', password: 'Secret123!' } });
     check('old password stops working after reset', loginOld.status === 401, JSON.stringify(loginOld.json));
-    const resetReuse = await req('POST', '/api/auth/reset-password', { body: { token, password: 'another123' } });
+    const resetReuse = await req('POST', '/api/auth/reset-password', { body: { token, password: 'Another123!' } });
     check('a used reset token is rejected', resetReuse.status === 400, JSON.stringify(resetReuse.json));
-    const resetBad = await req('POST', '/api/auth/reset-password', { body: { token: 'deadbeef', password: 'another123' } });
+    const resetBad = await req('POST', '/api/auth/reset-password', { body: { token: 'deadbeef', password: 'Another123!' } });
     check('an invalid reset token is rejected', resetBad.status === 400, JSON.stringify(resetBad.json));
 
     // --- Site-wide language setting -----------------------------------------
@@ -443,7 +549,7 @@ async function main() {
     check('seeker sets language to Pidgin on the profile', langPidgin.status === 200 && langPidgin.json.language === 'pidgin', JSON.stringify(langPidgin.json));
     const mePidgin = await req('GET', '/api/auth/me', { token: seekToken });
     check('me returns the saved language', mePidgin.json.language === 'pidgin', JSON.stringify(mePidgin.json));
-    const frUser = await req('POST', '/api/auth/register', { body: { name: 'Fatou', email: 'fatou@test.cm', password: 'secret123', role: 'seeker', city: 'Douala', language: 'fr' } });
+    const frUser = await req('POST', '/api/auth/register', { body: { name: 'Fatou', email: 'fatou@test.cm', password: 'Secret123!', role: 'seeker', city: 'Douala', language: 'fr' } });
     check('register stores the chosen language', frUser.status === 201 && frUser.json.user.language === 'fr', JSON.stringify(frUser.json));
     const askLangFr = await req('POST', '/api/ask', { token: seekToken, body: { question: 'painter in Douala', lang: 'fr' } });
     check('Ask follows the UI language hint (fr)', askLangFr.status === 200 && askLangFr.json.lang === 'fr', JSON.stringify(askLangFr.json));
@@ -482,6 +588,8 @@ async function main() {
     check('feed can never stick on "Loading listings…" (api() 30 s timeout, stale feedLoading lock cleared, render crash shows plain error + TRY AGAIN)', appJs.text.includes('AbortController') && appJs.text.includes('30000') && appJs.text.includes("t('apiTimeout')") && appJs.text.includes('feedLoadingSince') && appJs.text.includes('feedRetryBtn') && appJs.text.includes("t('tryAgain')") && appJs.text.includes('feedLoadedOnce'));
     check('refresh never drops a logged-in user to the landing page or the chooser (ui state saved in hw237_ui, ?dashboard=1 stripped, dashboard restored before loadMe, only an invalid token shows landing)', appJs.text.includes("localStorage.setItem('hw237_ui'") && appJs.text.includes('clearDashboardParam') && appJs.text.includes('restoreDashboard') && appJs.text.includes("return 'offline'") && appJs.text.includes("return 'invalid'") && appJs.text.includes("if (status === 'invalid') { showView('landing'); return; }") && appJs.text.includes('saveUiState'));
     check('Home tab reloads the feed if it never loaded', appJs.text.includes("if (!state.feedLoadedOnce && !state.feedLoading) loadFeed();"));
+    check('employer/landlord Home shows the public feed too, not only their own posts (feedEmployer + feedLandlord, renderRoleFeed, browse-all labels in EN/FR/Pidgin)', page.text.includes('id="feedEmployer"') && page.text.includes('id="feedLandlord"') && page.text.includes('data-i18n="browseAllJobs"') && page.text.includes('data-i18n="browseAllHouses"') && page.text.includes('BROWSE ALL JOBS') && page.text.includes('BROWSE ALL HOUSES') && appJs.text.includes('function renderRoleFeed()') && appJs.text.includes("browseAllJobs: 'BROWSE ALL JOBS'") && appJs.text.includes("browseAllJobs: 'VOIR TOUS LES EMPLOIS'") && appJs.text.includes("browseAllJobs: 'SEE ALL WOK DEM'") && appJs.text.includes("browseAllHouses: 'BROWSE ALL HOUSES'") && appJs.text.includes("browseAllHouses: 'VOIR TOUS LES LOGEMENTS'") && appJs.text.includes("browseAllHouses: 'SEE ALL HAUS DEM'") && !page.text.includes('no public feed'));
+    check('app.js/js is cache-busted so a phone cannot keep serving the pre-timeout build (app.js?v= + styles.css?v=)', page.text.includes('app.js?v=') && page.text.includes('styles.css?v=') && appJs.text.includes('renderRoleFeed()'));
     check('social feel reaches every tab (profile segments + folded edit form, message filters + tab badge, thread header, menu profile card)', page.text.includes('profile-segments') && page.text.includes('profileEditToggle') && page.text.includes('profileViewPublicBtn') && page.text.includes('profilePostsWrap') && page.text.includes('profileRatingsWrap') && page.text.includes('profileSavedWrap') && page.text.includes('msg-filter') && page.text.includes('tabMsgBadge') && page.text.includes('threadPartnerAvatar') && page.text.includes('menuProfileCard') && page.text.includes('activityTitle') && appJs.text.includes('applyProfileSegment') && appJs.text.includes('updateTabMsgBadge') && appJs.text.includes('fillMenuProfile') && appJs.text.includes("msgFilter: 'all'") && appJs.text.includes("profileSegment: 'posts'") && appJs.text.includes('MODIFIER MON PROFIL') && appJs.text.includes('CHANGE MA PROFILE') && stylesCss.text.includes('.profile-segments') && stylesCss.text.includes('.tab-badge') && stylesCss.text.includes('.thread-head'));
     check('Find Work card shows a builder at work in Cameroon, not the empty workshop (builder-at-work.jpg, carpenter-workshop gone)', page.text.includes('/images/builder-at-work.jpg') && page.text.includes('A builder laying bricks at work in Cameroon') && !page.text.includes('carpenter-workshop') && !page.text.includes("A carpenter's workshop"));
     const findWorkPhoto = await req('GET', '/images/builder-at-work.jpg');

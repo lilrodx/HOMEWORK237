@@ -205,3 +205,20 @@ alter table messages add column if not exists read_at timestamptz;
 -- new device; the browser's localStorage copy wins on a device where the
 -- user already picked one. Default 'en'.
 alter table users add column if not exists language text check (language in ('en','fr','pidgin')) default 'en';
+
+-- Account security (2026-12-08): two-factor authentication (TOTP), and
+-- token versioning so "log out everywhere" can invalidate old logins.
+-- 2FA secret is stored server-side only, never returned except at setup
+-- time (the secret itself, once, so the user can add it to their
+-- authenticator app). Backup codes are stored only as SHA-256 hashes.
+alter table users add column if not exists two_factor_enabled boolean default false;
+alter table users add column if not exists two_factor_secret text;
+alter table users add column if not exists token_version integer default 0;
+create table if not exists two_factor_backup_codes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete cascade not null,
+  code_hash text not null,
+  used_at timestamptz,
+  created_at timestamptz default now()
+);
+create index if not exists two_factor_backup_codes_user_idx on two_factor_backup_codes (user_id, used_at);

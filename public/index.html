@@ -22,7 +22,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261208c">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -216,8 +216,14 @@
 
         <form id="loginForm" class="form">
           <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" required autocomplete="email"></label>
-          <label><span data-i18n="password">PASSWORD</span> <input type="password" name="password" required autocomplete="current-password"></label>
-          <button class="btn btn-primary btn-block" type="submit" data-i18n="authLogin">LOG IN</button>
+          <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" name="password" id="loginPassword" required autocomplete="current-password"><button class="pw-eye" type="button" data-eye="loginPassword" aria-label="Show password">👁</button></span></label>
+          <div id="twoFactorLoginBox" class="hidden">
+            <p class="dim" data-i18n="twoFactorLoginLead">This account has two-factor authentication on. Enter the 6-digit code from your authenticator app (or a backup code).</p>
+            <label><span data-i18n="twoFactorCode">6-DIGIT CODE FROM YOUR APP</span> <input type="text" id="twoFactorLoginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+            <button class="btn btn-primary btn-block" type="button" id="twoFactorLoginBtn" data-i18n="twoFactorVerify">VERIFY CODE</button>
+            <p class="form-msg" id="twoFactorLoginMsg" role="status"></p>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" id="loginSubmitBtn" data-i18n="authLogin">LOG IN</button>
           <p class="form-msg" id="loginMsg" role="status"></p>
           <p class="center"><button class="btn btn-ghost" type="button" id="forgotLink" data-i18n="forgot">Forgot password?</button></p>
         </form>
@@ -234,8 +240,9 @@
         <form id="resetForm" class="form hidden">
           <h3 data-i18n="newPassTitle">CHOOSE A NEW PASSWORD</h3>
           <p class="dim" data-i18n="newPassLead">Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.</p>
-          <label><span data-i18n="newPassword">NEW PASSWORD</span> <input type="password" id="resetPassword" required minlength="6" autocomplete="new-password"></label>
-          <label><span data-i18n="repeatPassword">REPEAT NEW PASSWORD</span> <input type="password" id="resetPassword2" required minlength="6" autocomplete="new-password"></label>
+          <label><span data-i18n="newPassword">NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="resetPassword" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="resetPassword" aria-label="Show password">👁</button></span></label>
+          <ul class="pw-rules" id="resetPwRules"></ul>
+          <label><span data-i18n="repeatPassword">REPEAT NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="resetPassword2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="resetPassword2" aria-label="Show password">👁</button></span></label>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="setNewPassword">SET NEW PASSWORD</button>
           <p class="form-msg" id="resetMsg" role="status"></p>
         </form>
@@ -243,7 +250,10 @@
         <form id="registerForm" class="form hidden">
           <label><span data-i18n="fullName">FULL NAME</span> <input type="text" name="name" required autocomplete="name"></label>
           <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" required autocomplete="email"></label>
-          <label><span data-i18n="password">PASSWORD</span> <input type="password" name="password" required minlength="6" autocomplete="new-password"></label>
+          <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" name="password" id="registerPassword" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="registerPassword" aria-label="Show password">👁</button></span></label>
+          <ul class="pw-rules" id="registerPwRules"></ul>
+          <label><span data-i18n="confirmPassword">CONFIRM PASSWORD</span> <span class="pw-wrap"><input type="password" name="passwordConfirm" id="registerPassword2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="registerPassword2" aria-label="Show password">👁</button></span></label>
+          <label class="check"><input type="checkbox" id="reg2fa"> <span data-i18n="twoFactorSetupAtSignup">Turn on two-factor authentication after creating my account</span></label>
           <label><span data-i18n="phone">PHONE</span> <input type="tel" name="phone" autocomplete="tel" placeholder="e.g. 6XX XXX XXX"></label>
           <label><span data-i18n="idCardOptional">ID CARD NUMBER (OPTIONAL — FOR VERIFICATION)</span> <input type="text" name="idCardNumber" autocomplete="off" placeholder="e.g. 123456789" data-i18n-ph="idCardExample" minlength="6" maxlength="20"></label>
           <p class="dim" data-i18n="idCardNote">Only used to give you a Verified ID badge. It is stored hashed, never shown in full to anyone, and never checked against a government register.</p>
@@ -294,8 +304,8 @@
 
       <!-- HOME tab — role-specific, like the prototype:
            seeker: search + Ask hint + Jobs/Houses feed + My applications
-           employer: Post a job + Jobs you posted + Applications received
-           landlord: List a house + Houses you listed (no public feed) -->
+           employer: Post a job + Jobs you posted + Applications received + public jobs feed
+           landlord: List a house + Houses you listed + public houses feed -->
       <div id="tab-home" class="tab-panel">
         <!-- Seeker Home -->
         <div id="homeSeeker">
@@ -375,6 +385,15 @@
             <h3 data-i18n="appsReceived">APPLICATIONS RECEIVED</h3>
             <div id="employerAppsList"></div>
           </div>
+          <!-- Public feed, below your own posts: every job on HomeWork237,
+               including other people's posts, so you can see what people
+               post — and see your own post live in the feed. -->
+          <div id="employerFeedWrap">
+            <h3 data-i18n="browseAllJobs">BROWSE ALL JOBS</h3>
+            <p class="dim" data-i18n="browseAllJobsSub">Every job on HomeWork237 — including other people's posts.</p>
+            <div id="feedEmployer" class="feed"></div>
+            <p class="dim center" id="feedEmployerStatus"></p>
+          </div>
         </div>
 
         <!-- Landlord Home -->
@@ -384,6 +403,15 @@
           <div id="myHousesList" class="feed"></div>
           <p class="dim" id="myHousesStatus" data-i18n="myHousesLoading">Loading your houses…</p>
           <p class="dim" data-i18n="takenNote">A Taken house disappears from the public feed and comes back when you set it to Available again.</p>
+          <!-- Public feed, below your own listings: every house on
+               HomeWork237, including other people's posts, so you can see
+               what people post — and see your own listing live in the feed. -->
+          <div id="landlordFeedWrap">
+            <h3 data-i18n="browseAllHouses">BROWSE ALL HOUSES</h3>
+            <p class="dim" data-i18n="browseAllHousesSub">Every house on HomeWork237 — including other people's listings.</p>
+            <div id="feedLandlord" class="feed"></div>
+            <p class="dim center" id="feedLandlordStatus"></p>
+          </div>
         </div>
       </div>
 
@@ -484,6 +512,51 @@
         <h3><span data-i18n="myPayments">MY PAYMENTS</span> <span class="helper-tag" data-i18n="paymentsTag">TEST FLOW — NO REAL MONEY MOVES YET</span></h3>
         <p class="dim" data-i18n="paymentsLead">MTN / Orange Money payments are a test flow until a real merchant account is connected. A payment here only records your intent — confirm with the other person in Messages before sending any real money.</p>
         <div id="paymentsList"></div>
+        <h3 data-i18n="securityTitle">SECURITY</h3>
+        <div class="menu-list" id="securitySection">
+          <div class="menu-row"><span data-i18n="twoFactorTitle">TWO-FACTOR AUTHENTICATION (2FA)</span><strong id="twoFaStatus">—</strong></div>
+          <p class="dim" data-i18n="twoFactorLead">With 2FA on, logging in needs your password AND a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator or any TOTP app) — so even if someone knows your password, they cannot get in.</p>
+          <div class="menu-row"><span></span><span><button class="btn btn-outline" type="button" id="twoFaSetupBtn" data-i18n="twoFactorSetup">SET UP 2FA</button> <button class="btn btn-outline hidden" type="button" id="twoFaDisableBtn" data-i18n="twoFactorDisable">TURN OFF 2FA</button></span></div>
+          <div id="twoFaSetupBox" class="hidden">
+            <p class="dim" data-i18n="twoFactorSetupLead">1. Open your authenticator app, add a new account and type in the secret below. 2. Type the 6-digit code the app shows, then tap Enable.</p>
+            <p><span data-i18n="twoFactorSecret">Your secret key — type it into the app:</span> <code id="twoFaSecret"></code></p>
+            <label><span data-i18n="twoFactorCode">6-DIGIT CODE FROM YOUR APP</span> <input type="text" id="twoFaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+            <button class="btn btn-primary" type="button" id="twoFaEnableBtn" data-i18n="twoFactorEnable">ENABLE 2FA</button>
+            <p class="form-msg" id="twoFaMsg" role="status"></p>
+          </div>
+          <div id="twoFaBackupBox" class="hidden">
+            <h4 data-i18n="twoFactorBackupTitle">YOUR BACKUP CODES — SAVE THESE NOW</h4>
+            <p class="dim" data-i18n="twoFactorBackupLead">If you lose your phone, one of these codes lets you log in once each. They are shown only once — write them down or save them somewhere safe.</p>
+            <p><code id="twoFaBackupList"></code></p>
+          </div>
+          <div id="twoFaDisableBox" class="hidden">
+            <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" id="twoFaDisablePw" autocomplete="current-password"><button class="pw-eye" type="button" data-eye="twoFaDisablePw" aria-label="Show password">👁</button></span></label>
+            <label><span data-i18n="twoFactorCode">6-DIGIT CODE FROM YOUR APP</span> <input type="text" id="twoFaDisableCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+            <button class="btn btn-danger" type="button" id="twoFaDisableConfirmBtn" data-i18n="twoFactorDisable">TURN OFF 2FA</button>
+            <p class="form-msg" id="twoFaDisableMsg" role="status"></p>
+          </div>
+          <form id="changePwForm" class="form">
+            <h4 data-i18n="changePasswordTitle">CHANGE PASSWORD</h4>
+            <label><span data-i18n="currentPassword">CURRENT PASSWORD</span> <span class="pw-wrap"><input type="password" id="changePwCurrent" required autocomplete="current-password"><button class="pw-eye" type="button" data-eye="changePwCurrent" aria-label="Show password">👁</button></span></label>
+            <label><span data-i18n="newPassword">NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="changePwNew" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="changePwNew" aria-label="Show password">👁</button></span></label>
+            <ul class="pw-rules" id="changePwRules"></ul>
+            <label><span data-i18n="confirmPassword">CONFIRM PASSWORD</span> <span class="pw-wrap"><input type="password" id="changePwNew2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="changePwNew2" aria-label="Show password">👁</button></span></label>
+            <button class="btn btn-primary" type="submit" data-i18n="changePasswordBtn">CHANGE PASSWORD</button>
+            <p class="form-msg" id="changePwMsg" role="status"></p>
+          </form>
+          <div class="menu-row"><span data-i18n="logoutAll">LOG OUT EVERYWHERE</span><button class="btn btn-outline" type="button" id="logoutAllBtn" data-i18n="logoutAll">LOG OUT EVERYWHERE</button></div>
+          <p class="dim" data-i18n="logoutAllLead">Signs this account out on every phone and computer, including this one.</p>
+          <p class="form-msg" id="logoutAllMsg" role="status"></p>
+          <div class="menu-row"><span data-i18n="deleteAccountTitle">DELETE MY ACCOUNT</span><button class="btn btn-danger" type="button" id="deleteAccountBtn" data-i18n="deleteAccountBtn">DELETE MY ACCOUNT</button></div>
+          <div id="deleteAccountBox" class="hidden">
+            <p class="dim" data-i18n="deleteAccountLead">This is permanent. It deletes your account, your jobs and houses, your applications, your messages and your ratings. This cannot be undone.</p>
+            <p class="dim" data-i18n="deleteAccountConfirm">Type DELETE to confirm, and enter your password. Your account, posts, applications and messages will be gone for good.</p>
+            <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" id="deletePw" autocomplete="current-password"><button class="pw-eye" type="button" data-eye="deletePw" aria-label="Show password">👁</button></span></label>
+            <label><span data-i18n="deleteAccountType">Type DELETE to confirm</span> <input type="text" id="deleteConfirmText" autocomplete="off" placeholder="DELETE"></label>
+            <button class="btn btn-danger" type="button" id="deleteAccountConfirmBtn" data-i18n="deleteAccountBtn">DELETE MY ACCOUNT</button>
+            <p class="form-msg" id="deleteMsg" role="status"></p>
+          </div>
+        </div>
         <h3 data-i18n="menuSettings">MENU / SETTINGS</h3>
         <div class="menu-list">
           <div class="menu-row"><span data-i18n="theme">THEME</span><button class="btn btn-outline" type="button" id="themeToggleMenu">SWITCH TO DARK</button></div>
@@ -608,6 +681,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261208c"></script>
 </body>
 </html>

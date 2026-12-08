@@ -6,7 +6,7 @@ const { pool, initDb } = require('./db');
 
 async function main() {
   await initDb();
-  const hash = await bcrypt.hash('sample123', 10);
+  const hash = await bcrypt.hash('Sample123!', 10);
   const users = [
     ['Amina B.', 'amina.sample@homework237.example', 'employer', 'Douala'],
     ['Jean K.', 'jean.sample@homework237.example', 'landlord', 'Douala'],
@@ -45,7 +45,7 @@ async function main() {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,
       [ids['jean.sample@homework237.example'], title, desc, loc, city, price, period, rooms, cond, req]);
   }
-  console.log('Seed done. Sample accounts (password: sample123): amina.sample@homework237.example, jean.sample@homework237.example, serge.sample@homework237.example');
+  console.log('Seed done. Sample accounts (password: Sample123!): amina.sample@homework237.example, jean.sample@homework237.example, serge.sample@homework237.example');
   await pool.end();
 }
 

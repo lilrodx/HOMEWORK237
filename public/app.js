@@ -90,6 +90,52 @@ function formValue(form, name) {
   return el ? el.value.trim() : '';
 }
 
+/* ---------- account security: strong passwords + show/hide eye ---------- */
+
+/** Strong-password check, same rules as the server: 8+ characters, a
+    letter, a number and a special character. Returns each rule so the
+    checklist under the field can tick them off while the user types. */
+function pwCheck(pw) {
+  const v = String(pw || '');
+  return {
+    length: v.length >= 8,
+    letter: /[A-Za-z]/.test(v),
+    number: /[0-9]/.test(v),
+    special: /[^A-Za-z0-9]/.test(v),
+  };
+}
+function pwIsStrong(pw) {
+  const c = pwCheck(pw);
+  return c.length && c.letter && c.number && c.special;
+}
+/** Fill a <ul class="pw-rules"> with the five rules, ticking the ones met.
+    `confirm` is the repeat-password value when there is one. */
+function renderPwRules(el, pw, confirm) {
+  if (!el) return;
+  const c = pwCheck(pw);
+  const rows = [
+    ['length', 'pwRuleLength'], ['letter', 'pwRuleLetter'],
+    ['number', 'pwRuleNumber'], ['special', 'pwRuleSpecial'],
+  ];
+  let html = rows.map(([k, label]) => '<li class="' + (c[k] ? 'ok' : '') + '">' + esc(t(label)) + '</li>').join('');
+  if (confirm !== undefined) {
+    const match = String(pw || '') !== '' && String(pw) === String(confirm);
+    html += '<li class="' + (match ? 'ok' : '') + '">' + esc(t('pwRuleMatch')) + '</li>';
+  }
+  el.innerHTML = html;
+}
+/** Wire a password field + its repeat field to a rules list. */
+function wirePwRules(pwId, confirmId, rulesId) {
+  const pw = document.getElementById(pwId);
+  const cf = confirmId ? document.getElementById(confirmId) : null;
+  const rules = document.getElementById(rulesId);
+  if (!pw || !rules) return;
+  const update = () => renderPwRules(rules, pw.value, cf ? cf.value : undefined);
+  pw.addEventListener('input', update);
+  if (cf) cf.addEventListener('input', update);
+  update();
+}
+
 /* ---------- state ---------- */
 
 // Everything the app remembers while it runs lives here.
@@ -134,6 +180,8 @@ const state = {
   profileSegment: 'posts', // profile section shown below the header: posts | reviews | saved
   likes: new Set(),   // "job:12" / "house:7" ids the user liked
   featured: [],       // newest jobs + houses for the Featured row
+  twoFactorTemp: null, // short-lived token while the 2FA code step runs
+  dashTab: null,      // dashboard tab opened on the login click (2FA may delay it)
 };
 
 const OWNER_EMAIL = 'marcrodneyxx@gmail.com';
@@ -233,6 +281,7 @@ function langIs(v) { return LANGS.includes(v) ? v : 'en'; }
 function translateServerError(msg) {
   const m = String(msg || '');
   if (/does not look like an ID card number/i.test(m)) return t('idCardFormatError');
+  if (/at least 8 characters and include a letter/i.test(m)) return t('pwWeak');
   return m;
 }
 
@@ -433,6 +482,54 @@ Object.assign(I18N.en, {
   sending: 'Sending…', resetMismatch: 'The two new passwords do not match.',
   settingPassword: 'Setting your new password…',
   passwordChanged: 'Password changed — log in with your new password.',
+  // Account security: strong passwords, 2FA, change / delete account
+  confirmPassword: 'CONFIRM PASSWORD',
+  pwRulesTitle: 'Your password must have:',
+  pwRuleLength: 'At least 8 characters',
+  pwRuleLetter: 'A letter (A–Z)',
+  pwRuleNumber: 'A number (0–9)',
+  pwRuleSpecial: 'A special character (! @ # $ %)',
+  pwRuleMatch: 'Both passwords match',
+  pwShow: 'Show password', pwHide: 'Hide password',
+  pwWeak: 'Your password must be at least 8 characters and include a letter, a number and a special character (like ! @ # $).',
+  pwMismatch: 'The two passwords do not match.',
+  securityTitle: 'SECURITY',
+  twoFactorTitle: 'TWO-FACTOR AUTHENTICATION (2FA)',
+  twoFactorLead: 'With 2FA on, logging in needs your password AND a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator or any TOTP app) — so even if someone knows your password, they cannot get in.',
+  twoFactorOn: '2FA IS ON ✓', twoFactorOff: '2FA IS OFF',
+  twoFactorSetup: 'SET UP 2FA', twoFactorDisable: 'TURN OFF 2FA',
+  twoFactorSetupLead: '1. Open your authenticator app, add a new account and type in the secret below. 2. Type the 6-digit code the app shows, then tap Enable.',
+  twoFactorSecret: 'Your secret key — type it into the app:',
+  twoFactorCode: '6-DIGIT CODE FROM YOUR APP',
+  twoFactorEnable: 'ENABLE 2FA', twoFactorVerify: 'VERIFY CODE',
+  twoFactorEnabled: 'Two-factor authentication is on. Keep your backup codes safe.',
+  twoFactorDisabled: 'Two-factor authentication is off.',
+  twoFactorBadCode: 'That code is not correct. Check your authenticator app and try again.',
+  twoFactorBackupTitle: 'YOUR BACKUP CODES — SAVE THESE NOW',
+  twoFactorBackupLead: 'If you lose your phone, one of these codes lets you log in once each. They are shown only once — write them down or save them somewhere safe.',
+  twoFactorLoginLead: 'This account has two-factor authentication on. Enter the 6-digit code from your authenticator app (or a backup code).',
+  twoFactorRequired: 'Enter your 6-digit code',
+  twoFactorSetupAtSignup: 'Turn on two-factor authentication after creating my account',
+  twoFactorSetupFail: 'Could not set up 2FA: ', twoFactorEnableFail: 'Could not enable 2FA: ',
+  twoFactorDisableFail: 'Could not turn off 2FA: ',
+  changePasswordTitle: 'CHANGE PASSWORD',
+  currentPassword: 'CURRENT PASSWORD',
+  changePasswordBtn: 'CHANGE PASSWORD',
+  passwordChangedOk: 'Password changed.',
+  changePasswordFail: 'Could not change password: ',
+  logoutAll: 'LOG OUT EVERYWHERE',
+  logoutAllLead: 'Signs this account out on every phone and computer, including this one.',
+  logoutAllDone: 'Logged out everywhere. Please log in again.',
+  logoutAllFail: 'Could not log out everywhere: ',
+  deleteAccountTitle: 'DELETE MY ACCOUNT',
+  deleteAccountLead: 'This is permanent. It deletes your account, your jobs and houses, your applications, your messages and your ratings. This cannot be undone.',
+  deleteAccountBtn: 'DELETE MY ACCOUNT',
+  deleteAccountConfirm: 'Type DELETE to confirm, and enter your password. Your account, posts, applications and messages will be gone for good.',
+  deleteAccountType: 'Type DELETE to confirm',
+  deleteAccountDone: 'Your account has been deleted.',
+  deleteAccountFail: 'Could not delete your account: ',
+  deleteAccountOwner: 'The founder account cannot be deleted.',
+  twoFactorPending: 'Two-factor authentication: finish the setup in Menu → Security.',
   resetFail: 'Could not reset: ', forgotSendFail: 'Could not send: ',
   hiUser: 'Hi, {name}',
   roleSeekerPill: 'JOB SEEKER', roleEmployerPill: 'EMPLOYER', roleLandlordPill: 'LANDLORD',
@@ -466,6 +563,8 @@ Object.assign(I18N.en, {
   askNoMatchSub: 'Try a wider search — for example just "plumber" or just "Douala".',
   askFail: 'Ask HomeWork AI could not answer right now: ',
   feedJobs: 'JOBS', feedHouses: 'HOUSES', feedList: '▦ LIST', feedReel: '▶ REEL',
+  browseAllJobs: 'BROWSE ALL JOBS', browseAllJobsSub: 'Every job on HomeWork237 — including other people\'s posts.',
+  browseAllHouses: 'BROWSE ALL HOUSES', browseAllHousesSub: 'Every house on HomeWork237 — including other people\'s listings.',
   feedLoading: 'Loading listings…', feedLoadingMore: 'Loading more listings…', loadMore: 'LOAD MORE',
   feedShowing: 'Showing {n} of {total} {type}s — keep scrolling for more.',
   feedShowingAll: 'Showing all {n} {type}{s}.',
@@ -531,6 +630,9 @@ Object.assign(I18N.en, {
   reviewsSuffix: 'from {n} review(s)', profileLoadFail: 'Profile could not be loaded.',
   checkProfile: 'CHECK {NAME}’S PROFILE & RATINGS',
   managePost: 'MANAGE YOUR POST', editBtn: 'EDIT', deleteBtn: 'DELETE',
+  yourPost: 'YOUR POST', appsReceived: '{n} application(s) received', noAppsYet: 'No applications yet',
+  feedVisible: 'Showing in the public feed', feedHidden: 'Hidden from the public feed — set it to Available to show it again',
+  stepPosted: 'Posted', stepApps: 'Applications', stepReserved: 'Reserved', stepTaken: 'Taken',
   updateStatus: 'UPDATE STATUS', statusTakenHidden: 'Taken (hidden from feed)',
   applyTitle: 'APPLY FOR THIS JOB',
   applyMsgLabel: 'YOUR MESSAGE TO THE EMPLOYER',
@@ -779,6 +881,54 @@ Object.assign(I18N.fr, {
   sending: 'Envoi…', resetMismatch: 'Les deux nouveaux mots de passe ne correspondent pas.',
   settingPassword: 'Définition de votre nouveau mot de passe…',
   passwordChanged: 'Mot de passe modifié — connectez-vous avec votre nouveau mot de passe.',
+  // Account security: strong passwords, 2FA, change / delete account
+  confirmPassword: 'CONFIRMER LE MOT DE PASSE',
+  pwRulesTitle: 'Votre mot de passe doit contenir :',
+  pwRuleLength: 'Au moins 8 caractères',
+  pwRuleLetter: 'Une lettre (A–Z)',
+  pwRuleNumber: 'Un chiffre (0–9)',
+  pwRuleSpecial: 'Un caractère spécial (! @ # $ %)',
+  pwRuleMatch: 'Les deux mots de passe correspondent',
+  pwShow: 'Afficher le mot de passe', pwHide: 'Masquer le mot de passe',
+  pwWeak: 'Votre mot de passe doit contenir au moins 8 caractères, une lettre, un chiffre et un caractère spécial (comme ! @ # $).',
+  pwMismatch: 'Les deux mots de passe ne correspondent pas.',
+  securityTitle: 'SÉCURITÉ',
+  twoFactorTitle: 'AUTHENTIFICATION À DEUX FACTEURS (2FA)',
+  twoFactorLead: 'Avec la 2FA, la connexion demande votre mot de passe ET un code à 6 chiffres de votre application d’authentification (Google Authenticator, Microsoft Authenticator ou toute application TOTP) — même si quelqu’un connaît votre mot de passe, il ne peut pas entrer.',
+  twoFactorOn: '2FA ACTIVÉE ✓', twoFactorOff: '2FA DÉSACTIVÉE',
+  twoFactorSetup: 'CONFIGURER LA 2FA', twoFactorDisable: 'DÉSACTIVER LA 2FA',
+  twoFactorSetupLead: '1. Ouvrez votre application d’authentification, ajoutez un compte et tapez la clé secrète ci-dessous. 2. Tapez le code à 6 chiffres affiché, puis touchez Activer.',
+  twoFactorSecret: 'Votre clé secrète — tapez-la dans l’application :',
+  twoFactorCode: 'CODE À 6 CHIFFRES DE VOTRE APPLICATION',
+  twoFactorEnable: 'ACTIVER LA 2FA', twoFactorVerify: 'VÉRIFIER LE CODE',
+  twoFactorEnabled: 'L’authentification à deux facteurs est activée. Gardez vos codes de secours en lieu sûr.',
+  twoFactorDisabled: 'L’authentification à deux facteurs est désactivée.',
+  twoFactorBadCode: 'Ce code n’est pas correct. Vérifiez votre application et réessayez.',
+  twoFactorBackupTitle: 'VOS CODES DE SECOURS — ENREGISTREZ-LES MAINTENANT',
+  twoFactorBackupLead: 'Si vous perdez votre téléphone, un de ces codes vous permet de vous connecter une fois chacun. Ils ne sont affichés qu’une seule fois — notez-les ou enregistrez-les en lieu sûr.',
+  twoFactorLoginLead: 'Ce compte a l’authentification à deux facteurs. Entrez le code à 6 chiffres de votre application (ou un code de secours).',
+  twoFactorRequired: 'Entrez votre code à 6 chiffres',
+  twoFactorSetupAtSignup: 'Activer l’authentification à deux facteurs après la création de mon compte',
+  twoFactorSetupFail: 'Impossible de configurer la 2FA : ', twoFactorEnableFail: 'Impossible d’activer la 2FA : ',
+  twoFactorDisableFail: 'Impossible de désactiver la 2FA : ',
+  changePasswordTitle: 'CHANGER LE MOT DE PASSE',
+  currentPassword: 'MOT DE PASSE ACTUEL',
+  changePasswordBtn: 'CHANGER LE MOT DE PASSE',
+  passwordChangedOk: 'Mot de passe modifié.',
+  changePasswordFail: 'Impossible de changer le mot de passe : ',
+  logoutAll: 'SE DÉCONNECTER PARTOUT',
+  logoutAllLead: 'Déconnecte ce compte de tous les téléphones et ordinateurs, y compris celui-ci.',
+  logoutAllDone: 'Déconnecté partout. Veuillez vous reconnecter.',
+  logoutAllFail: 'Impossible de se déconnecter partout : ',
+  deleteAccountTitle: 'SUPPRIMER MON COMPTE',
+  deleteAccountLead: 'C’est définitif. Cela supprime votre compte, vos emplois et maisons, vos candidatures, vos messages et vos avis. Impossible d’annuler.',
+  deleteAccountBtn: 'SUPPRIMER MON COMPTE',
+  deleteAccountConfirm: 'Tapez SUPPRIMER pour confirmer, et entrez votre mot de passe. Votre compte, vos annonces, vos candidatures et vos messages disparaîtront pour de bon.',
+  deleteAccountType: 'Tapez SUPPRIMER pour confirmer',
+  deleteAccountDone: 'Votre compte a été supprimé.',
+  deleteAccountFail: 'Impossible de supprimer votre compte : ',
+  deleteAccountOwner: 'Le compte du fondateur ne peut pas être supprimé.',
+  twoFactorPending: 'Authentification à deux facteurs : terminez la configuration dans Menu → Sécurité.',
   resetFail: 'Impossible de réinitialiser : ', forgotSendFail: 'Impossible d’envoyer : ',
   hiUser: 'Bonjour, {name}',
   roleSeekerPill: 'CHERCHEUR D’EMPLOI', roleEmployerPill: 'EMPLOYEUR', roleLandlordPill: 'PROPRIÉTAIRE',
@@ -810,6 +960,8 @@ Object.assign(I18N.fr, {
   askNoMatchSub: 'Essayez une recherche plus large — par exemple juste « plombier » ou juste « Douala ».',
   askFail: 'Ask HomeWork AI n’a pas pu répondre pour l’instant : ',
   feedJobs: 'EMPLOIS', feedHouses: 'LOGEMENTS', feedList: '▦ LISTE', feedReel: '▶ REEL',
+  browseAllJobs: 'VOIR TOUS LES EMPLOIS', browseAllJobsSub: 'Tous les emplois sur HomeWork237 — y compris ceux des autres.',
+  browseAllHouses: 'VOIR TOUS LES LOGEMENTS', browseAllHousesSub: 'Tous les logements sur HomeWork237 — y compris ceux des autres.',
   feedLoading: 'Chargement des annonces…', feedLoadingMore: 'Chargement d’autres annonces…', loadMore: 'CHARGER PLUS',
   feedShowing: 'Affichage de {n} sur {total} {type}s — continuez à défiler pour en voir plus.',
   feedShowingAll: 'Affichage des {n} {type}{s}.',
@@ -872,6 +1024,9 @@ Object.assign(I18N.fr, {
   reviewsSuffix: 'sur la base de {n} avis', profileLoadFail: 'Impossible de charger le profil.',
   checkProfile: 'VOIR LE PROFIL ET LES AVIS DE {NAME}',
   managePost: 'GÉRER VOTRE ANNONCE', editBtn: 'MODIFIER', deleteBtn: 'SUPPRIMER',
+  yourPost: 'VOTRE ANNONCE', appsReceived: '{n} candidature(s) reçue(s)', noAppsYet: 'Aucune candidature pour l’instant',
+  feedVisible: 'Visible dans le fil public', feedHidden: 'Masquée du fil public — remettez-la sur Disponible pour la montrer à nouveau',
+  stepPosted: 'Publiée', stepApps: 'Candidatures', stepReserved: 'Réservée', stepTaken: 'Prise',
   updateStatus: 'METTRE À JOUR LE STATUT', statusTakenHidden: 'Pris (masqué du fil)',
   applyTitle: 'POSTULER À CET EMPLOI',
   applyMsgLabel: 'VOTRE MESSAGE À L’EMPLOYEUR',
@@ -1142,6 +1297,54 @@ Object.assign(I18N.pidgin, {
   sending: 'E dey send…', resetMismatch: 'Di two new password dem no match.',
   settingPassword: 'E dey set your new password…',
   passwordChanged: 'Password don change — enter with your new password.',
+  // Account security: strong passwords, 2FA, change / delete account
+  confirmPassword: 'CONFIRM PASSWORD',
+  pwRulesTitle: 'Your password must get:',
+  pwRuleLength: 'At least 8 character dem',
+  pwRuleLetter: 'One letter (A–Z)',
+  pwRuleNumber: 'One number (0–9)',
+  pwRuleSpecial: 'One special character (! @ # $ %)',
+  pwRuleMatch: 'Di two password dem match',
+  pwShow: 'Show password', pwHide: 'Hide password',
+  pwWeak: 'Your password must get at least 8 character dem, one letter, one number and one special character (like ! @ # $).',
+  pwMismatch: 'Di two password dem no match.',
+  securityTitle: 'SECURITY',
+  twoFactorTitle: 'TWO-FACTOR AUTHENTICATION (2FA)',
+  twoFactorLead: 'With 2FA on, to enter you need your password AND 6-digit code from authenticator app (Google Authenticator, Microsoft Authenticator or any TOTP app) — so even if somebody know your password, e no fit enter.',
+  twoFactorOn: '2FA DON ON ✓', twoFactorOff: '2FA DON OFF',
+  twoFactorSetup: 'SET UP 2FA', twoFactorDisable: 'TURN OFF 2FA',
+  twoFactorSetupLead: '1. Open your authenticator app, add new account and type di secret below. 2. Type di 6-digit code wey di app show, den tap Enable.',
+  twoFactorSecret: 'Your secret key — type am inside di app:',
+  twoFactorCode: '6-DIGIT CODE FROM YOUR APP',
+  twoFactorEnable: 'ENABLE 2FA', twoFactorVerify: 'VERIFY CODE',
+  twoFactorEnabled: 'Two-factor authentication don on. Keep your backup code dem safe.',
+  twoFactorDisabled: 'Two-factor authentication don off.',
+  twoFactorBadCode: 'Dat code no correct. Check your authenticator app and try again.',
+  twoFactorBackupTitle: 'YOUR BACKUP CODE DEM — SAVE DEM NOW',
+  twoFactorBackupLead: 'If you loss your phone, one of dis code dem go let you enter one time each. Dem go show dem only one time — write dem down or save dem for safe place.',
+  twoFactorLoginLead: 'Dis account get two-factor authentication. Enter di 6-digit code from your authenticator app (or backup code).',
+  twoFactorRequired: 'Enter your 6-digit code',
+  twoFactorSetupAtSignup: 'Turn on two-factor authentication after I create my account',
+  twoFactorSetupFail: 'E no fit set up 2FA: ', twoFactorEnableFail: 'E no fit enable 2FA: ',
+  twoFactorDisableFail: 'E no fit turn off 2FA: ',
+  changePasswordTitle: 'CHANGE PASSWORD',
+  currentPassword: 'CURRENT PASSWORD',
+  changePasswordBtn: 'CHANGE PASSWORD',
+  passwordChangedOk: 'Password don change.',
+  changePasswordFail: 'E no fit change password: ',
+  logoutAll: 'COMOT EVERYWHERE',
+  logoutAllLead: 'E go sign dis account out for every phone and computer, including dis one.',
+  logoutAllDone: 'You don comot everywhere. Enter again.',
+  logoutAllFail: 'E no fit comot everywhere: ',
+  deleteAccountTitle: 'DELETE MY ACCOUNT',
+  deleteAccountLead: 'Na forever. E go delete your account, your job and haus dem, your application dem, your message dem and your rating dem. You no fit undo am.',
+  deleteAccountBtn: 'DELETE MY ACCOUNT',
+  deleteAccountConfirm: 'Type DELETE to confirm, and enter your password. Your account, post dem, application dem and message dem go comot for good.',
+  deleteAccountType: 'Type DELETE to confirm',
+  deleteAccountDone: 'Your account don delete.',
+  deleteAccountFail: 'E no fit delete your account: ',
+  deleteAccountOwner: 'Founder account no fit delete.',
+  twoFactorPending: 'Two-factor authentication: finish di setup for Menu → Security.',
   resetFail: 'E no fit reset: ', forgotSendFail: 'E no fit send: ',
   hiUser: 'Hello, {name}',
   roleSeekerPill: 'WOK SEEKER', roleEmployerPill: 'EMPLOYER', roleLandlordPill: 'LANDLORD',
@@ -1173,6 +1376,8 @@ Object.assign(I18N.pidgin, {
   askNoMatchSub: 'Try wider search — for example just "plumber" or just "Douala".',
   askFail: 'Ask HomeWork AI no fit answer right now: ',
   feedJobs: 'WOK DEM', feedHouses: 'HAUS DEM', feedList: '▦ LIST', feedReel: '▶ REEL',
+  browseAllJobs: 'SEE ALL WOK DEM', browseAllJobsSub: 'Every wok for HomeWork237 — including wok wey other people post.',
+  browseAllHouses: 'SEE ALL HAUS DEM', browseAllHousesSub: 'Every haus for HomeWork237 — including haus wey other people list.',
   feedLoading: 'E dey load listing dem…', feedLoadingMore: 'E dey load more listing dem…', loadMore: 'LOAD MORE',
   feedShowing: 'E dey show {n} out of {total} {type}s — keep scroll for more.',
   feedShowingAll: 'E dey show all {n} {type}{s}.',
@@ -1235,6 +1440,9 @@ Object.assign(I18N.pidgin, {
   reviewsSuffix: 'from {n} review(s)', profileLoadFail: 'E no fit load profile.',
   checkProfile: 'CHECK {NAME} PROFILE & RATING DEM',
   managePost: 'MANAGE YOUR POST', editBtn: 'EDIT', deleteBtn: 'DELETE',
+  yourPost: 'YOUR POST', appsReceived: '{n} application(s) don come', noAppsYet: 'No application yet',
+  feedVisible: 'E dey show for public feed', feedHidden: 'E hide for public feed — put am Available again make e show',
+  stepPosted: 'Posted', stepApps: 'Applications', stepReserved: 'Reserved', stepTaken: 'Taken',
   updateStatus: 'UPDATE STATUS', statusTakenHidden: 'Taken (e hide for feed)',
   applyTitle: 'APPLY FOR DIS WOK',
   applyMsgLabel: 'YOUR MESSAGE TO DI EMPLOYER',
@@ -1484,7 +1692,7 @@ function showTab(tab) {
   if (tab === 'home') { renderHome(); loadSavedSearches(); }
   if (tab === 'profile') loadProfileTab();
   if (tab === 'messages') loadConversations();
-  if (tab === 'menu') { loadNotifications(); loadPayments(); fillMenuProfile(); }
+  if (tab === 'menu') { loadNotifications(); loadPayments(); fillMenuProfile(); loadTwoFaStatus(); }
 }
 
 /* ---------- landing: health + live stats ---------- */
@@ -1687,6 +1895,8 @@ function updateAuthUI() {
 function logout() {
   state.token = null;
   state.user = null;
+  state.twoFactorTemp = null;
+  state.dashTab = null;
   state.saved.clear();
   localStorage.removeItem('hw237_token');
   localStorage.removeItem('hw237_ui'); // forget where they were — they chose to leave
@@ -1695,6 +1905,54 @@ function logout() {
   loadStats();
   loadLandingPreview();
   toast(t('loggedOut'));
+}
+
+/** After a full login (password + 2FA code, if 2FA is on): send the
+    dashboard tab that was opened on the submit click to /?dashboard=1,
+    or fall back to the same tab when the browser blocked the new tab. */
+function openDashboardTab(dashTab) {
+  if (dashTab && !dashTab.closed) {
+    try { dashTab.location.href = '/?dashboard=1'; } catch (_) { /* same-origin, should not fail */ }
+    showView('landing'); loadStats(); loadLandingPreview();
+    toast(t('dashNewTab'));
+  } else {
+    showView('app'); showTab('home'); loadFeed(); loadApplications();
+    if (dashTab === null) toast(t('newTabBlocked'));
+  }
+}
+
+/* ---------- account security: 2FA status / setup / change / delete ---------- */
+
+/** Menu → Security: show whether 2FA is on, and which button applies.
+    If the user ticked "turn on 2FA" at sign-up, start the setup now. */
+async function loadTwoFaStatus() {
+  if (!state.user) return;
+  try {
+    const d = await api('/api/auth/2fa/status');
+    const st = $('#twoFaStatus');
+    if (st) st.textContent = d.enabled ? t('twoFactorOn') : t('twoFactorOff');
+    const setupBtn = $('#twoFaSetupBtn'), disBtn = $('#twoFaDisableBtn');
+    if (setupBtn) setupBtn.classList.toggle('hidden', !!d.enabled);
+    if (disBtn) disBtn.classList.toggle('hidden', !d.enabled);
+    if (!d.enabled && localStorage.getItem('hw237_2fa_pending')) {
+      localStorage.removeItem('hw237_2fa_pending');
+      startTwoFaSetup();
+    }
+  } catch (e) { /* status is a nice-to-have; the rest of Menu still works */ }
+}
+async function startTwoFaSetup() {
+  const msg = $('#twoFaMsg');
+  if (msg) { msg.textContent = t('sending'); msg.className = 'form-msg'; }
+  try {
+    const d = await api('/api/auth/2fa/setup', { method: 'POST', body: {} });
+    const sec = $('#twoFaSecret');
+    if (sec) sec.textContent = d.secret || '';
+    const box = $('#twoFaSetupBox');
+    if (box) box.classList.remove('hidden');
+    if (msg) { msg.textContent = ''; msg.className = 'form-msg'; }
+  } catch (e) {
+    if (msg) { msg.textContent = t('twoFactorSetupFail') + e.message; msg.className = 'form-msg error'; }
+  }
 }
 
 /* ---------- feed: jobs + houses ---------- */
@@ -1830,10 +2088,89 @@ async function loadFeedPage(append) {
   }
 }
 
+/** Is this listing the logged-in user's own post? (The server returns
+    employer_id on jobs and landlord_id on houses — posterIdOf checks
+    all of those.) */
+function isMineListing(item) {
+  return !!(state.user && posterIdOf(item) && String(posterIdOf(item)) === String(state.user.id));
+}
+
+/** Applications received for one job, from the loaded applications list. */
+function appsForListing(type, id) {
+  if (type !== 'job') return 0;
+  return state.applications.filter(a => String(a.job_id || a.jobId || '') === String(id)).length;
+}
+
+/** Progress strip — Posted → Applications → Reserved → Taken — so the
+    owner can see how the job is moving, plus a plain-words note. */
+function progressStripHtml(item, type) {
+  const status = (item.status || 'available').toLowerCase();
+  const n = appsForListing(type, item.id);
+  const step = (label, cls) => '<span class="progress-step ' + cls + '">' + esc(label) + '</span>';
+  const appsState = n > 0 ? 'done' : (status === 'available' ? 'current' : '');
+  const resState = status === 'reserved' ? 'current' : (status === 'taken' ? 'done' : '');
+  const note = type === 'job'
+    ? (n > 0 ? t('appsReceived', { n }) : t('noAppsYet')) + (status === 'taken' ? ' · ' + t('feedHidden') : '')
+    : (status === 'taken' ? t('feedHidden') : t('feedVisible'));
+  return '<div class="progress-strip">' +
+    step(t('stepPosted'), 'done') + step(t('stepApps'), appsState) +
+    step(t('stepReserved'), resState) + step(t('stepTaken'), status === 'taken' ? 'done' : '') +
+    '</div><p class="progress-note">' + esc(note) + '</p>';
+}
+
+/** Edit / Delete (+ status) controls for the owner's own post. Used on
+    EVERY card that shows one of your posts — feed, role feed, Ask
+    results, saved list, your own-posts section — so the buttons are
+    never only on desktop or only in one place. On a phone they are
+    full-width and at least 44px tall, and deleting always asks first. */
+function ownerControls(item, type, withStatus) {
+  const box = document.createElement('div');
+  box.className = 'owner-controls';
+  const label = document.createElement('div');
+  label.className = 'owner-label';
+  label.textContent = t('yourPost');
+  box.appendChild(label);
+  const prog = document.createElement('div');
+  prog.innerHTML = progressStripHtml(item, type);
+  box.appendChild(prog);
+  const row = document.createElement('div');
+  row.className = 'card-actions';
+  if (withStatus) {
+    const status = (item.status || 'available').toLowerCase();
+    ['available', 'reserved', 'taken'].forEach(s => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn ' + (s === status ? 'btn-primary' : 'btn-outline');
+      b.textContent = statusLabel(s) + (s === 'taken' ? ' (' + t('hidden') + ')' : '');
+      b.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        try {
+          const path = type === 'job' ? '/api/jobs/' + item.id + '/status' : '/api/houses/' + item.id + '/status';
+          await api(path, { method: 'PATCH', body: { status: s } });
+          toast(s === 'taken' ? t('statusUpdatedTaken') : t('statusUpdated', { s: statusLabel(s) }));
+          if (type === 'job') loadMyJobs(); else loadMyHouses();
+          loadFeed();
+        } catch (e) { toast(t('statusFail') + e.message); }
+      });
+      row.appendChild(b);
+    });
+  }
+  const editBtn = document.createElement('button');
+  editBtn.type = 'button'; editBtn.className = 'btn btn-outline'; editBtn.textContent = t('editPost');
+  editBtn.addEventListener('click', (ev) => { ev.stopPropagation(); openPostForm(type, item); });
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button'; delBtn.className = 'btn btn-danger'; delBtn.textContent = t('deletePost');
+  delBtn.addEventListener('click', (ev) => { ev.stopPropagation(); deleteListing(type, item.id); });
+  row.appendChild(editBtn);
+  row.appendChild(delBtn);
+  box.appendChild(row);
+  return box;
+}
+
 /** One listing card, like the prototype: photo first, title, status badge,
     company, location + time-ago, FCFA pay/rent pill, Save toggle in the
     footer. Tapping the card opens the detail view. */
-function listingCard(item, type) {
+function listingCard(item, type, opts) {
   const isJob = type === 'job';
   const id = item.id;
   const title = item.title || t('noTitle');
@@ -1880,6 +2217,10 @@ function listingCard(item, type) {
     ev.stopPropagation();
     toggleSave(type, id);
   });
+  // Your own post, wherever it shows — feed, role feed, Ask results,
+  // saved list — gets Edit / Delete right on the card, plus the
+  // progress strip, so you never have to hunt for the buttons.
+  if (isMineListing(item) && (!opts || opts.owner !== false)) card.appendChild(ownerControls(item, type, false));
   card.addEventListener('click', () => openDetail(type, item));
   card.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') openDetail(type, item); });
   return card;
@@ -1927,6 +2268,39 @@ function renderFeed() {
     ph.classList.toggle('hidden', type !== 'house');
   }
   renderReel();
+  renderRoleFeed();
+}
+
+/** Employers and landlords used to see ONLY their own posts on Home —
+    the public feed lived only in the seeker Home — so other people's
+    listings were invisible to them by design, and they could never see
+    their own post live in the feed. That is why "when people post I
+    can't see it on my feed" was true for them even though the API
+    already returned the jobs. Render the same public listings into
+    their Home too, below their own posts. */
+function renderRoleFeed() {
+  const role = state.user && state.user.role;
+  const conf = role === 'employer'
+    ? { el: $('#feedEmployer'), status: $('#feedEmployerStatus'), list: state.jobs, type: 'job' }
+    : role === 'landlord'
+    ? { el: $('#feedLandlord'), status: $('#feedLandlordStatus'), list: state.houses, type: 'house' }
+    : null;
+  if (!conf || !conf.el) return;
+  conf.el.innerHTML = '';
+  if (state.feedError) {
+    conf.status.textContent = t('feedLoadFail') + state.feedError;
+    conf.el.insertAdjacentHTML('beforeend', '<p class="center"><button type="button" class="btn btn-primary" data-role-feed-retry>' + esc(t('tryAgain')) + '</button></p>');
+    const rb = conf.el.querySelector('[data-role-feed-retry]');
+    if (rb) rb.addEventListener('click', () => loadFeed());
+    return;
+  }
+  if (!conf.list.length) {
+    conf.status.textContent = '';
+    conf.el.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('feedEmpty', { TYPE: conf.type.toUpperCase() })) + '</strong></p><p>' + esc(t('feedEmptySub')) + '</p></div>';
+    return;
+  }
+  conf.status.textContent = t('feedShowingAll', { n: conf.list.length, type: conf.type, s: conf.list.length === 1 ? '' : 's' });
+  conf.list.forEach(item => conf.el.appendChild(listingCard(item, conf.type)));
 }
 
 /** Reel mode (TikTok-style, but HomeWork237's own look): full-screen
@@ -2177,8 +2551,15 @@ function renderHome() {
   } else if (role === 'employer') {
     loadMyJobs();
     renderEmployerApplications();
+    // Employers get the public jobs feed too (below their own posts) —
+    // without it they could never see other people's listings.
+    if (!state.feedLoadedOnce && !state.feedLoading) loadFeed();
+    else renderFeed();
   } else if (role === 'landlord') {
     loadMyHouses();
+    // Landlords get the public houses feed too (below their own listings).
+    if (!state.feedLoadedOnce && !state.feedLoading) loadFeed();
+    else renderFeed();
   }
 }
 
@@ -2218,38 +2599,13 @@ async function loadMyHouses() {
   state.myHouses.forEach(house => list.appendChild(myListingCard(house, 'house')));
 }
 
-/** A card for one of the owner's own listings, with status controls. */
+/** A card for one of the owner's own listings — the same owner controls
+    as every other card, plus the status buttons (Available / Reserved /
+    Taken). The listingCard call passes { owner: false } so the
+    Edit / Delete buttons are not built twice. */
 function myListingCard(item, type) {
-  const card = listingCard(item, type);
-  const controls = document.createElement('div');
-  controls.className = 'card-actions owner-controls';
-  const status = (item.status || 'available').toLowerCase();
-  ['available', 'reserved', 'taken'].forEach(s => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn ' + (s === status ? 'btn-primary' : 'btn-outline');
-    b.textContent = statusLabel(s) + (s === 'taken' ? ' (' + t('hidden') + ')' : '');
-    b.addEventListener('click', async (ev) => {
-      ev.stopPropagation();
-      try {
-        const path = type === 'job' ? '/api/jobs/' + item.id + '/status' : '/api/houses/' + item.id + '/status';
-        await api(path, { method: 'PATCH', body: { status: s } });
-        toast(s === 'taken' ? t('statusUpdatedTaken') : t('statusUpdated', { s: statusLabel(s) }));
-        if (type === 'job') loadMyJobs(); else loadMyHouses();
-        loadFeed();
-      } catch (e) { toast(t('statusFail') + e.message); }
-    });
-    controls.appendChild(b);
-  });
-  const editBtn = document.createElement('button');
-  editBtn.type = 'button'; editBtn.className = 'btn btn-outline'; editBtn.textContent = t('editPost');
-  editBtn.addEventListener('click', (ev) => { ev.stopPropagation(); openPostForm(type, item); });
-  const delBtn = document.createElement('button');
-  delBtn.type = 'button'; delBtn.className = 'btn btn-danger'; delBtn.textContent = t('deletePost');
-  delBtn.addEventListener('click', (ev) => { ev.stopPropagation(); deleteListing(type, item.id); });
-  controls.appendChild(editBtn);
-  controls.appendChild(delBtn);
-  card.appendChild(controls);
+  const card = listingCard(item, type, { owner: false });
+  card.appendChild(ownerControls(item, type, true));
   return card;
 }
 
@@ -3533,17 +3889,23 @@ function init() {
         method: 'POST',
         body: { email: formValue(ev.target, 'email'), password: formValue(ev.target, 'password') },
       });
-      await afterAuth(data, t('welcomeBack'));
-      if (dashTab && !dashTab.closed) {
-        // Dashboard lives in the new tab; this tab stays on the landing page.
-        try { dashTab.location.href = '/?dashboard=1'; } catch (_) { /* same-origin, should not fail */ }
-        showView('landing'); loadStats(); loadLandingPreview();
-        toast(t('dashNewTab'));
-      } else {
-        // Browser blocked the new tab: fall back to the old same-tab flow.
-        showView('app'); showTab('home'); loadFeed(); loadApplications();
-        if (dashTab === null) toast(t('newTabBlocked'));
+      // 2FA is on for this account: the password was right, but no login
+      // token yet — ask for the 6-digit code first. The dashboard tab
+      // stays open (blank) until the code is verified.
+      if (data.twoFactorRequired) {
+        state.twoFactorTemp = data.tempToken || null;
+        state.dashTab = dashTab;
+        const box = $('#twoFactorLoginBox');
+        if (box) box.classList.remove('hidden');
+        const btn = $('#loginSubmitBtn');
+        if (btn) btn.classList.add('hidden');
+        msg.textContent = t('twoFactorLoginLead'); msg.className = 'form-msg';
+        const codeInput = $('#twoFactorLoginCode');
+        if (codeInput) codeInput.focus();
+        return;
       }
+      await afterAuth(data, t('welcomeBack'));
+      openDashboardTab(dashTab);
     } catch (e) {
       if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) { /* ignore */ } }
       msg.textContent = e.message; msg.className = 'form-msg error';
@@ -3561,12 +3923,18 @@ function init() {
     try { dashTab = window.open('about:blank', '_blank'); } catch (_) { dashTab = null; }
     try {
       const f = ev.target;
+      // Client-side password verification first, so a typo or a weak
+      // password is caught here in plain words, before the server.
+      const pw1 = formValue(f, 'password'), pw2 = formValue(f, 'passwordConfirm');
+      if (pw1 !== pw2) { msg.textContent = t('pwMismatch'); msg.className = 'form-msg error'; if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) {} } return; }
+      if (!pwIsStrong(pw1)) { msg.textContent = t('pwWeak'); msg.className = 'form-msg error'; if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) {} } return; }
       const data = await api('/api/auth/register', {
         method: 'POST',
         body: {
           name: formValue(f, 'name'),
           email: formValue(f, 'email'),
-          password: formValue(f, 'password'),
+          password: pw1,
+          passwordConfirm: pw2,
           role: (f.querySelector('input[name="role"]:checked') || {}).value || 'seeker',
           phone: formValue(f, 'phone'),
           city: formValue(f, 'city'),
@@ -3574,6 +3942,12 @@ function init() {
           language: currentLang,
         },
       });
+      // "Turn on 2FA after creating my account" was ticked: the setup
+      // starts the first time the user opens Menu → Security.
+      const reg2fa = document.getElementById('reg2fa');
+      if (reg2fa && reg2fa.checked) {
+        try { localStorage.setItem('hw237_2fa_pending', '1'); } catch (_) {}
+      }
       await afterAuth(data, t('accountCreated'));
       if (dashTab && !dashTab.closed) {
         // Dashboard lives in the new tab; this tab stays on the landing page.
@@ -3875,6 +4249,147 @@ function init() {
   // Logout.
   $('#logoutBtn').addEventListener('click', logout);
 
+  // Account security: show/hide password eye on every password field.
+  $$('[data-eye]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.eye);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁';
+      btn.setAttribute('aria-label', show ? t('pwHide') : t('pwShow'));
+    });
+  });
+  // Live strength checklists under the password fields.
+  wirePwRules('registerPassword', 'registerPassword2', 'registerPwRules');
+  wirePwRules('resetPassword', 'resetPassword2', 'resetPwRules');
+  wirePwRules('changePwNew', 'changePwNew2', 'changePwRules');
+
+  // 2FA code step after log-in (password was right, code still needed).
+  const twoFaLoginBtn = $('#twoFactorLoginBtn');
+  if (twoFaLoginBtn) twoFaLoginBtn.addEventListener('click', async () => {
+    const msg = $('#twoFactorLoginMsg');
+    const code = ($('#twoFactorLoginCode') || {}).value || '';
+    if (!state.twoFactorTemp) { if (msg) { msg.textContent = t('twoFactorBadCode'); msg.className = 'form-msg error'; } return; }
+    if (msg) { msg.textContent = t('sending'); msg.className = 'form-msg'; }
+    try {
+      const data = await api('/api/auth/2fa/verify', { method: 'POST', body: { tempToken: state.twoFactorTemp, code: code.trim() } });
+      state.twoFactorTemp = null;
+      const dashTab = state.dashTab; state.dashTab = null;
+      await afterAuth(data, t('welcomeBack'));
+      openDashboardTab(dashTab);
+    } catch (e) {
+      if (msg) { msg.textContent = e.message; msg.className = 'form-msg error'; }
+    }
+  });
+
+  // Menu → Security: 2FA setup / enable / disable.
+  const twoFaSetupBtn = $('#twoFaSetupBtn');
+  if (twoFaSetupBtn) twoFaSetupBtn.addEventListener('click', startTwoFaSetup);
+  const twoFaEnableBtn = $('#twoFaEnableBtn');
+  if (twoFaEnableBtn) twoFaEnableBtn.addEventListener('click', async () => {
+    const msg = $('#twoFaMsg');
+    const code = ($('#twoFaCode') || {}).value || '';
+    if (msg) { msg.textContent = t('sending'); msg.className = 'form-msg'; }
+    try {
+      const d = await api('/api/auth/2fa/enable', { method: 'POST', body: { code: code.trim() } });
+      const box = $('#twoFaBackupBox');
+      const list = $('#twoFaBackupList');
+      if (box && list && Array.isArray(d.backupCodes)) {
+        list.textContent = d.backupCodes.join('  ');
+        box.classList.remove('hidden');
+      }
+      const setupBox = $('#twoFaSetupBox');
+      if (setupBox) setupBox.classList.add('hidden');
+      if (msg) { msg.textContent = t('twoFactorEnabled'); msg.className = 'form-msg ok'; }
+      loadTwoFaStatus();
+    } catch (e) {
+      if (msg) { msg.textContent = t('twoFactorEnableFail') + e.message; msg.className = 'form-msg error'; }
+    }
+  });
+  const twoFaDisableBtn = $('#twoFaDisableBtn');
+  if (twoFaDisableBtn) twoFaDisableBtn.addEventListener('click', () => {
+    const box = $('#twoFaDisableBox');
+    if (box) box.classList.remove('hidden');
+  });
+  const twoFaDisableConfirm = $('#twoFaDisableConfirmBtn');
+  if (twoFaDisableConfirm) twoFaDisableConfirm.addEventListener('click', async () => {
+    const msg = $('#twoFaDisableMsg');
+    if (msg) { msg.textContent = t('sending'); msg.className = 'form-msg'; }
+    try {
+      await api('/api/auth/2fa/disable', { method: 'POST', body: {
+        password: ($('#twoFaDisablePw') || {}).value || '',
+        code: ($('#twoFaDisableCode') || {}).value || '',
+      } });
+      const box = $('#twoFaDisableBox');
+      if (box) box.classList.add('hidden');
+      const backup = $('#twoFaBackupBox');
+      if (backup) backup.classList.add('hidden');
+      if (msg) { msg.textContent = t('twoFactorDisabled'); msg.className = 'form-msg ok'; }
+      loadTwoFaStatus();
+    } catch (e) {
+      if (msg) { msg.textContent = t('twoFactorDisableFail') + e.message; msg.className = 'form-msg error'; }
+    }
+  });
+
+  // Menu → Security: change password (in Settings, logged in).
+  const changePwForm = $('#changePwForm');
+  if (changePwForm) changePwForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const msg = $('#changePwMsg');
+    const cur = ($('#changePwCurrent') || {}).value || '';
+    const p1 = ($('#changePwNew') || {}).value || '';
+    const p2 = ($('#changePwNew2') || {}).value || '';
+    if (p1 !== p2) { if (msg) { msg.textContent = t('pwMismatch'); msg.className = 'form-msg error'; } return; }
+    if (!pwIsStrong(p1)) { if (msg) { msg.textContent = t('pwWeak'); msg.className = 'form-msg error'; } return; }
+    if (msg) { msg.textContent = t('sending'); msg.className = 'form-msg'; }
+    try {
+      const d = await api('/api/auth/change-password', { method: 'POST', body: { currentPassword: cur, newPassword: p1, newPasswordConfirm: p2 } });
+      // The server signs other devices out; this device gets a fresh token.
+      if (d.token) { state.token = d.token; localStorage.setItem('hw237_token', d.token); }
+      changePwForm.reset();
+      wirePwRules('changePwNew', 'changePwNew2', 'changePwRules');
+      if (msg) { msg.textContent = t('passwordChangedOk'); msg.className = 'form-msg ok'; }
+    } catch (e) {
+      if (msg) { msg.textContent = t('changePasswordFail') + e.message; msg.className = 'form-msg error'; }
+    }
+  });
+
+  // Menu → Security: log out everywhere.
+  const logoutAllBtn = $('#logoutAllBtn');
+  if (logoutAllBtn) logoutAllBtn.addEventListener('click', async () => {
+    const msg = $('#logoutAllMsg');
+    try {
+      await api('/api/auth/logout-all', { method: 'POST', body: {} });
+      logout();
+      toast(t('logoutAllDone'));
+    } catch (e) {
+      if (msg) { msg.textContent = t('logoutAllFail') + e.message; msg.className = 'form-msg error'; }
+    }
+  });
+
+  // Menu → Security: delete account (confirmation panel, then password + DELETE).
+  const deleteAccountBtn = $('#deleteAccountBtn');
+  if (deleteAccountBtn) deleteAccountBtn.addEventListener('click', () => {
+    const box = $('#deleteAccountBox');
+    if (box) box.classList.toggle('hidden');
+  });
+  const deleteAccountConfirmBtn = $('#deleteAccountConfirmBtn');
+  if (deleteAccountConfirmBtn) deleteAccountConfirmBtn.addEventListener('click', async () => {
+    const msg = $('#deleteMsg');
+    if (msg) { msg.textContent = t('sending'); msg.className = 'form-msg'; }
+    try {
+      await api('/api/auth/account', { method: 'DELETE', body: {
+        password: ($('#deletePw') || {}).value || '',
+        confirmText: ($('#deleteConfirmText') || {}).value || '',
+      } });
+      logout();
+      toast(t('deleteAccountDone'));
+    } catch (e) {
+      if (msg) { msg.textContent = t('deleteAccountFail') + e.message; msg.className = 'form-msg error'; }
+    }
+  });
+
   // Post / edit form — POST /api/jobs|houses, PATCH /api/jobs|houses/:id (multipart).
   $('#postForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -4033,6 +4548,7 @@ function init() {
     const msg = $('#resetMsg');
     const p1 = $('#resetPassword').value, p2 = $('#resetPassword2').value;
     if (p1 !== p2) { msg.textContent = t('resetMismatch'); msg.className = 'form-msg error'; return; }
+    if (!pwIsStrong(p1)) { msg.textContent = t('pwWeak'); msg.className = 'form-msg error'; return; }
     msg.textContent = t('settingPassword'); msg.className = 'form-msg';
     try {
       const data = await api('/api/auth/reset-password', { method: 'POST', body: { token: state.resetToken, password: p1 } });
