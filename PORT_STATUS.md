@@ -56,8 +56,23 @@ portfolio link. Ask still detects English/French/Pidgin from the
 question itself — a full site-wide language setting is still not built.
 
 **Live verification of this push (2026-12-08, after Render auto-deploy):**
-commit `TODO`. Homepage 200, `/health` ok. TODO — fill in after the
-live checks below.
+commit `7057c1e9dab6cb4174d3b8eb6d4b5a94df7c8223`. Homepage 200
+(37,911 B), `/health` ok, `/api/stats` jobs 1, houses 0, users 5.
+All new markers present in served HTML/JS/CSS (featuredRow, reelFeed,
+feedModeList/Reel, toggleLike, /api/likes/toggle, /api/featured,
+/api/messages/read, profileGridHtml, convo-unread, setFeedMode,
+renderReel, loadFeatured, featured-row, reel-feed, profile-grid,
+tick-read). Logged in as the test seeker
+(messaging-test-20261208@example.com): like toggle on the live Plumber
+job → `{liked:true, count:1}`, feed then showed `like_count 1,
+liked true`, then unliked back to 0 (left clean). `/api/featured`
+live returns the Plumber job with `like_count`/`liked`. Employer
+profile (`/api/profile/26cfffbf…`) returns `listings: [Plumber needed
+in Douala, job]`. Employer marked the thread read
+(`POST /api/messages/read` → `{read:1}`); the seeker's sent message
+now has `read_at` set (✓✓ Seen), the employer's reply correctly still
+unread. Ask regression: "plumber in Douala" → search, 1 job. No
+regressions in feed/stats.
 
 **Still broken live, as expected:** profile/listing photo uploads
 still fail — the Supabase service_role key in Render is still wrong
