@@ -469,3 +469,7 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
   .btn-ripple { animation: none; display: none; }
   html { scroll-behavior: auto; }
 }
+
+/* Founder photo slot left empty on purpose: the founder is looking for
+   a picture for it himself — no placeholder photo goes here meanwhile. */
+.founder.founder--no-photo { grid-template-columns: 1fr; }

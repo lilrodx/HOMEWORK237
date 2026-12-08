@@ -14,7 +14,7 @@ fetches images from the web at load time.
 | Local file | What it shows | Source |
 |---|---|---|
 | `public/images/cameroon-city-aerial.jpg` (612×344, 62 KB) | Aerial view of a town in Cameroon — hero photo | Sent by the user (LIL ROD X / Marc Rodney) |
-| `public/images/cameroon-market.jpg` (612×407, 55 KB) | A busy Cameroon market — onions, red bucket, blue sky — photo strip and founder section | Sent by the user |
+| `public/images/cameroon-market.jpg` (612×407, 55 KB) | A busy Cameroon market — onions, red bucket, blue sky — photo strip | Sent by the user |
 | `public/images/real-estate-cameroon.jpg` (612×345, 24 KB) | Keyboard with a red "real estate" key and a Cameroon flag key — Find a Home card | Sent by the user |
 
 ## Extra photos added for the site (CC0 — no attribution needed anywhere)

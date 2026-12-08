@@ -17,8 +17,10 @@ on the page):
 - **Photo strip:** his Cameroon market photo, a modern apartment
   building (CC0, Flickr / DennisM2) and a bright modern living room
   (CC0, Rawpixel).
-- **Founder / About section:** his market photo fills the empty space
-  there (it was showing the road-worker photo before).
+- **Founder / About section:** left empty on purpose — he said he is
+  looking for a picture for that space himself, so nothing goes there
+  until he sends it. (His market photo was briefly placed there and
+  was removed again for this reason.)
 - **Added later at his request ("add new ones to complement the ones I
   sent"):** two more CC0 photos in the photo strip — a tailor sewing at
   his machine (`tailor-sewing.jpg`, Rawpixel CC0) and colourful African
