@@ -1,5 +1,15 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Founder photo added to the About section (2026-12-08, local — not pushed; parent handles the push)
+
+The founder finally sent his picture, so the empty About space is filled. Source: `workspace/user/media_library/image/meee.jpeg` (1440×2560, black leather jacket, white shirt and tie, by a wooden door). Cropped to focus on him — crop box (260,1020)–(1180,2380), 920×1360 — ceiling and light switch cut out, same crop style as the portfolio photo; verified by viewing the crop. Saved as `public/images/founder.jpg` (132 KB, real JPEG).
+
+**Page change (`public/index.html`):** the founder/About section (`#about`) no longer has the `founder--no-photo` class; a `<figure class="founder-figure">` with `<img class="founder-photo" src="/images/founder.jpg" alt="Marc Rodney, founder of HomeWork237">` and a `<figcaption>FOUNDER — MARC RODNEY</figcaption>` sits beside the text. Quote, founder text, chips (MARC RODNEY / SAINT LOUIS UNIVERSITY INSTITUTE / YEAR ONE · SOFTWARE ENGINEERING) and all other sections are untouched. At ≥700px the section is two columns (photo 0.9fr, text 1.1fr, photo 384px tall); on phones it stacks, photo above text. New CSS: `.founder-figure` margin 0, figcaption small caps, centred. No AI, no credit line on the page; source recorded in `IMAGE_SOURCES.md` only.
+
+**Files changed:** `public/index.html`, `public/styles.css`, `public/images/founder.jpg` (new binary), `test/e2e.js` (+2 checks), `IMAGE_SOURCES.md`. `npm test` is **170 passed, 0 failed** (was 168).
+
+**NOT live yet:** no git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route: `public/index.html`, `public/styles.css`, `test/e2e.js`, `IMAGE_SOURCES.md`), upload the binary `public/images/founder.jpg` to `public/images/` via the browser, and wait for the Render redeploy. **Binary file for browser upload: `~/workspace/homework237-port/public/images/founder.jpg` (135,495 bytes, 920×1360 JPEG).** No live-browser check was possible from this subagent; the parent should verify live after the deploy: open https://homework237.onrender.com at phone and desktop width, confirm the founder photo displays as a real JPEG next to the quote with the FOUNDER — MARC RODNEY caption and no blank space.
+
 ## Language picker "IN" → "EN" + way back to your account, both ways (2026-12-08, local — not pushed; parent handles the push)
 
 The user said yes to two fixes: (1) the language picker shows "IN" — it should be "EN" for English; (2) when already logged in there was no way back to the account/dashboard from the landing page — tapping his name / "Hi, [name]" or the logo did nothing, and Menu had no link back to the landing page.

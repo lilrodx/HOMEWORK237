@@ -227,6 +227,8 @@ label { display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.8
 .pa-icon-white { background: #fff; color: var(--green); }
 /* ---------- landing: founder + how it works (prototype) ---------- */
 .founder-photo { width: 100%; height: 288px; object-fit: cover; border-radius: 24px; border: 1px solid var(--border); display: block; }
+.founder-figure { margin: 0; }
+.founder-figure figcaption { margin-top: 0.6rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; color: var(--dim); text-align: center; }
 .chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
 .chip { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 999px; padding: 0.4rem 0.8rem; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; }
 .how-cards { display: grid; gap: 0.75rem; margin: 1rem 0; }
