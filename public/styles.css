@@ -669,3 +669,28 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 @media (prefers-reduced-motion: reduce) {
   .reel-feed { scroll-behavior: auto; }
 }
+
+/* ---------- language setting (English / Français / Pidgin) ---------- */
+/* Top-bar select (landing + auth) and the three buttons in Menu /
+   Settings share the site's own colours — no new palette. The active
+   language button is filled green, like the primary buttons. */
+.lang-select {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.45rem 0.4rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lang-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.lang-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+@media (max-width: 720px) {
+  .lang-select { padding: 0.4rem 0.25rem; font-size: 0.8rem; max-width: 6.5rem; }
+}

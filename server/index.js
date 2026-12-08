@@ -8,7 +8,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const sharp = require('sharp');
-const { pool, initDb, storePhoto, storeAudio, deletePhoto, UPLOADS_DIR } = require('./db');
+const { pool, initDb, storePhoto, storeAudio, deletePhoto, storageConfigured, storageBucket, UPLOADS_DIR } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 10000;
@@ -32,15 +32,47 @@ function publicUser(row) {
   const { password_hash, id_card_number_hash, ...rest } = row;
   return { ...rest, is_owner: row.email.toLowerCase() === OWNER_EMAIL };
 }
+/** Site-wide language: 'en' | 'fr' | 'pidgin'. Anything else is invalid. */
+function validLang(v) {
+  return ['en', 'fr', 'pidgin'].includes(v) ? v : null;
+}
 /** ID-card number for verification: never stored in plain text. Only a
     SHA-256 hash + the last 4 digits are kept. The badge means "this
     person gave an ID number" — it is NOT checked against any government
     register. Plausibility only: 6–20 letters/digits. */
+/**
+ * Cameroon national ID card (CNI) number — verified formats, not invented.
+ * There is NO single official CNI format: the number changed across
+ * generations, so the field accepts every documented form and rejects
+ * anything that matches none of them. Sources checked 2026-12-08:
+ *  - dlocal Cameroon docs: CNI/ID document_id is 8 digits.
+ *  - 2016 biometric CNI (Decree 2016/375): the card number is 9 digits;
+ *    the MRZ line shows those 9 digits + 1 serial digit (10 digits).
+ *  - 2025 redesigned CNI (Decree 2025/059): TWO identifiers — the card
+ *    number on the front, and a 17-digit unique personal identifier on
+ *    the reverse (DGSN, via the ART director-general).
+ *  - KYC providers / DGSN receipt numbers: 2-letter region code
+ *    (AD/CE/ES/EN/NO/SU/LT/OU) + digits, e.g. CE123456789, sometimes
+ *    with trailing letters (variable 10-13 alphanumeric).
+ * Normalise first (strip spaces/dashes, upper-case), then match one of:
+ *  8 digits | 9 digits | 10 digits | 17 digits | region prefix + 9-11
+ *  digits + optional 2 letters. The badge still only means "a number in
+ *  a recognised CNI form was provided" — it is NOT checked against a
+ *  government register. Full number is hashed (SHA-256); only last 4 kept.
+ */
 function hashIdCardNumber(value) {
-  const v = String(value || '').trim().replace(/\s+/g, '');
-  if (!/^[A-Za-z0-9]{6,20}$/.test(v)) return null;
-  return { hash: crypto.createHash('sha256').update(v.toUpperCase()).digest('hex'), last4: v.slice(-4) };
+  const v = String(value || '').trim().toUpperCase().replace(/[\s-]/g, '');
+  const ok =
+    /^\d{8}$/.test(v) ||
+    /^\d{9}$/.test(v) ||
+    /^\d{10}$/.test(v) ||
+    /^\d{17}$/.test(v) ||
+    /^[A-Z]{2}\d{9,11}[A-Z]{0,2}$/.test(v);
+  if (!ok) return null;
+  return { hash: crypto.createHash('sha256').update(v).digest('hex'), last4: v.slice(-4) };
 }
+const ID_CARD_FORMAT_HINT =
+  'Enter your CNI number in the form printed on your card: 8, 9 or 10 digits, the 17-digit number on the back of the new card, or a region code + digits (e.g. CE123456789).';
 /** In-app notification (best-effort: a failed insert must never break
     the action that triggered it). */
 async function notify(userId, kind, title, body, linkType, linkId) {
@@ -111,8 +143,26 @@ const upload = multer({
 });
 async function processPhoto(file) {
   if (!file) return null;
-  const buf = await sharp(file.buffer).rotate().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer();
+  let buf;
+  try {
+    buf = await sharp(file.buffer).rotate().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer();
+  } catch (_) {
+    // A file with an image mimetype that is not really an image (or is
+    // corrupt) fails here — say so in plain words, never the raw error.
+    const err = new Error('Photo could not be read.');
+    err.photoError = true;
+    err.userMessage = 'That photo could not be read — please try a different image (JPG or PNG).';
+    throw err;
+  }
   return storePhoto(buf, 'jpg');
+}
+/** Photo/audio upload failure: send the plain-words message (never the
+    raw Supabase error) so the user sees "Your photo could not be saved
+    — the site's photo storage needs fixing. Try again later." Any other
+    error is sent as-is. */
+function sendUploadError(res, e) {
+  if (e && e.photoError) return sendError(res, 500, e.userMessage || 'Your photo could not be saved — the site\u2019s photo storage needs fixing. Try again later.');
+  return sendError(res, 500, e.message);
 }
 function listingFields(body, prefix) {
   // Returns {cols, vals} helpers are inline in the routes; this just trims strings.
@@ -122,7 +172,13 @@ function listingFields(body, prefix) {
 }
 
 // --- Public ----------------------------------------------------------------
-app.get('/health', (_req, res) => res.json({ ok: true, app: 'homework237' }));
+// storageConfigured / storageBucket tell anyone checking the site
+// whether photo storage is wired up — the bucket NAME only, never a
+// key. If storageConfigured is false, or live uploads fail with
+// "signature verification failed", the SUPABASE_SERVICE_ROLE_KEY in
+// Render is wrong (see PORT_STATUS.md) — that is a config fix, not a
+// code bug.
+app.get('/health', (_req, res) => res.json({ ok: true, app: 'homework237', storageConfigured: storageConfigured(), storageBucket }));
 
 app.get('/api/stats', async (_req, res) => {
   try {
@@ -361,7 +417,11 @@ app.post('/api/ask', auth, async (req, res) => {
   const q = String((req.body && (req.body.question || req.body.q)) || '').trim();
   if (!q) return sendError(res, 400, 'Ask a question, for example "plumber in Douala".');
   const history = Array.isArray(req.body.history) ? req.body.history.slice(-8) : [];
-  const lang = detectAskLang(q);
+  // The site-wide language setting is the default answer language; but a
+  // question asked in another language still answers in that language
+  // (detectAskLang), so typing in French on an English UI still works.
+  const detected = detectAskLang(q);
+  const lang = detected !== 'en' ? detected : (validLang(req.body && req.body.lang) || 'en');
   const L = ASK_L[lang];
   const terms = askTerms(q);
   if (!terms.length && !history.length) return sendError(res, 400, 'Ask a question, for example "plumber in Douala".');
@@ -549,21 +609,23 @@ app.post('/api/contact', async (req, res) => {
 
 // --- Auth ------------------------------------------------------------------
 app.post('/api/auth/register', async (req, res) => {
-  const { name, email, password, role, phone, city, idCardNumber, id_card_number } = req.body || {};
+  const { name, email, password, role, phone, city, idCardNumber, id_card_number, language } = req.body || {};
   if (!name || !email || !password) return sendError(res, 400, 'Name, email and password are required.');
   if (!['seeker', 'employer', 'landlord'].includes(role)) return sendError(res, 400, 'Pick a role: seeker, employer or landlord.');
   if (String(password).length < 6) return sendError(res, 400, 'Password must be at least 6 characters.');
+  if (language !== undefined && !validLang(language)) return sendError(res, 400, 'Language must be en, fr or pidgin.');
   const idCard = hashIdCardNumber(idCardNumber || id_card_number);
-  if ((idCardNumber || id_card_number) && !idCard) return sendError(res, 400, 'ID card number must be 6–20 letters or digits.');
+  if ((idCardNumber || id_card_number) && !idCard) return sendError(res, 400, 'That ID card number is not in a recognised Cameroon CNI form. ' + ID_CARD_FORMAT_HINT);
   try {
     const hash = await bcrypt.hash(String(password), 10);
     const { rows } = await pool.query(
-      `INSERT INTO users (name, email, password_hash, role, phone, city, is_owner, has_id_card, id_card_number_hash, id_card_last4)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+      `INSERT INTO users (name, email, password_hash, role, phone, city, is_owner, has_id_card, id_card_number_hash, id_card_last4, language)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
       [String(name).trim(), String(email).trim().toLowerCase(), hash, role,
        phone ? String(phone).trim() : null, city ? String(city).trim() : null,
        String(email).trim().toLowerCase() === OWNER_EMAIL,
-       !!idCard, idCard ? idCard.hash : null, idCard ? idCard.last4 : null]);
+       !!idCard, idCard ? idCard.hash : null, idCard ? idCard.last4 : null,
+       validLang(language) || 'en']);
     const user = publicUser(rows[0]);
     res.status(201).json({ user, token: signToken(user) });
   } catch (e) {
@@ -657,7 +719,8 @@ app.post('/api/admin/reset-link', auth, requireOwner, async (req, res) => {
 });
 
 app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
-  const { name, phone, city, bio, skills, hasIdCard, has_id_card, removeAvatar, idCardNumber, id_card_number } = req.body || {};
+  const { name, phone, city, bio, skills, hasIdCard, has_id_card, removeAvatar, idCardNumber, id_card_number, language } = req.body || {};
+  if (language !== undefined && !validLang(language)) return sendError(res, 400, 'Language must be en, fr or pidgin.');
   try {
     let avatarUrl;
     if (removeAvatar === 'true' || removeAvatar === true) {
@@ -676,8 +739,12 @@ app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
     // Saving one marks the user ID-verified (badge = "ID number provided",
     // not a government-register check).
     const idNum = hashIdCardNumber(idCardNumber || id_card_number);
-    if ((idCardNumber || id_card_number) && !idNum) return sendError(res, 400, 'ID card number must be 6–20 letters or digits.');
+    if ((idCardNumber || id_card_number) && !idNum) return sendError(res, 400, 'That ID card number is not in a recognised Cameroon CNI form. ' + ID_CARD_FORMAT_HINT);
     const verified = idNum ? true : (idCard === 'true' || idCard === true ? true : (idCard === 'false' || idCard === false ? false : null));
+    // avatar_url = $9 directly (NOT COALESCE): $9 is null when the photo
+    // was removed, and COALESCE would swallow that null and keep the old
+    // URL — pointing at a file that was just deleted. $9 already holds
+    // the current URL when nothing changed, so setting it is safe.
     const { rows } = await pool.query(
       `UPDATE users SET name = COALESCE($1, name), phone = COALESCE($2, phone),
        city = COALESCE($3, city), bio = COALESCE($4, bio),
@@ -685,19 +752,22 @@ app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
        has_id_card = COALESCE($6, has_id_card),
        id_card_number_hash = COALESCE($7, id_card_number_hash),
        id_card_last4 = COALESCE($8, id_card_last4),
-       avatar_url = COALESCE($9, avatar_url)
-       WHERE id = $10 RETURNING *`,
+       avatar_url = $9,
+       language = COALESCE($10, language)
+       WHERE id = $11 RETURNING *`,
       [name ? String(name).trim() : null, phone ? String(phone).trim() : null,
        city ? String(city).trim() : null, bio ? String(bio).trim() : null,
        skills !== undefined ? String(skills).trim() : null,
        verified,
        idNum ? idNum.hash : null, idNum ? idNum.last4 : null,
-       avatarUrl === undefined ? req.user.avatar_url : avatarUrl, req.user.id]);
+       avatarUrl === undefined ? req.user.avatar_url : avatarUrl,
+       language !== undefined ? language : null, req.user.id]);
     res.json(publicUser(rows[0]));
   } catch (e) {
     // A photo-service failure (e.g. the Supabase service key in Render is
-    // wrong) must say so in plain words, not fail silently.
-    if (/photo upload failed/i.test(e.message)) return sendError(res, 500, 'Photo upload failed — the photo service is not set up correctly on the server. Your other profile changes were not saved. Please try again later.');
+    // wrong) must say so in plain words, not fail silently and never with
+    // the raw server error.
+    if (e && e.photoError) return sendUploadError(res, e);
     sendError(res, 500, e.message);
   }
 });
@@ -939,7 +1009,7 @@ app.post('/api/jobs', auth, requireRole('employer'), upload.single('photo'), asy
        b.clean_record === 'true' || b.clean_record === true, coords.latitude, coords.longitude]);
     await notifySeekersInCity(rows[0].city, 'new_job', 'New job in ' + (rows[0].city || 'Cameroon'), rows[0].title, 'job', rows[0].id, req.user.id);
     res.status(201).json(rows[0]);
-  } catch (e) { sendError(res, 500, e.message); }
+  } catch (e) { sendUploadError(res, e); }
 });
 
 app.patch('/api/jobs/:id', auth, requireRole('employer'), upload.single('photo'), async (req, res) => {
@@ -952,13 +1022,15 @@ app.patch('/api/jobs/:id', auth, requireRole('employer'), upload.single('photo')
     const coords = listingCoords(b);
     if (coords.error) return sendError(res, 400, coords.error);
     let photoUrl = job.photo_url;
-    if (req.body.removePhoto === 'true' || req.body.removePhoto === true) {
+    if (req.file) {
+      // Upload the new photo FIRST; only delete the old one once the new
+      // one is safely stored, so a failed upload never loses the photo.
+      const newUrl = await processPhoto(req.file);
+      await deletePhoto(job.photo_url);
+      photoUrl = newUrl;
+    } else if (req.body.removePhoto === 'true' || req.body.removePhoto === true) {
       await deletePhoto(job.photo_url);
       photoUrl = null;
-    }
-    if (req.file) {
-      await deletePhoto(job.photo_url);
-      photoUrl = await processPhoto(req.file);
     }
     const { rows } = await pool.query(
       `UPDATE jobs SET title = COALESCE($1,title), description = COALESCE($2,description),
@@ -977,7 +1049,7 @@ app.patch('/api/jobs/:id', auth, requireRole('employer'), upload.single('photo')
        coords.latitude, coords.longitude,
        req.params.id]);
     res.json(rows[0]);
-  } catch (e) { sendError(res, 500, e.message); }
+  } catch (e) { sendUploadError(res, e); }
 });
 
 app.patch('/api/jobs/:id/status', auth, async (req, res) => {
@@ -1065,7 +1137,7 @@ app.post('/api/houses', auth, requireRole('landlord'), upload.single('photo'), a
        b.house_type || b.type || null, coords.latitude, coords.longitude]);
     await notifySeekersInCity(rows[0].city, 'new_house', 'New house in ' + (rows[0].city || 'Cameroon'), rows[0].title, 'house', rows[0].id, req.user.id);
     res.status(201).json(rows[0]);
-  } catch (e) { sendError(res, 500, e.message); }
+  } catch (e) { sendUploadError(res, e); }
 });
 
 app.patch('/api/houses/:id', auth, requireRole('landlord'), upload.single('photo'), async (req, res) => {
@@ -1078,13 +1150,15 @@ app.patch('/api/houses/:id', auth, requireRole('landlord'), upload.single('photo
     const coords = listingCoords(b);
     if (coords.error) return sendError(res, 400, coords.error);
     let photoUrl = house.photo_url;
-    if (req.body.removePhoto === 'true' || req.body.removePhoto === true) {
+    if (req.file) {
+      // Upload the new photo FIRST; only delete the old one once the new
+      // one is safely stored, so a failed upload never loses the photo.
+      const newUrl = await processPhoto(req.file);
+      await deletePhoto(house.photo_url);
+      photoUrl = newUrl;
+    } else if (req.body.removePhoto === 'true' || req.body.removePhoto === true) {
       await deletePhoto(house.photo_url);
       photoUrl = null;
-    }
-    if (req.file) {
-      await deletePhoto(house.photo_url);
-      photoUrl = await processPhoto(req.file);
     }
     const { rows } = await pool.query(
       `UPDATE houses SET title = COALESCE($1,title), description = COALESCE($2,description),
@@ -1099,7 +1173,7 @@ app.patch('/api/houses/:id', auth, requireRole('landlord'), upload.single('photo
        b.rooms ? Number(b.rooms) : null, b.conditions || null, b.requirements || null,
        photoUrl, b.house_type || b.type || null, coords.latitude, coords.longitude, req.params.id]);
     res.json(rows[0]);
-  } catch (e) { sendError(res, 500, e.message); }
+  } catch (e) { sendUploadError(res, e); }
 });
 
 app.patch('/api/houses/:id/status', auth, async (req, res) => {
@@ -1321,7 +1395,7 @@ app.post('/api/messages/voice', auth, voiceUpload.single('audio'), async (req, r
       [req.user.id, receiverId, listingType || null, listingId || null, audioUrl]);
     await notify(receiverId, 'message', 'New voice message from ' + (req.user.name || 'someone'), 'Tap to listen.', listingType || null, listingId || null);
     res.status(201).json(rows[0]);
-  } catch (e) { sendError(res, 500, e.message); }
+  } catch (e) { sendUploadError(res, e); }
 });
 
 // --- Notifications ---------------------------------------------------------
@@ -1494,14 +1568,23 @@ app.delete('/api/contact/:id', auth, requireOwner, async (req, res) => {
 });
 
 // --- Static frontend -------------------------------------------------------
-app.use('/uploads', express.static(UPLOADS_DIR));
+// Missing files under /uploads must 404 — never fall through to the SPA
+// page, or a deleted/missing photo would "load" as HTML and show as a
+// broken image with no useful error.
+app.use('/uploads', express.static(UPLOADS_DIR, { fallthrough: false }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 
 // Upload errors (e.g. not an image, file too big) come back as JSON, not HTML.
+// Plain words only: a too-big file says so, a wrong file type says so,
+// and anything unexpected is a generic 500 (never a raw server message).
 app.use((err, _req, res, _next) => {
-  if (err) return sendError(res, 400, err.message || 'Upload failed.');
-  res.status(500).json({ error: 'Something went wrong.' });
+  if (!err) return res.status(500).json({ error: 'Something went wrong.' });
+  if (err.status === 404) return sendError(res, 404, 'Not found.');
+  if (err.code === 'LIMIT_FILE_SIZE') return sendError(res, 400, 'That photo is too big — please pick one under 5 MB.');
+  if (err.message && /only (image|audio) files/i.test(err.message)) return sendError(res, 400, err.message);
+  console.error('Upload error:', err.message);
+  return sendError(res, 500, 'Something went wrong. Please try again.');
 });
 
 // --- Boot ------------------------------------------------------------------

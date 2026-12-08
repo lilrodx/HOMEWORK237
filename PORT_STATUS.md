@@ -1,5 +1,182 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Site-wide language setting: English / Français / Pidgin (2026-12-08, local — not pushed)
+
+The user asked for a language setting in Settings that switches the WHOLE
+website. It is built now in this port (not pushed — parent handles the
+push). `npm test` is **154 passed, 0 failed** (was 116; the CNI validation
+tests from the parent's pass are included in that count).
+
+**How it works.** One dictionary in `public/app.js` (`I18N`, ~350 keys × 3
+languages) and a `t(key, vars)` helper. Static text is translated through
+`data-i18n` / `data-i18n-html` / `data-i18n-ph` / `data-i18n-aria`
+attributes in `public/index.html` (205 attributes); dynamic strings
+(feed cards, reel cards, detail view, applications, messages, toasts,
+empty states, `timeAgo`, status badges via `statusLabel()`) call `t()`
+directly. `applyI18n()` re-applies everything and re-renders the open
+view (feed, landing preview, open dashboard tab, open listing detail)
+with no page reload. The page `<title>` and `<html lang>` switch too.
+
+**Where to switch.** A select in the top bar (landing + auth) and three
+buttons — English / Français / Pidgin — in Menu / Settings. Both call
+the same `setLanguage()`.
+
+**Persistence.** Choice is saved in `localStorage` (`hw237_lang`) and,
+for logged-in users, on the profile (`users.language` — new column,
+`alter table … add column if not exists language text check (language
+in ('en','fr','pidgin')) default 'en'` in `db/schema.sql`, idempotent).
+Server: `PATCH /api/profile` accepts `language` (invalid values → 400),
+register accepts `language`, `/api/auth/me` returns it via `publicUser`.
+Precedence: a language already picked on this device wins; otherwise the
+profile value is adopted on login. Ask HomeWork gets `lang: currentLang`
+with each question — the answer follows the UI language, but a question
+typed in another language still answers in that language (detection
+wins when the question itself is clearly French/Pidgin). Voice input for
+Ask uses `fr-FR` / `en-NG` (Pidgin has no speech model of its own) /
+`en-US` to match the UI language.
+
+**Pidgin** is real Cameroonian Pidgin, short and natural ("Find work" =
+"Find wok", "Find a home" = "Find haus", "Messages" = "Message dem",
+"Log in" = "Enter", "My profile" = "Ma profile", "Log out" = "Comot").
+
+**CNI form (extra piece, same pass).** The ID-card field now shows the
+standard Cameroon CNI forms: placeholder `e.g. 123456789` plus a hint
+under the field in both the sign-up and Profile forms — 8, 9 or 10
+digits, the 17-digit number on the back of the new card, or a region
+code + digits (e.g. CE123456789) are all accepted. The server validation
+itself was done by the parent (8/9/10/17 digits or region-prefix +
+9–11 digits, spaces/dashes/case normalised); this pass only added the
+user-facing side: `idCardHint`, `idCardExample` and `idCardFormatError`
+keys in all three languages, `data-i18n-ph` on both ID inputs, and a
+`translateServerError()` helper so the server's 400 ("That ID card
+number is not in a recognised Cameroon CNI form…") is shown in the
+site language instead of English. The badge stays honest — it only
+means a number in a recognised form was provided, never a
+government-register check (the existing `idCardNote`/`idPrivacy` text
+is unchanged).
+
+**Kept intact:** branding, logo, colours, favicon/og tags, portfolio
+link, animations, and all existing features. No money spent, no secrets.
+
+**How to verify.** `npm test` in `homework237-port/` (12 new language
+checks: invalid language 400, PATCH language to Pidgin, `/api/auth/me`
+returns it, register stores `fr`, Ask follows the `lang` hint for `fr`
+and `pidgin`, Ask ignores an invalid hint, Ask still answers in the
+question's language when it differs, switch back to `en`, plus 3
+frontend marker checks for the selectors, the dictionaries and the CNI
+hint). In a browser: open the landing page, switch the top-bar select
+to Français or Pidgin and watch the whole page switch without a reload;
+log in, switch in Menu / Settings, log out and back in — the choice is
+kept; type a bad CNI number (e.g. `12345`) in Profile and the error
+appears in the current language.
+
+**Not fully translated, and why.**
+- Server error messages that come back as data (e.g. "Wrong email or
+  password", the forgot-password "If an account exists…" message,
+  photo-upload failures) stay in English, except the CNI format error,
+  which is translated client-side via `translateServerError()`. Full
+  server-side translation would need the API to know the user's
+  language per request.
+- `<meta name="description">` and the `og:`/`twitter:` tags stay in
+  English — they are page metadata for search/social previews, not
+  on-screen text.
+- User-generated content (listing titles, descriptions, names, chat
+  messages, ratings) is never translated — it is shown as written.
+- House-type option values (Room/Studio/Apartment/…) and city names in
+  the profile/post forms stay in English because they are stored data
+  values, not UI labels.
+- The admin overview table headers/rows are raw database field names
+  and values (owner-only); only its buttons and headings are translated.
+
+## Profile + photo-upload code hardened and verified locally (2026-12-08)
+
+The live photo uploads fail with "signature verification failed" — already
+diagnosed as the wrong `SUPABASE_SERVICE_ROLE_KEY` in Render, not a code
+bug. This pass checked whether any code bug was hiding behind it, and made
+the failure diagnosable. **No code bug in the Supabase upload path itself
+was found** (`storePhoto`/`storeAudio`, bucket name from env, content
+types, `getPublicUrl` are all correct), but **four real code bugs were
+found and fixed around it**, plus the diagnosis was made visible:
+
+1. **Removing a profile photo left a dangling URL (bug).** `PATCH
+   /api/profile` deleted the photo file but kept the old `avatar_url` in
+   the database, because the UPDATE used `COALESCE($9, avatar_url)` and
+   `$9` was null on remove — so Profile, public profiles, listings and
+   Messages showed a broken image. Fixed: `avatar_url = $9` (the value is
+   already the current URL when nothing changed).
+2. **Replacing a listing photo deleted the old one before the new one
+   saved (bug).** `PATCH /api/jobs/:id` and `PATCH /api/houses/:id` called
+   `deletePhoto()` first, then `processPhoto()` — so a failed upload (e.g.
+   the wrong Supabase key live) lost the old photo while the database
+   still pointed at it. Fixed the same way the profile route already was:
+   upload the new photo first, delete the old one only after it is safely
+   stored. `removePhoto` without a new photo still deletes immediately.
+3. **Raw Supabase errors leaked to the user (bug).** Only the profile
+   route mapped failures to plain words; posting/editing a job or house
+   and voice notes returned the raw `"Photo upload failed: signature
+   verification failed"`. Now every photo/audio route returns the same
+   plain-words message — *"Your photo could not be saved — the site's
+   photo storage needs fixing. Try again later."* (voice notes: the same
+   wording with "voice note") — via a shared `sendUploadError()` and a
+   `photoError` flag set in `server/db.js`. The raw error is still logged
+   server-side only. A corrupt/unreadable image now also fails in plain
+   words ("That photo could not be read — please try a different image
+   (JPG or PNG).") instead of a raw sharp error.
+4. **The footer health check never actually checked health (bug).**
+   `loadHealth()` called `/api/health`, which does not exist — it got the
+   SPA HTML fallback and printed "online" anyway. Fixed to call the real
+   `/health`. The endpoint now also reports photo-storage status:
+   `{"ok":true,"app":"homework237","storageConfigured":true/false,"storageBucket":"listing-photos"}`
+   — bucket name only, never a key. If `storageConfigured` is false, or
+   live uploads fail, the service key in Render is wrong.
+5. **A missing photo "loaded" as the app page (bug).** `/uploads` fell
+   through to the SPA catch-all, so a deleted/missing photo returned the
+   HTML page with status 200 and showed as a broken image. Now
+   `/uploads` serves with `fallthrough: false` and missing files return a
+   real 404.
+6. **Upload errors are now JSON + plain words.** The error middleware used
+   to return 400 for every error with the raw message; now a file over
+   5 MB says "That photo is too big — please pick one under 5 MB.",
+   a non-image says "Only image files can be uploaded.", and anything
+   unexpected is a generic 500.
+7. **Client preview:** the listing form now previews a newly picked photo
+   immediately (like the profile photo already did); the profile form,
+   post form and voice-note composer all show the plain-words message on
+   a storage failure instead of a raw server error.
+
+Checked and found correct (no change needed): multer limits (5 MB,
+image-only for photos, audio-only for voice notes), `storePhoto` /
+`storeAudio` (bucket from `SUPABASE_STORAGE_BUCKET`, default
+`listing-photos`, correct `image/jpeg` / audio content types,
+`getPublicUrl`), avatar shown after save (Profile tab reloads from
+`GET /api/profile/:id`, public profiles, listing detail and Messages all
+read the same `avatar_url`), and `deletePhoto` (Supabase + local
+`./uploads` branches, failures never block a delete).
+
+**Local verification:** `npm test` is **135 passed, 0 failed** (was 116;
++19 new checks: health storage flag + bucket name with no key material,
+avatar upload file serves 200, avatar on public profile, avatar carried
+on Messages (`sender_avatar_url` equals the uploaded URL), avatar remove
+clears `avatar_url` to null + file 404s + public profile shows no photo,
+house/job photo files serve 200, corrupt-image replacement fails in plain
+words and keeps the old photo + file, good replacement saves the new photo
+and deletes the old file, `removePhoto` clears + deletes the file,
+non-image rejected (400), over-5 MB rejected (400, "too big"), voice-note
+file serves 200, client calls the real `/health` and shows the plain-words
+error + listing-photo preview). Independent smoke check of the booted
+server: `/health` returns
+`{"ok":true,"app":"homework237","storageConfigured":false,"storageBucket":"listing-photos"}`
+(no Supabase env vars in the test run, so `false` is correct there) and a
+missing upload returns a real 404.
+
+**Still NOT fixed — the exact remaining step for the parent:** put the
+correct `SUPABASE_SERVICE_ROLE_KEY` for project homework237 (ref
+ckboptlbixenzlupnxok) into Render → service homework237 → Environment →
+`SUPABASE_SERVICE_ROLE_KEY` (from Supabase Dashboard → Settings → API,
+via the secure flow — never in chat), redeploy, then run the live test
+below. The code is ready; only the key is missing. Do not claim profile
+pictures work until the live upload test passes.
+
 ## Social feel: Reel feed, Featured row, likes, creator profiles, chat ticks (2026-12-08, pushed in this commit)
 
 The user wants HomeWork237 to FEEL like a social app — TikTok /

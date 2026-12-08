@@ -60,6 +60,10 @@ async function main() {
   check('server boots and answers /health', up);
   if (!up) { console.log(serverLog); process.exit(1); }
 
+  // --- Health: photo-storage status is visible, never a key --------------
+  const health = await req('GET', '/health');
+  check('health reports photo-storage status (flag + bucket name, never a key)', health.status === 200 && health.json.ok === true && typeof health.json.storageConfigured === 'boolean' && health.json.storageBucket === 'listing-photos' && !/service_role|SUPABASE_.*KEY/i.test(JSON.stringify(health.json)), JSON.stringify(health.json));
+
   try {
     // --- Auth -------------------------------------------------------------
     const emp = await req('POST', '/api/auth/register', { body: { name: 'Amina', email: 'amina@test.cm', password: 'secret123', role: 'employer', phone: '690000001', city: 'Douala' } });
@@ -97,9 +101,24 @@ async function main() {
     const house = await req('POST', '/api/houses', { token: landToken, form: photoForm({ title: 'Room in Bonabéri', description: 'Single room, water and light included.', location: 'Bonabéri', city: 'Douala', price_amount: '30000', price_period: 'month', rooms: '1', conditions: 'One month deposit.', requirements: 'ID card required.' }) });
     check('landlord posts a house with a photo', house.status === 201 && !!house.json.photo_url, JSON.stringify(house.json));
     const houseId = house.json.id;
+    const housePhotoPath = house.json.photo_url.startsWith('http') ? new URL(house.json.photo_url).pathname : house.json.photo_url;
+    const housePhotoServes = await req('GET', housePhotoPath);
+    check('house photo file serves (200)', housePhotoServes.status === 200, house.json.photo_url);
 
     const seekerPost = await req('POST', '/api/jobs', { token: seekToken, form: photoForm({ title: 'Should fail' }) });
     check('seeker cannot post a job (403)', seekerPost.status === 403);
+
+    // --- Upload validation: type + size, in plain words -------------------
+    const badTypeForm = new FormData();
+    badTypeForm.append('title', 'Bad photo job');
+    badTypeForm.append('photo', new Blob(['hello'], { type: 'text/plain' }), 'note.txt');
+    const badType = await req('POST', '/api/jobs', { token: empToken, form: badTypeForm });
+    check('a non-image file is rejected as a listing photo (400, plain words)', badType.status === 400 && /only image files/i.test(badType.json.error || ''), JSON.stringify(badType.json));
+    const bigForm = new FormData();
+    bigForm.append('title', 'Big photo job');
+    bigForm.append('photo', new Blob([Buffer.alloc(6 * 1024 * 1024)], { type: 'image/png' }), 'big.png');
+    const bigPhoto = await req('POST', '/api/jobs', { token: empToken, form: bigForm });
+    check('a photo over 5 MB is rejected in plain words (400)', bigPhoto.status === 400 && /too big/i.test(bigPhoto.json.error || ''), JSON.stringify(bigPhoto.json));
 
     // --- Feed, search, save -----------------------------------------------
     const feed = await req('GET', '/api/jobs');
@@ -145,14 +164,26 @@ async function main() {
     check('Ask advisor judges a fair price in French', askFairFr.json.intent === 'fair-price' && askFairFr.json.answer.includes('25,000'), JSON.stringify(askFairFr.json));
 
     // --- ID-card number: hashed, last-4 only, never in plain text --------
+    // Cameroon CNI: no single format exists across generations, so the
+    // field accepts every documented form (8/9/10 digits, 17-digit 2025
+    // unique ID, region code + digits) and rejects anything else.
     const idBad = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('idCardNumber', 'abc'); return fd; })() });
     check('too-short ID number is rejected (400)', idBad.status === 400);
-    const idForm = new FormData(); idForm.append('idCardNumber', 'TEST123456');
+    const idBad2 = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('idCardNumber', '12345'); return fd; })() });
+    check('5-digit ID number is rejected (400)', idBad2.status === 400);
+    const idBad3 = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('idCardNumber', 'CE123'); return fd; })() });
+    check('region code with too few digits is rejected (400)', idBad3.status === 400);
+    for (const [label, num, last4] of [['8-digit CNI', '12345678', '5678'], ['9-digit CNI', '123456789', '6789'], ['10-digit CNI', '1234567890', '7890'], ['17-digit 2025 CNI', '12345678901234567', '4567'], ['lowercase + spaces', 'ce 123 456 789', '6789']]) {
+      const f = new FormData(); f.append('idCardNumber', num);
+      const r = await req('PATCH', '/api/profile', { token: seekToken, form: f });
+      check('CNI form accepted: ' + label, r.status === 200 && r.json.has_id_card === true && r.json.id_card_last4 === last4, JSON.stringify(r.json));
+    }
+    const idForm = new FormData(); idForm.append('idCardNumber', 'CE123456789');
     const idOk = await req('PATCH', '/api/profile', { token: seekToken, form: idForm });
-    check('ID number gives the verified badge + last 4 only', idOk.status === 200 && idOk.json.has_id_card === true && idOk.json.id_card_last4 === '3456', JSON.stringify(idOk.json));
-    check('full ID number and hash are never returned', !JSON.stringify(idOk.json).includes('TEST123456') && !('id_card_number_hash' in idOk.json), JSON.stringify(idOk.json));
+    check('ID number gives the verified badge + last 4 only', idOk.status === 200 && idOk.json.has_id_card === true && idOk.json.id_card_last4 === '6789', JSON.stringify(idOk.json));
+    check('full ID number and hash are never returned', !JSON.stringify(idOk.json).includes('CE123456789') && !('id_card_number_hash' in idOk.json), JSON.stringify(idOk.json));
     const idProfile = await req('GET', `/api/profile/${seekId}`);
-    check('public profile shows the badge, never the number', idProfile.json.has_id_card === true && !JSON.stringify(idProfile.json).includes('TEST123456'), JSON.stringify(idProfile.json));
+    check('public profile shows the badge, never the number', idProfile.json.has_id_card === true && !JSON.stringify(idProfile.json).includes('CE123456789'), JSON.stringify(idProfile.json));
 
     // --- Payments (test flow: no real money) ------------------------------
     const payBad = await req('POST', '/api/payments', { token: seekToken, body: { listingType: 'job', listingId: jobId, amount: 5000, method: 'Cash' } });
@@ -206,14 +237,45 @@ async function main() {
     avatarForm.append('avatar', new Blob([PNG], { type: 'image/png' }), 'avatar.png');
     const avatar = await req('PATCH', '/api/profile', { token: seekToken, form: avatarForm });
     check('seeker uploads a profile picture + skills + ID badge', avatar.status === 200 && !!avatar.json.avatar_url && avatar.json.skills === 'Plumbing, Driving' && avatar.json.has_id_card === true, JSON.stringify(avatar.json));
+    const avatarUrl = avatar.json.avatar_url;
+    const avatarPath = avatarUrl.startsWith('http') ? new URL(avatarUrl).pathname : avatarUrl;
+    const avatarServes = await req('GET', avatarPath);
+    check('uploaded profile photo file serves (200)', avatarServes.status === 200, avatarUrl);
     const seekProfile = await req('GET', `/api/profile/${seekId}`);
-    check('public profile returns the photo, skills and ID badge', seekProfile.json.avatar_url && seekProfile.json.skills === 'Plumbing, Driving' && seekProfile.json.has_id_card === true, JSON.stringify(seekProfile.json));
+    check('public profile returns the photo, skills and ID badge', seekProfile.json.avatar_url === avatarUrl && seekProfile.json.skills === 'Plumbing, Driving' && seekProfile.json.has_id_card === true, JSON.stringify(seekProfile.json));
 
     // --- Job with company + ID/clean-record flags, house with type ---------
     const jobFlags = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Driver needed', description: 'Drive a delivery van.', company: 'Akwa Logistics', location: 'Akwa', city: 'Douala', pay_amount: '30000', pay_period: 'day', id_required: 'true', clean_record: 'true' }) });
     check('job stores company + ID/clean-record flags', jobFlags.status === 201 && jobFlags.json.company === 'Akwa Logistics' && jobFlags.json.id_required === true && jobFlags.json.clean_record === true, JSON.stringify(jobFlags.json));
     const houseType = await req('POST', '/api/houses', { token: landToken, form: photoForm({ title: 'Studio in Akwa', description: 'Small studio.', location: 'Akwa', city: 'Douala', price_amount: '45000', price_period: 'month', rooms: '1', house_type: 'Studio' }) });
     check('house stores its type', houseType.status === 201 && houseType.json.house_type === 'Studio', JSON.stringify(houseType.json));
+
+    // --- Listing photo replace/remove: a failed swap must not lose the old photo
+    const driverJobId = jobFlags.json.id;
+    const driverPhoto = jobFlags.json.photo_url;
+    const driverPhotoPath = driverPhoto.startsWith('http') ? new URL(driverPhoto).pathname : driverPhoto;
+    const driverPhotoServes = await req('GET', driverPhotoPath);
+    check('job photo file serves (200)', driverPhotoServes.status === 200, driverPhoto);
+    const corruptForm = new FormData();
+    corruptForm.append('photo', new Blob([Buffer.from('this is not an image at all')], { type: 'image/png' }), 'bad.png');
+    const corruptReplace = await req('PATCH', `/api/jobs/${driverJobId}`, { token: empToken, form: corruptForm });
+    check('replacing a photo with an unreadable image fails in plain words (500)', corruptReplace.status === 500 && /could not be read/i.test(corruptReplace.json.error || ''), JSON.stringify(corruptReplace.json));
+    const driverAfterBad = (await req('GET', '/api/jobs?mine=true', { token: empToken })).json.items.find((j) => j.id === driverJobId);
+    check('a failed photo replacement keeps the old photo', !!driverAfterBad && driverAfterBad.photo_url === driverPhoto, JSON.stringify(driverAfterBad));
+    const oldStillServes = await req('GET', driverPhotoPath);
+    check('old photo file still serves after a failed replacement', oldStillServes.status === 200);
+    const replaceForm = photoForm({ title: 'Driver needed' });
+    const replace = await req('PATCH', `/api/jobs/${driverJobId}`, { token: empToken, form: replaceForm });
+    check('employer replaces the job photo', replace.status === 200 && !!replace.json.photo_url && replace.json.photo_url !== driverPhoto, JSON.stringify(replace.json));
+    const newPhotoPath = replace.json.photo_url.startsWith('http') ? new URL(replace.json.photo_url).pathname : replace.json.photo_url;
+    const newServes = await req('GET', newPhotoPath);
+    check('replacement photo file serves (200)', newServes.status === 200, replace.json.photo_url);
+    const oldGone = await req('GET', driverPhotoPath);
+    check('old photo file is deleted after a successful replacement', oldGone.status === 404);
+    const removeJobPhoto = await req('PATCH', `/api/jobs/${driverJobId}`, { token: empToken, form: (() => { const fd = new FormData(); fd.append('removePhoto', 'true'); return fd; })() });
+    check('employer removes the job photo on edit', removeJobPhoto.status === 200 && removeJobPhoto.json.photo_url === null, JSON.stringify(removeJobPhoto.json));
+    const replacedGone = await req('GET', newPhotoPath);
+    check('removed job photo file is gone from storage (404)', replacedGone.status === 404);
 
     // --- Endless scroll: paging, popular tabs, near me ---------------------
     const coordJob = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Plumber needed in Bonabéri', description: 'Fix a kitchen sink.', category: 'Plumbing', location: 'Bonabéri', city: 'Douala', pay_amount: '35000', pay_period: 'per job', latitude: '4.05', longitude: '9.70' }) });
@@ -268,7 +330,7 @@ async function main() {
     check('notifications can be marked all read', notifRead.json.read === true);
     const notifs2 = await req('GET', '/api/notifications', { token: empToken });
     check('unread count is zero after marking read', notifs2.json.unread === 0);
-    check('message carries the sender avatar + name', empInbox.json.items[0].sender_name === 'Serge' && 'sender_avatar_url' in empInbox.json.items[0], JSON.stringify(empInbox.json.items[0]));
+    check('message carries the sender avatar + name', empInbox.json.items[0].sender_name === 'Serge' && empInbox.json.items[0].sender_avatar_url === avatarUrl, JSON.stringify(empInbox.json.items[0]));
     const empApps = await req('GET', '/api/applications', { token: empToken });
     check('employer applications carry seeker city + ID badge', empApps.json.items.length >= 1 && empApps.json.items[0].seeker_city === 'Douala' && 'seeker_has_id_card' in empApps.json.items[0], JSON.stringify(empApps.json.items[0]));
     const empDeleteMsg = await req('DELETE', `/api/messages/${msgId}`, { token: empToken });
@@ -291,8 +353,20 @@ async function main() {
     voiceForm.append('listingId', jobId);
     const voice = await req('POST', '/api/messages/voice', { token: seekToken, form: voiceForm });
     check('seeker sends a voice note', voice.status === 201 && !!voice.json.audio_url, JSON.stringify(voice.json));
+    const voicePath = voice.json.audio_url.startsWith('http') ? new URL(voice.json.audio_url).pathname : voice.json.audio_url;
+    const voiceServes = await req('GET', voicePath);
+    check('voice note file serves (200)', voiceServes.status === 200, voice.json.audio_url);
     const empInbox2 = await req('GET', '/api/messages', { token: empToken });
     check('employer receives the voice note with an audio URL', empInbox2.json.items.some(m => m.audio_url), JSON.stringify(empInbox2.json.items.map(m => m.audio_url)));
+
+    // --- Profile photo removal: the URL must clear, not dangle -----------
+    const avatarRemoveForm = new FormData(); avatarRemoveForm.append('removeAvatar', 'true');
+    const avatarRemove = await req('PATCH', '/api/profile', { token: seekToken, form: avatarRemoveForm });
+    check('seeker removes their profile photo — avatar_url clears to null', avatarRemove.status === 200 && avatarRemove.json.avatar_url === null, JSON.stringify(avatarRemove.json));
+    const avatarGone = await req('GET', avatarPath);
+    check('removed profile photo file is gone from storage (404)', avatarGone.status === 404);
+    const seekProfileAfterRemove = await req('GET', `/api/profile/${seekId}`);
+    check('public profile shows no photo after removal', seekProfileAfterRemove.json.avatar_url === null, JSON.stringify(seekProfileAfterRemove.json));
 
     // --- Status flow: taken listings disappear -----------------------------
     const taken = await req('PATCH', `/api/houses/${houseId}/status`, { token: landToken, body: { status: 'taken' } });
@@ -357,6 +431,30 @@ async function main() {
     const resetBad = await req('POST', '/api/auth/reset-password', { body: { token: 'deadbeef', password: 'another123' } });
     check('an invalid reset token is rejected', resetBad.status === 400, JSON.stringify(resetBad.json));
 
+    // --- Site-wide language setting -----------------------------------------
+    // Language lives on the profile (users.language) and in localStorage
+    // ('hw237_lang'); the client sends it with Ask so answers follow the
+    // UI language, and a question in another language still answers in
+    // that language (detection wins over the hint when they disagree).
+    const langBad = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('language', 'xx'); return fd; })() });
+    check('invalid language is rejected (400)', langBad.status === 400, JSON.stringify(langBad.json));
+    const langPidgin = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('language', 'pidgin'); return fd; })() });
+    check('seeker sets language to Pidgin on the profile', langPidgin.status === 200 && langPidgin.json.language === 'pidgin', JSON.stringify(langPidgin.json));
+    const mePidgin = await req('GET', '/api/auth/me', { token: seekToken });
+    check('me returns the saved language', mePidgin.json.language === 'pidgin', JSON.stringify(mePidgin.json));
+    const frUser = await req('POST', '/api/auth/register', { body: { name: 'Fatou', email: 'fatou@test.cm', password: 'secret123', role: 'seeker', city: 'Douala', language: 'fr' } });
+    check('register stores the chosen language', frUser.status === 201 && frUser.json.user.language === 'fr', JSON.stringify(frUser.json));
+    const askLangFr = await req('POST', '/api/ask', { token: seekToken, body: { question: 'painter in Douala', lang: 'fr' } });
+    check('Ask follows the UI language hint (fr)', askLangFr.status === 200 && askLangFr.json.lang === 'fr', JSON.stringify(askLangFr.json));
+    const askLangPi = await req('POST', '/api/ask', { token: seekToken, body: { question: 'painter in Douala', lang: 'pidgin' } });
+    check('Ask follows the UI language hint (pidgin)', askLangPi.status === 200 && askLangPi.json.lang === 'pidgin', JSON.stringify(askLangPi.json));
+    const askLangBad = await req('POST', '/api/ask', { token: seekToken, body: { question: 'painter in Douala', lang: 'xx' } });
+    check('Ask ignores an invalid language hint', askLangBad.status === 200 && askLangBad.json.lang === 'en', JSON.stringify(askLangBad.json));
+    const askLangDetect = await req('POST', '/api/ask', { token: seekToken, body: { question: 'plombier à Douala', lang: 'en' } });
+    check('Ask still answers in the question language when it differs from the UI', askLangDetect.status === 200 && askLangDetect.json.lang === 'fr', JSON.stringify(askLangDetect.json));
+    const langBack = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('language', 'en'); return fd; })() });
+    check('language can be switched back to English', langBack.status === 200 && langBack.json.language === 'en');
+
     // --- Frontend is served -------------------------------------------------
     const page = await req('GET', '/');
     check('landing page serves (HTML, mentions HomeWork237)', page.status === 200 && page.text.includes('HomeWork237'));
@@ -366,7 +464,11 @@ async function main() {
     const appJs = await req('GET', '/app.js');
     check('app.js serves and handles ?dashboard=1 + new-tab register', appJs.status === 200 && appJs.text.includes('dashboard') && appJs.text.includes("window.open('about:blank'") && appJs.text.includes('/api/ask'));
     check('app.js wires endless scroll + near me + voice + forgot password', appJs.text.includes('IntersectionObserver') && appJs.text.includes('toggleNearMe') && appJs.text.includes('askByVoice') && appJs.text.includes('/api/auth/forgot-password') && appJs.text.includes('wa.me/?text='));
+    check('app.js calls the real /health endpoint and shows plain-words photo errors + a listing-photo preview', appJs.text.includes("api('/health')") && appJs.text.includes('Your photo could not be saved') && appJs.text.includes("postPhoto').addEventListener('change'"));
     check('social feed markers are on the page (featured row, reel, profile grid, ticks)', page.text.includes('featuredRow') && page.text.includes('reelFeed') && page.text.includes('feedModeReel') && appJs.text.includes('profileGridHtml') && appJs.text.includes('toggleLike') && appJs.text.includes('/api/likes/toggle') && appJs.text.includes('/api/featured') && appJs.text.includes('/api/messages/read') && appJs.text.includes('convo-unread'));
+    check('language setting is on the page (top-bar select + menu buttons + dictionary)', page.text.includes('langSelectTop') && page.text.includes('data-lang-btn="fr"') && page.text.includes('data-lang-btn="pidgin"') && page.text.includes('data-i18n="languageSetting"') && appJs.text.includes('const I18N') && appJs.text.includes('setLanguage') && appJs.text.includes("localStorage.getItem('hw237_lang')") && appJs.text.includes("lang: currentLang"));
+    check('language dictionaries cover French and Pidgin (hero + menu + save)', appJs.text.includes('TROUVER DU TRAVAIL') && appJs.text.includes('FIND WOK') && appJs.text.includes('FIND HAUS') && appJs.text.includes('MESSAGE DEM') && appJs.text.includes('MA PROFILE') && appJs.text.includes('LANGUE'));
+    check('CNI form hint is on the page (example + accepted forms, translated)', page.text.includes('data-i18n="idCardHint"') && page.text.includes('CE123456789') && page.text.includes('data-i18n-ph="idCardExample"') && appJs.text.includes('idCardFormatError') && appJs.text.includes('translateServerError') && appJs.text.includes('17-digit number on the back of the new card') && appJs.text.includes('numéro à 17 chiffres au dos de la nouvelle carte') && appJs.text.includes('17-digit number for back of di new card'));
     const logo = await req('GET', '/logo.webp');
     check('logo file serves', logo.status === 200);
   } finally {

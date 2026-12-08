@@ -35,7 +35,7 @@ function esc(value) {
 /** Format an amount as FCFA, e.g. 50000 -> "50,000 FCFA". */
 function fcfa(amount) {
   const n = Number(amount);
-  if (!Number.isFinite(n)) return 'Price on request';
+  if (!Number.isFinite(n)) return t('priceOnRequest');
   return n.toLocaleString('en-US') + ' FCFA';
 }
 
@@ -44,11 +44,20 @@ function timeAgo(value) {
   const t = new Date(value || 0).getTime();
   if (!t) return '';
   const s = Math.floor((Date.now() - t) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return Math.floor(s / 60) + ' min ago';
-  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
-  if (s < 86400 * 7) return Math.floor(s / 86400) + ' d ago';
+  if (s < 60) return t('justNow');
+  if (s < 3600) return t('minAgo', { n: Math.floor(s / 60) });
+  if (s < 86400) return t('hAgo', { n: Math.floor(s / 3600) });
+  if (s < 86400 * 7) return t('dAgo', { n: Math.floor(s / 86400) });
   return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Status word in the current language (badges, application rows). */
+function statusLabel(s) {
+  const m = { available: 'statusAvailable', reserved: 'statusReserved', taken: 'statusTaken',
+    pending: 'statusPending', accepted: 'statusAccepted', rejected: 'statusRejected',
+    confirmed: 'payConfirmed', cancelled: 'payCancelled' };
+  const k = m[String(s || '').toLowerCase()];
+  return k ? t(k) : String(s || '');
 }
 
 /** First initial of a name, for avatar circles. */
@@ -167,12 +176,1210 @@ function applyTheme(theme) {
   const topBtn = $('#themeToggleTop');
   if (topBtn) topBtn.textContent = dark ? '☀️' : '🌙';
   const menuBtn = $('#themeToggleMenu');
-  if (menuBtn) menuBtn.textContent = dark ? 'SWITCH TO LIGHT' : 'SWITCH TO DARK';
+  if (menuBtn) menuBtn.textContent = t(dark ? 'switchLight' : 'switchDark');
 }
 function toggleTheme() {
   const now = document.documentElement.getAttribute('data-theme') || 'light';
   applyTheme(now === 'dark' ? 'light' : 'dark');
 }
+
+/* ---------- language (English / French / Cameroonian Pidgin) ---------- */
+// One dictionary for the whole site. `t(key)` returns the text in the
+// current language; {name} placeholders are filled from `vars`.
+// The choice lives in localStorage ('hw237_lang') and, for logged-in
+// users, on the profile (users.language) so it follows the account to a
+// new device. A device where the user already picked a language keeps
+// that pick; otherwise the profile value is used on login.
+const I18N = { en: {}, fr: {}, pidgin: {} };
+const LANGS = ['en', 'fr', 'pidgin'];
+let currentLang = (function () {
+  try {
+    const saved = localStorage.getItem('hw237_lang');
+    if (LANGS.includes(saved)) return saved;
+  } catch (_) {}
+  return 'en';
+})();
+function t(key, vars) {
+  let s = (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+  if (vars) Object.keys(vars).forEach(k => { s = s.split('{' + k + '}').join(String(vars[k])); });
+  return s;
+}
+function langIs(v) { return LANGS.includes(v) ? v : 'en'; }
+
+/** Server error messages arrive in English. The ones a user can fix
+    themselves — a CNI number in the wrong form — are shown in the site
+    language instead (t('idCardFormatError')); anything else is returned
+    unchanged. The badge stays honest: it only means a number in a
+    recognised form was provided, never a government-register check. */
+function translateServerError(msg) {
+  const m = String(msg || '');
+  if (/not in a recognised Cameroon CNI form/i.test(m)) return t('idCardFormatError');
+  return m;
+}
+
+/** Switch the whole site to a language, no reload. Saves the choice on
+    this device and, when logged in, on the profile too. */
+async function setLanguage(lang, opts) {
+  lang = langIs(lang);
+  const o = opts || {};
+  if (lang === currentLang && !o.force) { syncLangSelectors(); return; }
+  currentLang = lang;
+  try { localStorage.setItem('hw237_lang', lang); } catch (_) {}
+  applyI18n();
+  if (state.user && !o.skipSave) {
+    try {
+      const fd = new FormData();
+      fd.append('language', lang);
+      const data = await api('/api/profile', { method: 'PATCH', isForm: true, body: fd });
+      state.user = data.user || data || state.user;
+    } catch (e) { /* the language still switched on this device */ }
+  }
+  if (!o.quiet) toast(t('languageSaved'));
+}
+
+function syncLangSelectors() {
+  const top = $('#langSelectTop'); if (top) top.value = currentLang;
+  $$('[data-lang-btn]').forEach(b => b.classList.toggle('active', b.dataset.langBtn === currentLang));
+}
+function updateNearMeBtn() {
+  const btn = $('#nearMeBtn'); if (!btn) return;
+  btn.textContent = state.nearOn ? t('nearMeOn') : t('nearMe');
+}
+function updateMapBtn() {
+  const btn = $('#mapToggleBtn'); if (!btn) return;
+  btn.textContent = state.mapMode ? t('closeMap') : t('mapView');
+}
+/** Dashboard title + subtitle for the open tab, in the current language. */
+function updateDashTitle() {
+  const active = ['home', 'profile', 'messages', 'menu'].find(x => !$('#tab-' + x).classList.contains('hidden')) || 'home';
+  const titles = {
+    home: state.user && state.user.role === 'employer' ? t('dashHomeEmployer')
+      : state.user && state.user.role === 'landlord' ? t('dashHomeLandlord') : t('dashHomeSeeker'),
+    profile: t('dashProfile'), messages: t('dashMessages'), menu: t('dashMenu'),
+  };
+  $('#dashTitle').textContent = titles[active] || t('dashHomeSeeker');
+  $('#dashSub').textContent = active === 'home' && (!state.user || state.user.role === 'seeker')
+    ? t('dashSubSeeker', { city: state.user && state.user.city ? state.user.city : 'Douala' }) : '';
+}
+
+/** Apply the current language to every static label on the page, then
+    re-render the dynamic views (feed, landing preview, open tab). */
+function applyI18n() {
+  document.documentElement.lang = currentLang === 'fr' ? 'fr' : 'en';
+  document.title = t('pageTitle');
+  syncLangSelectors();
+  $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  $$('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  $$('[data-i18n-ph]').forEach(el => { el.setAttribute('placeholder', t(el.dataset.i18nPh)); });
+  $$('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const menuBtn = $('#themeToggleMenu');
+  if (menuBtn) menuBtn.textContent = t(dark ? 'switchLight' : 'switchDark');
+  updateNearMeBtn(); updateMapBtn(); updateDashTitle();
+  // Post form title depends on what is being posted or edited.
+  if (!$('#view-post').classList.contains('hidden')) {
+    const kind = $('#postKind').value || 'job';
+    const editing = !!$('#postEditId').value;
+    $('#postFormTitle').textContent = t(editing ? (kind === 'job' ? 'editJobT' : 'editHouseT') : (kind === 'job' ? 'postJobT' : 'postHouseT'));
+  }
+  renderLandingPreview();
+  // Role screen after sign-up: keep the personalised welcome ("WELCOME, NAME!").
+  if (!$('#view-role').classList.contains('hidden') && state.user) {
+    $('#roleWelcome').textContent = t('welcomeTitle').replace(/!$/, '') + ', ' + (state.user.name || '').toUpperCase() + '!';
+  }
+  if (state.user) {
+    if (!$('#view-app').classList.contains('hidden')) {
+      const active = ['home', 'profile', 'messages', 'menu'].find(x => !$('#tab-' + x).classList.contains('hidden')) || 'home';
+      showTab(active); // re-renders the open tab (feed, profile, messages, menu)
+    }
+    if (!$('#view-detail').classList.contains('hidden') && state.currentListing) openDetail(state.currentListing.type, state.currentListing.data);
+  }
+  updateAuthUI();
+}
+
+Object.assign(I18N.en, {
+  // Top bar + landing
+  navHome: 'HOME', navAbout: 'ABOUT', navContact: 'CONTACT',
+  login: 'LOG IN', createAccount: 'CREATE ACCOUNT', langLabel: 'LANGUAGE',
+  heroEyebrow: 'DOUALA · YAOUNDÉ · ALL OF CAMEROON',
+  heroL1: 'FIND WORK.', heroL2: 'FIND A HOME.', heroL3: 'WITHOUT BEING CHEATED.',
+  heroSub: 'Young people in Cameroon struggle to find real jobs, and families searching for a house get scammed by agents who only want their money. HomeWork237 puts verified employers, real jobs, landlords and real houses in one place — with the price written clearly, before you pay anything.',
+  heroCtaWork: '💼 FIND WORK', heroCtaHome: '🏠 FIND A HOME',
+  heroTrust1: '✓ VERIFIED ID BADGES', heroTrust2: '📷 REAL PHOTOS', heroTrust3: '🛡 NO AGENT FEES UPFRONT',
+  statJobs: 'JOBS OPEN', statHouses: 'HOUSES OPEN', statUsers: 'MEMBERS',
+  statsNote: 'Live numbers from HomeWork237.',
+  statsUnavailable: 'Live stats are unavailable right now — please try again later.',
+  healthChecking: 'Checking server status…',
+  serverOnline: 'Server status: {status}', serverOffline: 'Server status: could not reach the server right now.',
+  lookingTitle: 'WHAT ARE YOU LOOKING FOR?',
+  choiceWorkSub: 'Browse jobs near you — plumbers, drivers, cleaners, builders and more.',
+  choiceHomeSub: 'Rooms, studios and houses with real photos and prices in FCFA.',
+  freshTitle: 'FRESH ON HOMEWORK237', tabJobs: 'JOBS', tabHouses: 'HOUSES',
+  landingLoading: 'Loading live listings…',
+  landingUnavailable: 'Live listings are unavailable right now — please try again later.',
+  landingNoJobs: 'No jobs posted yet — be the first employer to post one.',
+  landingNoHouses: 'No houses listed yet — be the first landlord to list one.',
+  landingCreateEmployer: 'CREATE AN EMPLOYER ACCOUNT', landingCreateLandlord: 'CREATE A LANDLORD ACCOUNT',
+  problemTitle: 'THE PROBLEM WE ARE SOLVING',
+  problem1: 'Youth leave school with skills but no trusted place to find paid work nearby.',
+  problem2: 'House hunters pay “visiting fees” to agents for houses that do not exist, or are already taken.',
+  problem3: 'Good employers and honest landlords have no simple way to reach people directly.',
+  answerTitle: 'HOW HOMEWORK237 ANSWERS',
+  answer1: 'Every listing shows its real price and location, written by the employer or landlord themselves.',
+  answer2: 'Listings move from Available → Reserved → Taken, so you never travel for something already gone.',
+  answer3: 'You message the employer or landlord directly inside the app — no middleman taking your money.',
+  doualaTitle: 'DOUALA, CAMEROON',
+  doualaLead: 'Real streets, real neighbourhoods, real people — this is where HomeWork237 starts.',
+  capMarket: 'MARKET DAY · CAMEROON', capApartments: 'APARTMENTS', capInside: 'INSIDE · A HOME',
+  capTailor: 'SKILLED HANDS · TAILORING', capCrafts: 'CRAFTS · AFRICAN MARKET',
+  bannerCap: 'REAL WORK · REAL HOMES — BUILT TOGETHER',
+  howTitle: 'HOW IT WORKS',
+  step1T: 'CREATE YOUR ACCOUNT',
+  step1X: 'Choose your path: looking for work or a home, hiring, or renting out a house. Your account is saved — log in any time and everything is still there.',
+  step2T: 'POST OR SEARCH, WITH PHOTOS',
+  step2X: 'Employers post jobs and landlords list houses with real photos from their phone. Seekers search by town, price and type.',
+  step3T: 'TALK DIRECTLY, THEN MEET',
+  step3X: 'Apply inside the app, message the other side, and watch the listing\u2019s status change so nobody wastes a trip.',
+  createFree: 'CREATE YOUR FREE ACCOUNT',
+  founderEyebrow: 'THE FOUNDER', founderTitle: 'BUILT BY A STUDENT WHO LIVES THIS PROBLEM',
+  founderQuote: '“I\u2019m Marc Rodney, a first-year software student at Saint Louis University Institute, and I built HomeWork237 so no young person gets cheated out of a job or a home.”',
+  founderText: 'Marc Rodney is a first-year software engineering student from Yaoundé, Cameroon. He has watched friends lose money to fake agents and miss work because opportunities travel by word of mouth. HomeWork237 is his answer, built step by step: a working website first, then a mobile app with a real team behind it.',
+  contactTitle: 'CONTACT US',
+  contactLead: 'Questions, partnerships, or sponsoring the project — write to us and your message is saved to the HomeWork237 team inbox.',
+  contactName: 'YOUR NAME', contactEmail: 'YOUR EMAIL', contactMessage: 'YOUR MESSAGE', contactSend: 'SEND MESSAGE',
+  contactThanks: 'Thank you — your message was sent.',
+  contactFail: 'Could not send: ',
+  contactPortfolio: 'Built by Marc Rodney — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">see Marc Rodney\u2019s portfolio</a>.',
+  footerTag: '<strong>HOMEWORK237</strong> — Find work · Find home · Cameroon. Built by Marc Rodney at Saint Louis University Institute.',
+  footerPilot: 'Pilot city: Douala, Cameroon · Founded by Marc Rodney · Payments by MTN / Orange Money coming later.',
+  askNoAnswer: 'No answer came back — please try again.',
+  askTryAgain: ' Please try again.',
+  hidden: 'HIDDEN', acceptBtn: 'ACCEPT', rejectBtn: 'REJECT',
+  viewProfile: 'VIEW FULL PROFILE',
+  appAccepted: 'Application accepted.', appRejected: 'Application rejected.',
+  appUpdateFail: 'Could not update: ',
+  matchNow: 'matching now', anyCity: 'any city', upTo: 'up to', runBtn: 'RUN',
+  listingsSuffix: ' listing(s): ', searchWord: 'Search',
+  payPending: 'pending', payConfirmed: 'confirmed', payCancelled: 'cancelled',
+  myJobsLoadFail: 'Could not load your jobs: ',
+  myHousesLoadFail: 'Could not load your houses: ',
+  newTabBlocked: 'Your browser blocked the new tab, so your dashboard opened here instead.',
+  dashNewTab: 'Your dashboard opened in a new tab — this page stays here.',
+  photoPreviewAlt: 'New profile photo preview',
+  noTitle: '(No title)', likeAria: 'Like',
+  idCardExample: 'e.g. 123456789',
+  idCardHint: 'Accepted: 8, 9 or 10 digits, the 17-digit number on the back of the new card, or a region code + digits (e.g. CE123456789).',
+  idCardFormatError: 'That ID card number is not in a recognised Cameroon CNI form. Enter your CNI number in the form printed on your card: 8, 9 or 10 digits, the 17-digit number on the back of the new card, or a region code + digits (e.g. CE123456789).',
+  contactMsgPh: 'How can we help?',
+  roleWork: 'FIND WORK', roleHome: 'FIND A HOME',
+  notifAria: 'Notifications', searchAria: 'Search jobs or houses',
+  askAria: 'Ask HomeWork a question', askVoiceAria: 'Ask by voice',
+  writeMsgAria: 'Write a message', voiceAria: 'Record a voice message',
+  sendMsgAria: 'Send message', backDashboard: '← BACK TO DASHBOARD',
+  companyLabel: 'COMPANY / BUSINESS NAME', categoryLabel: 'CATEGORY',
+  requirementsLabel: 'REQUIREMENTS', conditionsLabel: 'CONDITIONS',
+  statusLabel2: 'STATUS',
+  pageTitle: 'HomeWork237 — Find Work. Find a Home.',
+});
+
+Object.assign(I18N.en, {
+  // Auth
+  authLogin: 'LOG IN', authRegister: 'CREATE ACCOUNT',
+  email: 'EMAIL', password: 'PASSWORD', forgot: 'Forgot password?',
+  resetTitle: 'RESET YOUR PASSWORD',
+  resetLead: 'Enter the email of your account. If an account exists, a reset link will be sent — and because no email sender is set up yet, ask the owner (Marc Rodney) for your reset link.',
+  resetSend: 'SEND RESET LINK', backLogin: '← BACK TO LOG IN',
+  newPassTitle: 'CHOOSE A NEW PASSWORD',
+  newPassLead: 'Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.',
+  newPassword: 'NEW PASSWORD', repeatPassword: 'REPEAT NEW PASSWORD', setNewPassword: 'SET NEW PASSWORD',
+  fullName: 'FULL NAME', phone: 'PHONE',
+  idCardOptional: 'ID CARD NUMBER (OPTIONAL — FOR VERIFICATION)',
+  idCardNote: 'Only used to give you a Verified ID badge. It is stored hashed, never shown in full to anyone, and never checked against a government register.',
+  city: 'CITY', iAm: 'I AM A…',
+  seekerRole: 'SEEKER', seekerRoleSub: 'looking for work / a home',
+  employerRole: 'EMPLOYER', employerRoleSub: 'hiring people',
+  landlordRole: 'LANDLORD / AGENT', landlordRoleSub: 'offering houses',
+  googleNote: 'Google and Facebook sign-in are not available yet — accounts are email + password for now.',
+  createAccountBtn: 'CREATE ACCOUNT',
+  loggingIn: 'Logging in…', creatingAccount: 'Creating your account…',
+  welcomeBack: 'Welcome back!', accountCreated: 'Account created — welcome to HomeWork237!',
+  loggedOut: 'Logged out. See you soon!',
+  welcomeTitle: 'WELCOME!',
+  roleChoiceLead: 'What are you looking for today?',
+  roleChoiceWorkSub: 'Browse jobs near you', roleChoiceHomeSub: 'Browse houses near you',
+  roleChoiceNote: 'You can switch between jobs and houses any time from the feed.',
+  sending: 'Sending…', resetMismatch: 'The two new passwords do not match.',
+  settingPassword: 'Setting your new password…',
+  passwordChanged: 'Password changed — log in with your new password.',
+  resetFail: 'Could not reset: ', forgotSendFail: 'Could not send: ',
+  hiUser: 'Hi, {name}',
+  roleSeekerPill: 'JOB SEEKER', roleEmployerPill: 'EMPLOYER', roleLandlordPill: 'LANDLORD',
+  // Dashboard
+  dashHomeSeeker: 'FIND WORK OR FIND A HOME', dashHomeEmployer: 'YOUR JOBS & APPLICATIONS',
+  dashHomeLandlord: 'YOUR HOUSES & AVAILABILITY',
+  dashProfile: 'MY PROFILE', dashMessages: 'MESSAGES', dashMenu: 'MENU / SETTINGS',
+  dashSubSeeker: 'Near {city} and across Cameroon — newest first',
+  tabHome: 'HOME', tabProfile: 'PROFILE', tabMessages: 'MESSAGES', tabMenu: 'MENU',
+  // Seeker home
+  featuredTitle: '✨ FEATURED — NEW TODAY',
+  featuredEmpty: 'No featured listings yet.', featuredFail: 'Could not load featured listings.',
+  searchPh: 'Search: driver, Akwa, studio, 50000…',
+  nearMe: '📍 NEAR ME', nearMeOn: '📍 NEAR ME ✓', locating: '📍 LOCATING…',
+  saveSearch: '☆ SAVE THIS SEARCH', mapView: '🗺 MAP VIEW', closeMap: '✕ CLOSE MAP',
+  savedSearches: 'MY SAVED SEARCHES',
+  askTitle: 'ASK HOMEWORK', askTag: 'SMART HELPER — JOBS & HOUSES ADVISOR',
+  askLead: 'Ask in English, French or Pidgin — by text or voice. It advises from the real jobs and houses on HomeWork237 and general guidance about jobs, houses and places. It is a smart in-app helper, not an external AI — and it never invents prices or listings.',
+  askChip1: 'Find me a plumber job in Douala',
+  askChip2: 'Is 50,000 FCFA fair for a room in Bonabéri?',
+  askChip3: 'Help me write a job post',
+  askChip4: 'How do I avoid scams?',
+  askChip5: 'About plumbing jobs',
+  askChip6: 'Before paying for a house',
+  askPh: 'Ask about a job or a house…', askBtn: 'ASK',
+  askEmpty: 'Ask something first — for example "plumber in Douala", "plombier à Douala", or tap one of the suggestions above.',
+  askThinking: 'Thinking…', askListening: 'Listening… speak now.',
+  askNoVoice: 'Voice input is not supported in this browser — please type your question.',
+  askNoHear: 'I did not hear anything — please try again or type your question.',
+  askVoiceFail: 'Voice input did not work — please type your question.',
+  askNoMatch: 'NO MATCHING LISTINGS',
+  askNoMatchSub: 'Try a wider search — for example just "plumber" or just "Douala".',
+  askFail: 'Ask HomeWork could not answer right now: ',
+  feedJobs: 'JOBS', feedHouses: 'HOUSES', feedList: '▦ LIST', feedReel: '▶ REEL',
+  feedLoading: 'Loading listings…', feedLoadingMore: 'Loading more listings…', loadMore: 'LOAD MORE',
+  feedShowing: 'Showing {n} of {total} {type}s — keep scrolling for more.',
+  feedShowingAll: 'Showing all {n} {type}{s}.',
+  feedLoadFail: 'Could not load listings: ',
+  feedEmptySearch: 'NO MATCHING {TYPE}S YET',
+  feedEmptySearchSub: 'Try a different search — a job, a quarter, or a budget.',
+  feedEmpty: 'NO {TYPE}S POSTED YET…',
+  feedEmptySub: 'Check back soon — or be the first to post one.',
+  myApps: 'MY APPLICATIONS', myAppsEmpty: 'NO APPLICATIONS YET',
+  myAppsEmptySub: 'Apply to a job and it will show here, with its status.',
+  applied: 'APPLIED',
+  acceptedNote: ' → ✓ ACCEPTED — message the employer to agree on the start.',
+  rejectedNote: ' → ✕ NOT ACCEPTED THIS TIME',
+  waitingNote: ' → WAITING FOR THE EMPLOYER',
+  withdraw: 'WITHDRAW APPLICATION', withdrawConfirm: 'Withdraw this application?',
+  withdrawn: 'Application withdrawn.', withdrawFail: 'Could not withdraw: ',
+  // Employer / landlord home
+  postJob: '+ POST A NEW JOB', postHouse: '+ LIST A NEW HOUSE',
+  jobsPosted: 'JOBS YOU POSTED', housesListed: 'HOUSES YOU LISTED',
+  myJobsLoading: 'Loading your jobs…', myHousesLoading: 'Loading your houses…',
+  myJobsEmpty: 'You have not posted a job yet. Tap “Post a new job” above.',
+  myHousesEmpty: 'You have not listed a house yet. Tap “List a new house” above.',
+  myJobsCount: '{n} job(s) posted.', myHousesCount: '{n} house(s) listed.',
+  appsReceived: 'APPLICATIONS RECEIVED', appsEmpty: 'NO APPLICATIONS RECEIVED YET',
+  appsEmptySub: 'When a seeker applies to one of your jobs, their application shows here.',
+  takenNote: 'A Taken house disappears from the public feed and comes back when you set it to Available again.',
+  editPost: 'EDIT POST', deletePost: 'DELETE POST',
+  deleteConfirm: 'Delete this post? This cannot be undone.',
+  postDeleted: 'Post deleted.', deleteFail: 'Could not delete: ',
+  statusUpdated: 'Status updated to {s}.',
+  statusUpdatedTaken: 'Status updated to taken — hidden from the public feed.',
+  statusFail: 'Could not update status: ',
+  // Listing cards
+  badgeJob: 'JOB', badgeHouse: 'HOUSE', verifiedId: '✓ VERIFIED ID',
+  priceOnRequest: 'Price on request',
+  kmAway: ' · ~{km} km away', inYourCity: ' · in your city',
+  rooms: '{n} room(s)',
+  saveBtn: '☆ SAVE', savedBtn: '★ SAVED',
+  reelBy: 'By {name}', reelNeeds: 'Needs: {req}',
+  reelIdReq: '🪪 ID card required', reelIdReqClean: '🪪 ID card · clean record required',
+  reelApply: 'APPLY', reelMessage: 'MESSAGE', reelSeeDetails: 'SEE DETAILS',
+  reelSave: 'Save', reelShare: 'Share', newBadge: 'NEW',
+  likeFail: 'Could not like: ', saveFail: 'Could not save: ',
+  savedToast: 'Saved! Find it under Profile → Saved listings.',
+  unsavedToast: 'Removed from saved.',
+  statusAvailable: 'Available', statusReserved: 'Reserved', statusTaken: 'Taken',
+  statusPending: 'pending', statusAccepted: 'accepted', statusRejected: 'rejected',
+  // Detail view
+  backFeed: '← BACK TO FEED', backBtn: '← BACK',
+  locationL: 'LOCATION:', companyL: 'COMPANY:', categoryL: 'CATEGORY:',
+  typeL: 'TYPE:', roomsL: 'ROOMS:',
+  reqTitle: 'REQUIREMENTS & CONDITIONS',
+  idReqChip: '🪪 ID REQUIRED', cleanChip: '✔ CLEAN RECORD',
+  noIdCheck: 'No ID or clean-record check listed for this job.',
+  requirementsL: 'Requirements:', conditionsL: 'Conditions:', notSpecified: 'Not specified.',
+  jobChecksNote: 'Job posts on HomeWork237 include ID-card and clean-record checks where the employer requires them — see the chips above.',
+  postedBy: 'POSTED BY', postedByLoading: 'Loading poster profile…',
+  verification: 'Verification: ', idVerified: 'ID card verified',
+  notVerified: 'account not yet verified — check ratings and meet in person before paying anything.',
+  noRatings: 'No ratings yet.',
+  reviewsSuffix: 'from {n} review(s)', profileLoadFail: 'Profile could not be loaded.',
+  checkProfile: 'CHECK {NAME}’S PROFILE & RATINGS',
+  managePost: 'MANAGE YOUR POST', editBtn: 'EDIT', deleteBtn: 'DELETE',
+  updateStatus: 'UPDATE STATUS', statusTakenHidden: 'Taken (hidden from feed)',
+  applyTitle: 'APPLY FOR THIS JOB',
+  applyMsgLabel: 'YOUR MESSAGE TO THE EMPLOYER',
+  applyPh: 'Tell the employer a little about yourself…',
+  sendApplication: 'SEND APPLICATION',
+  appSent: 'Application sent! The employer will see it under their Home tab.',
+  applyFail: 'Could not apply: ',
+  messageTitle: 'MESSAGE {NAME}', yourMessage: 'YOUR MESSAGE',
+  sendMessage: 'SEND MESSAGE',
+  msgSent: 'Message sent — find the conversation under Messages.',
+  msgFail: 'Could not send: ', msgNoPoster: 'Could not find the poster to message.',
+  msgPhJob: 'Hello, I am interested in your job: {title}.',
+  msgPhHouse: 'Hello, I am interested in your house: {title}.',
+  payTitle: 'PAY / RESERVE — TEST', payLead: 'This only records a payment intent. No real money moves until a real merchant account is connected — agree the amount with the poster in Messages first.',
+  payAmount: 'AMOUNT (FCFA)', payMethod: 'METHOD', payPhone: 'YOUR MTN / ORANGE NUMBER',
+  startTestPayment: 'START TEST PAYMENT',
+  payRecorded: 'Test payment recorded (pending). The poster was notified and a message was added to your chat. No real money moved.',
+  payFail: 'Could not start payment: ',
+  report: '🚩 REPORT THIS LISTING',
+  reportPrompt: 'What is wrong with this listing? (scam, wrong information, offensive…)',
+  reported: 'Reported — the founder will review it.', reportFail: 'Could not report: ',
+  shareWhatsApp: '💬 SHARE ON WHATSAPP',
+  rateEmployer: 'RATE THIS EMPLOYER',
+  rateEmployerLead: 'You applied to this job — leave a rating for the employer.',
+  rateWorker: 'RATE THIS WORKER (1–5)',
+  stars: 'STARS (1–5)', comment: 'COMMENT', sendRating: 'SEND RATING',
+  ratingThanks: 'Thank you — your rating was sent.', ratingFail: 'Could not send rating: ',
+  loginToApply: 'LOG IN TO APPLY / MESSAGE',
+  scamBanner: '⚠️ Stay safe: never pay before you have seen the job or house in person, and never pay an agent fee upfront.',
+  // Profile tab
+  editProfile: 'EDIT MY PROFILE', changePhoto: 'CHANGE PROFILE PHOTO',
+  removePhoto: 'REMOVE CURRENT PHOTO', town: 'TOWN', skills: 'SKILLS',
+  skillsPh: 'e.g. Plumbing, Driving, Cooking — separate with commas',
+  aboutMe: 'ABOUT ME',
+  aboutPh: 'Tell people about your skills, your shop, or the house you manage…',
+  idCardProfile: 'ID CARD NUMBER (FOR VERIFICATION)',
+  idCardPh: 'Enter your ID card number to get the Verified ID badge',
+  idOnFile: 'ID on file ••••{last4} — enter a new number only to change it.',
+  idPrivacy: 'Your ID number is stored hashed and never shown in full — not even to you after saving, and never to other users. The badge means "ID number provided", not a government-register check.',
+  haveIdCard: 'I HAVE A NATIONAL ID CARD', saveProfile: 'SAVE PROFILE',
+  profileSaved: 'Profile saved.', profileSaveFail: 'Could not save: ',
+  photoFail: 'Your photo could not be saved — the site\u2019s photo storage needs fixing. Try again later.',
+  voiceStorageFail: 'Your voice note could not be saved — the site\u2019s photo storage needs fixing. Try again later.',
+  myRatings: 'MY RATINGS & REVIEWS', savedListings: 'SAVED LISTINGS',
+  nothingSaved: 'NOTHING SAVED YET',
+  nothingSavedSub: 'Tap ☆ SAVE on any job or house to keep it here.',
+  removeSaved: 'REMOVE FROM SAVED',
+  posts: 'POSTS', rating: 'RATING', reviews: 'REVIEWS',
+  memberSince: 'MEMBER SINCE {date}',
+  noBio: 'No bio yet — add one below.',
+  idNotVerified: 'ID card not yet verified.',
+  idBadgeNote: 'ID number provided — not checked against a government register.',
+  newAccountWarn: '⚠️ NEW ACCOUNT — NO REVIEWS YET. Meet in person and check their work before paying anything.',
+  phonePrivate: 'Your phone number is private and never shown to other users.',
+  ratingsLoadFail: 'Could not load ratings: ', ratingsFail: 'Could not load ratings.',
+  noRatingsYet: 'No ratings yet — ratings appear here after a job or a tenancy.',
+  ratedBy: 'Rated by {name}', theirListings: 'THEIR LISTINGS', noListings: 'No listings yet.',
+  loadingProfile: 'Loading profile…', profileLoadFail2: 'Could not load this profile: ',
+  ratingsReviews: 'RATINGS & REVIEWS',
+  // Messages
+  messagesLead: 'Talk directly with employers, landlords and applicants — no agent in the middle.',
+  noConvos: 'NO CONVERSATIONS YET',
+  noConvosSub: 'Open any job or house and tap Message to start one.',
+  convosLoadFail: 'Could not load messages: ',
+  allMessages: '← ALL MESSAGES',
+  scamBannerShort: '⚠️ Never pay before you have seen the job or house in person. Never pay an agent fee upfront.',
+  writeMsgPh: 'Write a message…', pickConvo: 'Pick a conversation first.',
+  voiceNotSupported: 'Voice notes are not supported in this browser.',
+  voiceRecording: 'Recording… tap STOP when done.',
+  voiceNothing: 'Nothing was recorded — try again.',
+  voiceSending: 'Sending voice note…', voiceSent: 'Voice note sent.',
+  voiceFail: 'Could not send voice note: ',
+  voiceMicFail: 'Could not start recording: microphone permission is needed.',
+  noMessages: 'NO MESSAGES YET', noMessagesSub: 'Write the first message below.',
+  sent: '✓ Sent', seen: '✓✓ Seen', deleteMsg: 'Delete',
+  deleteMsgConfirm: 'Delete this message? This cannot be undone.',
+  msgDeleted: 'Message deleted.', msgDeleteFail: 'Could not delete: ',
+  msgLoadFail: 'Could not load messages: ', msgSendFail: 'Could not send: ',
+  qrSeeker1: 'Hello, is this still available?', qrSeeker2: 'When can we meet in person?',
+  qrSeeker3: 'What is the pay / rent, please?',
+  qrOther1: 'Thanks for your message.', qrOther2: 'Can you come tomorrow morning?',
+  qrOther3: 'Please share your ID card and experience.',
+  // Menu / settings
+  notifications: 'NOTIFICATIONS', markAllRead: 'MARK ALL READ',
+  noNotifs: 'NO NOTIFICATIONS YET',
+  noNotifsSub: 'New messages, applications and listings in your city will show here.',
+  notifReadFail: 'Could not mark read: ',
+  myPayments: 'MY PAYMENTS', paymentsTag: 'TEST FLOW — NO REAL MONEY MOVES YET',
+  paymentsLead: 'MTN / Orange Money payments are a test flow until a real merchant account is connected. A payment here only records your intent — confirm with the other person in Messages before sending any real money.',
+  noPayments: 'No payments yet. Start one from a job or house — it is a test flow, no real money moves.',
+  testNoMoney: 'TEST — no real money has moved.',
+  confirmReceived: 'CONFIRM RECEIVED', cancel: 'CANCEL',
+  paymentConfirmed: 'Payment confirmed.', paymentCancelled: 'Payment cancelled.',
+  paymentConfirmFail: 'Could not confirm: ', paymentCancelFail: 'Could not cancel: ',
+  menuSettings: 'MENU / SETTINGS', theme: 'THEME',
+  switchDark: 'SWITCH TO DARK', switchLight: 'SWITCH TO LIGHT',
+  myRole: 'MY ROLE', signedInAs: 'SIGNED IN AS', ownerAdmin: 'OWNER ADMIN',
+  openAdmin: 'OPEN ADMIN', account: 'ACCOUNT', logout: 'LOG OUT',
+  menuNote: 'HomeWork237 — pilot city Douala. MTN / Orange Money payments are in test mode: no real money moves yet.',
+  languageSetting: 'LANGUAGE',
+  languageSaved: 'Language saved.',
+  languageSaveFail: 'Could not save language: ',
+  // Post form
+  postJobT: 'POST A JOB', postHouseT: 'POST A HOUSE',
+  editJobT: 'EDIT JOB', editHouseT: 'EDIT HOUSE',
+  photoGallery: 'PHOTO (FROM GALLERY)', removeCurrentPhoto: 'REMOVE CURRENT PHOTO',
+  titleL: 'TITLE', descriptionL: 'DESCRIPTION',
+  companyPh: 'e.g. Akwa Plumbing Services', categoryPh: 'e.g. Plumbing, Cleaning, Driving',
+  payAmountL: 'PAY AMOUNT (FCFA)', payPeriodL: 'PAY PERIOD',
+  perDay: 'per day', perWeek: 'per week', perMonth: 'per month', perYear: 'per year', once: 'one-time',
+  idRequired: 'ID CARD REQUIRED', cleanRecord: 'CLEAN RECORD REQUIRED',
+  houseTypeL: 'HOUSE TYPE', chooseType: '— choose a type —',
+  priceAmountL: 'PRICE AMOUNT (FCFA)', pricePeriodL: 'PRICE PERIOD',
+  roomsLabel: 'ROOMS', locationQuarter: 'LOCATION / QUARTER', locationPh: 'e.g. Bonaberi',
+  cityL: 'CITY', useLocation: '📍 USE MY CURRENT LOCATION',
+  locationNote: 'Optional: fills your city and quarter from your location. Only your city and quarter are shown to others — never your exact address or coordinates. You can also type them yourself.',
+  requirementsPh: 'For jobs: include ID-card and clean-record checks where needed.',
+  publish: 'PUBLISH LISTING', saveChanges: 'SAVE CHANGES',
+  publishing: 'Publishing…', saving: 'Saving changes…',
+  published: 'Listing published! It is now live in the feed.',
+  updated: 'Listing updated.', postSaveFail: 'Could not save: ',
+  locFinding: 'Finding your place…',
+  locNoSupport: 'Your browser does not support location — please type your quarter and city.',
+  locFilled: 'Location filled in — check it and change it if it is wrong.',
+  locNoQuarter: 'Location saved, but I could not find your quarter — please type it.',
+  locSavedNoName: 'Location saved, but I could not find your quarter name — please type it.',
+  locDeclined: 'Location not shared — please type your quarter and city.',
+  // Admin
+  adminTitle: 'OWNER ADMIN',
+  adminLead: 'Only the owner (marcrodneyxx@gmail.com) can see this. Data comes from GET /api/admin/overview.',
+  downloadCsv: 'DOWNLOAD CSV', downloadJson: 'DOWNLOAD JSON', refresh: 'REFRESH',
+  adminOnly: 'Admin is for the owner only.',
+  adminLoading: 'Loading overview…', adminLoadFail: 'Could not load admin overview: ',
+  adminNoDelete: 'No delete endpoint for {x} in the API yet — nothing was deleted.',
+  adminDeleted: 'Deleted.', adminDeleteFail: 'Could not delete: ',
+  adminLoadFirst: 'Load the admin overview first.',
+  downloaded: 'Downloaded {file}.',
+  resetRequests: 'PASSWORD RESET REQUESTS ({n})',
+  resetLead: 'Someone asked for a password reset. Create a link and send it to them (e.g. on WhatsApp). Links work once and expire after 1 hour.',
+  noResets: 'No pending reset requests.',
+  createResetLink: 'CREATE RESET LINK',
+  resetLinkMsg: 'Reset link for {email} (valid 1 hour, one use): {link} — copy it and send it to them.',
+  resetLinkFail: 'Could not create a reset link: ',
+  deleteConfirmAdmin: 'Delete this {x}? This cannot be undone.',
+  action: 'ACTION', empty: '(empty)',
+  // Misc
+  justNow: 'just now', minAgo: '{n} min ago', hAgo: '{n} h ago', dAgo: '{n} d ago',
+  nearMeOff: 'Near me is off — newest listings first.',
+  nearMeOnToast: 'Showing nearest jobs and houses first.',
+  nearNoSupport: 'Your browser does not support location — showing listings in your city first.',
+  nearDeclined: 'Location not shared — showing listings in your city ({city}) first.',
+  searchSaved: 'Search saved — matching new listings will show under it.',
+  searchSaveFail: 'Could not save search: ',
+  maxPricePrompt: 'Maximum price in FCFA (leave empty for no limit):',
+  mapGrouped: 'PLACES', mapTag: 'GROUPED BY PLACE — NO GPS STORED',
+  mapEmpty: 'NO LISTINGS ON THE MAP YET',
+  mapEmptySub: 'Places appear here as jobs and houses are posted.',
+  all: 'ALL',
+  loading: 'Loading…',
+});
+
+Object.assign(I18N.fr, {
+  navHome: 'ACCUEIL', navAbout: 'À PROPOS', navContact: 'CONTACT',
+  login: 'SE CONNECTER', createAccount: 'CRÉER UN COMPTE', langLabel: 'LANGUE',
+  heroEyebrow: 'DOUALA · YAOUNDÉ · TOUT LE CAMEROUN',
+  heroL1: 'TROUVER DU TRAVAIL.', heroL2: 'TROUVER UN LOGEMENT.', heroL3: 'SANS VOUS FAIRE ARNAQUER.',
+  heroSub: 'Les jeunes du Cameroun ont du mal à trouver un vrai travail, et les familles qui cherchent un logement se font arnaquer par des agents qui ne veulent que leur argent. HomeWork237 réunit des employeurs vérifiés, de vrais emplois, des propriétaires et de vrais logements en un seul endroit — avec le prix écrit clairement, avant de payer quoi que ce soit.',
+  heroCtaWork: '💼 TROUVER DU TRAVAIL', heroCtaHome: '🏠 TROUVER UN LOGEMENT',
+  heroTrust1: '✓ BADGES D’IDENTITÉ VÉRIFIÉE', heroTrust2: '📷 VRAIES PHOTOS', heroTrust3: '🛡 AUCUN FRAIS D’AGENT À L’AVANCE',
+  statJobs: 'EMPLOIS DISPONIBLES', statHouses: 'LOGEMENTS DISPONIBLES', statUsers: 'MEMBRES',
+  statsNote: 'Chiffres en direct de HomeWork237.',
+  statsUnavailable: 'Les chiffres en direct ne sont pas disponibles pour l’instant — réessayez plus tard.',
+  healthChecking: 'Vérification du statut du serveur…',
+  serverOnline: 'Statut du serveur : {status}', serverOffline: 'Statut du serveur : impossible de joindre le serveur pour l’instant.',
+  lookingTitle: 'QUE CHERCHEZ-VOUS ?',
+  choiceWorkSub: 'Parcourez les emplois près de chez vous — plombiers, chauffeurs, femmes de ménage, maçons et plus encore.',
+  choiceHomeSub: 'Chambres, studios et maisons avec de vraies photos et des prix en FCFA.',
+  freshTitle: 'NOUVEAU SUR HOMEWORK237', tabJobs: 'EMPLOIS', tabHouses: 'LOGEMENTS',
+  landingLoading: 'Chargement des annonces en direct…',
+  landingUnavailable: 'Les annonces en direct ne sont pas disponibles pour l’instant — réessayez plus tard.',
+  landingNoJobs: 'Aucun emploi publié pour l’instant — soyez le premier employeur à en publier un.',
+  landingNoHouses: 'Aucun logement proposé pour l’instant — soyez le premier propriétaire à en proposer un.',
+  landingCreateEmployer: 'CRÉER UN COMPTE EMPLOYEUR', landingCreateLandlord: 'CRÉER UN COMPTE PROPRIÉTAIRE',
+  problemTitle: 'LE PROBLÈME QUE NOUS RÉSOLVONS',
+  problem1: 'Les jeunes quittent l’école avec des compétences mais sans endroit fiable pour trouver un travail payé près de chez eux.',
+  problem2: 'Les chercheurs de logement paient des « frais de visite » à des agents pour des maisons qui n’existent pas, ou qui sont déjà prises.',
+  problem3: 'Les bons employeurs et les propriétaires honnêtes n’ont aucun moyen simple de joindre directement les gens.',
+  answerTitle: 'COMMENT HOMEWORK237 RÉPOND',
+  answer1: 'Chaque annonce affiche son vrai prix et son lieu, écrits par l’employeur ou le propriétaire lui-même.',
+  answer2: 'Les annonces passent de Disponible → Réservé → Pris, pour ne jamais vous déplacer pour quelque chose de déjà parti.',
+  answer3: 'Vous écrivez directement à l’employeur ou au propriétaire dans l’application — aucun intermédiaire qui prend votre argent.',
+  doualaTitle: 'DOUALA, CAMEROUN',
+  doualaLead: 'De vraies rues, de vrais quartiers, de vraies personnes — c’est ici que HomeWork237 commence.',
+  capMarket: 'JOUR DE MARCHÉ · CAMEROUN', capApartments: 'APPARTEMENTS', capInside: 'INTÉRIEUR · UN LOGEMENT',
+  capTailor: 'MAINS HABILES · COUTURE', capCrafts: 'ARTISANAT · MARCHÉ AFRICAIN',
+  bannerCap: 'VRAI TRAVAIL · VRAIS LOGEMENTS — CONSTRUITS ENSEMBLE',
+  howTitle: 'COMMENT ÇA MARCHE',
+  step1T: 'CRÉEZ VOTRE COMPTE',
+  step1X: 'Choisissez votre voie : chercher du travail ou un logement, embaucher, ou louer une maison. Votre compte est enregistré — connectez-vous à tout moment et tout est toujours là.',
+  step2T: 'PUBLIEZ OU CHERCHEZ, AVEC PHOTOS',
+  step2X: 'Les employeurs publient des emplois et les propriétaires proposent des logements avec de vraies photos prises avec leur téléphone. Les chercheurs cherchent par ville, prix et type.',
+  step3T: 'PARLEZ DIRECTEMENT, PUIS RENCONTREZ-VOUS',
+  step3X: 'Postulez dans l’application, écrivez à l’autre partie, et suivez le changement de statut de l’annonce pour que personne ne perde un déplacement.',
+  createFree: 'CRÉEZ VOTRE COMPTE GRATUIT',
+  founderEyebrow: 'LE FONDATEUR', founderTitle: 'CONSTRUIT PAR UN ÉTUDIANT QUI VIT CE PROBLÈME',
+  founderQuote: '« Je m’appelle Marc Rodney, étudiant en première année de logiciel à Saint Louis University Institute, et j’ai créé HomeWork237 pour qu’aucun jeune ne se fasse arnaquer pour un emploi ou un logement. »',
+  founderText: 'Marc Rodney est étudiant en première année de génie logiciel, originaire de Yaoundé, au Cameroun. Il a vu des amis perdre de l’argent à cause de faux agents et rater du travail parce que les opportunités ne circulent que par le bouche-à-oreille. HomeWork237 est sa réponse, construite étape par étape : d’abord un site web qui fonctionne, puis une application mobile avec une vraie équipe derrière.',
+  contactTitle: 'CONTACTEZ-NOUS',
+  contactLead: 'Questions, partenariats, ou parrainage du projet — écrivez-nous et votre message sera enregistré dans la boîte de réception de l’équipe HomeWork237.',
+  contactName: 'VOTRE NOM', contactEmail: 'VOTRE E-MAIL', contactMessage: 'VOTRE MESSAGE', contactSend: 'ENVOYER LE MESSAGE',
+  contactThanks: 'Merci — votre message a été envoyé.',
+  contactFail: 'Impossible d’envoyer : ',
+  contactPortfolio: 'Créé par Marc Rodney — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">voir le portfolio de Marc Rodney</a>.',
+  footerTag: '<strong>HOMEWORK237</strong> — Trouver du travail · Trouver un logement · Cameroun. Créé par Marc Rodney à Saint Louis University Institute.',
+  footerPilot: 'Ville pilote : Douala, Cameroun · Fondé par Marc Rodney · Paiements par MTN / Orange Money à venir.',
+  authLogin: 'SE CONNECTER', authRegister: 'CRÉER UN COMPTE',
+  email: 'E-MAIL', password: 'MOT DE PASSE', forgot: 'Mot de passe oublié ?',
+  resetTitle: 'RÉINITIALISER VOTRE MOT DE PASSE',
+  resetLead: 'Entrez l’e-mail de votre compte. Si un compte existe, un lien de réinitialisation sera envoyé — et comme aucun service d’e-mail n’est encore configuré, demandez votre lien au propriétaire (Marc Rodney).',
+  resetSend: 'ENVOYER LE LIEN', backLogin: '← RETOUR À LA CONNEXION',
+  newPassTitle: 'CHOISISSEZ UN NOUVEAU MOT DE PASSE',
+  newPassLead: 'Votre ancien mot de passe cessera de fonctionner dès que vous aurez défini le nouveau. Ce lien ne fonctionne qu’une fois et expire après 1 heure.',
+  newPassword: 'NOUVEAU MOT DE PASSE', repeatPassword: 'RÉPÉTEZ LE NOUVEAU MOT DE PASSE', setNewPassword: 'DÉFINIR LE NOUVEAU MOT DE PASSE',
+  fullName: 'NOM COMPLET', phone: 'TÉLÉPHONE',
+  idCardOptional: 'NUMÉRO DE CARTE D’IDENTITÉ (FACULTATIF — POUR VÉRIFICATION)',
+  idCardNote: 'Utilisé uniquement pour vous donner un badge d’identité vérifiée. Il est stocké haché, jamais affiché en entier à qui que ce soit, et jamais vérifié auprès d’un registre officiel.',
+  city: 'VILLE', iAm: 'JE SUIS…',
+  seekerRole: 'CHERCHEUR', seekerRoleSub: 'à la recherche d’un emploi / d’un logement',
+  employerRole: 'EMPLOYEUR', employerRoleSub: 'qui embauche',
+  landlordRole: 'PROPRIÉTAIRE / AGENT', landlordRoleSub: 'qui propose des logements',
+  googleNote: 'La connexion Google et Facebook n’est pas encore disponible — les comptes sont par e-mail et mot de passe pour l’instant.',
+  createAccountBtn: 'CRÉER UN COMPTE',
+  loggingIn: 'Connexion…', creatingAccount: 'Création de votre compte…',
+  welcomeBack: 'Bon retour !', accountCreated: 'Compte créé — bienvenue sur HomeWork237 !',
+  loggedOut: 'Déconnecté. À bientôt !',
+  welcomeTitle: 'BIENVENUE !',
+  roleChoiceLead: 'Que cherchez-vous aujourd’hui ?',
+  roleChoiceWorkSub: 'Parcourir les emplois près de chez vous', roleChoiceHomeSub: 'Parcourir les logements près de chez vous',
+  roleChoiceNote: 'Vous pouvez passer des emplois aux logements à tout moment depuis le fil.',
+  sending: 'Envoi…', resetMismatch: 'Les deux nouveaux mots de passe ne correspondent pas.',
+  settingPassword: 'Définition de votre nouveau mot de passe…',
+  passwordChanged: 'Mot de passe modifié — connectez-vous avec votre nouveau mot de passe.',
+  resetFail: 'Impossible de réinitialiser : ', forgotSendFail: 'Impossible d’envoyer : ',
+  hiUser: 'Bonjour, {name}',
+  roleSeekerPill: 'CHERCHEUR D’EMPLOI', roleEmployerPill: 'EMPLOYEUR', roleLandlordPill: 'PROPRIÉTAIRE',
+  dashHomeSeeker: 'TROUVER DU TRAVAIL OU UN LOGEMENT', dashHomeEmployer: 'VOS EMPLOIS ET CANDIDATURES',
+  dashHomeLandlord: 'VOS LOGEMENTS ET DISPONIBILITÉS',
+  dashProfile: 'MON PROFIL', dashMessages: 'MESSAGES', dashMenu: 'MENU / RÉGLAGES',
+  dashSubSeeker: 'Près de {city} et partout au Cameroun — les plus récents d’abord',
+  tabHome: 'ACCUEIL', tabProfile: 'PROFIL', tabMessages: 'MESSAGES', tabMenu: 'MENU',
+  featuredTitle: '✨ À LA UNE — NOUVEAU AUJOURD’HUI',
+  featuredEmpty: 'Aucune annonce à la une pour l’instant.', featuredFail: 'Impossible de charger les annonces à la une.',
+  searchPh: 'Chercher : chauffeur, Akwa, studio, 50000…',
+  nearMe: '📍 PRÈS DE MOI', nearMeOn: '📍 PRÈS DE MOI ✓', locating: '📍 LOCALISATION…',
+  saveSearch: '☆ ENREGISTRER CETTE RECHERCHE', mapView: '🗺 VUE CARTE', closeMap: '✕ FERMER LA CARTE',
+  savedSearches: 'MES RECHERCHES ENREGISTRÉES',
+  askTitle: 'DEMANDER À HOMEWORK', askTag: 'ASSISTANT INTELLIGENT — CONSEILLER EMPLOIS ET LOGEMENTS',
+  askLead: 'Demandez en anglais, en français ou en pidgin — par texte ou par voix. Il conseille à partir des vrais emplois et logements sur HomeWork237 et de conseils généraux sur les emplois, les logements et les lieux. C’est un assistant intelligent dans l’application, pas une IA externe — et il n’invente jamais de prix ni d’annonces.',
+  askChip1: 'Trouve-moi un emploi de plombier à Douala',
+  askChip2: 'Est-ce que 50 000 FCFA, c’est juste pour une chambre à Bonabéri ?',
+  askChip3: 'Aide-moi à rédiger une annonce d’emploi',
+  askChip4: 'Comment éviter les arnaques ?',
+  askChip5: 'À propos des emplois de plomberie',
+  askChip6: 'Avant de payer pour un logement',
+  askPh: 'Demandez pour un emploi ou un logement…', askBtn: 'DEMANDER',
+  askEmpty: 'Posez d’abord une question — par exemple « plombier à Douala », « plombier à Douala », ou touchez une des suggestions ci-dessus.',
+  askThinking: 'Réflexion…', askListening: 'J’écoute… parlez maintenant.',
+  askNoVoice: 'La saisie vocale n’est pas prise en charge par ce navigateur — veuillez taper votre question.',
+  askNoHear: 'Je n’ai rien entendu — réessayez ou tapez votre question.',
+  askVoiceFail: 'La saisie vocale n’a pas fonctionné — veuillez taper votre question.',
+  askNoMatch: 'AUCUNE ANNONCE CORRESPONDANTE',
+  askNoMatchSub: 'Essayez une recherche plus large — par exemple juste « plombier » ou juste « Douala ».',
+  askFail: 'HomeWork237 n’a pas pu répondre pour l’instant : ',
+  feedJobs: 'EMPLOIS', feedHouses: 'LOGEMENTS', feedList: '▦ LISTE', feedReel: '▶ REEL',
+  feedLoading: 'Chargement des annonces…', feedLoadingMore: 'Chargement d’autres annonces…', loadMore: 'CHARGER PLUS',
+  feedShowing: 'Affichage de {n} sur {total} {type}s — continuez à défiler pour en voir plus.',
+  feedShowingAll: 'Affichage des {n} {type}{s}.',
+  feedLoadFail: 'Impossible de charger les annonces : ',
+  feedEmptySearch: 'AUCUN(E) {TYPE} CORRESPONDANT(E) POUR L’INSTANT',
+  feedEmptySearchSub: 'Essayez une autre recherche — un emploi, un quartier, ou un budget.',
+  feedEmpty: 'AUCUN(E) {TYPE} PUBLIÉ(E) POUR L’INSTANT…',
+  feedEmptySub: 'Revenez bientôt — ou soyez le premier à en publier un.',
+  myApps: 'MES CANDIDATURES', myAppsEmpty: 'AUCUNE CANDIDATURE POUR L’INSTANT',
+  myAppsEmptySub: 'Postulez à un emploi et il apparaîtra ici, avec son statut.',
+  applied: 'CANDIDATURE ENVOYÉE',
+  acceptedNote: ' → ✓ ACCEPTÉ — écrivez à l’employeur pour convenir du début.',
+  rejectedNote: ' → ✕ NON ACCEPTÉ CETTE FOIS-CI',
+  waitingNote: ' → EN ATTENTE DE L’EMPLOYEUR',
+  withdraw: 'RETIRER LA CANDIDATURE', withdrawConfirm: 'Retirer cette candidature ?',
+  withdrawn: 'Candidature retirée.', withdrawFail: 'Impossible de retirer : ',
+  postJob: '+ PUBLIER UN NOUVEL EMPLOI', postHouse: '+ PROPOSER UN NOUVEAU LOGEMENT',
+  jobsPosted: 'EMPLOIS QUE VOUS AVEZ PUBLIÉS', housesListed: 'LOGEMENTS QUE VOUS AVEZ PROPOSÉS',
+  myJobsLoading: 'Chargement de vos emplois…', myHousesLoading: 'Chargement de vos logements…',
+  myJobsEmpty: 'Vous n’avez pas encore publié d’emploi. Touchez « Publier un nouvel emploi » ci-dessus.',
+  myHousesEmpty: 'Vous n’avez pas encore proposé de logement. Touchez « Proposer un nouveau logement » ci-dessus.',
+  myJobsCount: '{n} emploi(s) publié(s).', myHousesCount: '{n} logement(s) proposé(s).',
+  appsReceived: 'CANDIDATURES REÇUES', appsEmpty: 'AUCUNE CANDIDATURE REÇUE POUR L’INSTANT',
+  appsEmptySub: 'Quand un chercheur postule à l’un de vos emplois, sa candidature apparaît ici.',
+  takenNote: 'Un logement Pris disparaît du fil public et revient quand vous le remettez à Disponible.',
+  editPost: 'MODIFIER L’ANNONCE', deletePost: 'SUPPRIMER L’ANNONCE',
+  deleteConfirm: 'Supprimer cette annonce ? Cette action est définitive.',
+  postDeleted: 'Annonce supprimée.', deleteFail: 'Impossible de supprimer : ',
+  statusUpdated: 'Statut mis à jour : {s}.',
+  statusUpdatedTaken: 'Statut mis à jour : pris — masqué du fil public.',
+  statusFail: 'Impossible de mettre à jour le statut : ',
+  badgeJob: 'EMPLOI', badgeHouse: 'LOGEMENT', verifiedId: '✓ IDENTITÉ VÉRIFIÉE',
+  priceOnRequest: 'Prix sur demande',
+  kmAway: ' · à environ {km} km', inYourCity: ' · dans votre ville',
+  rooms: '{n} pièce(s)',
+  saveBtn: '☆ ENREGISTRER', savedBtn: '★ ENREGISTRÉ',
+  reelBy: 'Par {name}', reelNeeds: 'Requis : {req}',
+  reelIdReq: '🪪 Carte d’identité requise', reelIdReqClean: '🪪 Carte d’identité · casier vierge requis',
+  reelApply: 'POSTULER', reelMessage: 'MESSAGE', reelSeeDetails: 'VOIR LES DÉTAILS',
+  reelSave: 'Enregistrer', reelShare: 'Partager', newBadge: 'NOUVEAU',
+  likeFail: 'Impossible d’aimer : ', saveFail: 'Impossible d’enregistrer : ',
+  savedToast: 'Enregistré ! Retrouvez-le sous Profil → Annonces enregistrées.',
+  unsavedToast: 'Retiré des enregistrés.',
+  statusAvailable: 'Disponible', statusReserved: 'Réservé', statusTaken: 'Pris',
+  statusPending: 'en attente', statusAccepted: 'accepté', statusRejected: 'refusé',
+  backFeed: '← RETOUR AU FIL', backBtn: '← RETOUR',
+  locationL: 'LIEU :', companyL: 'ENTREPRISE :', categoryL: 'CATÉGORIE :',
+  typeL: 'TYPE :', roomsL: 'PIÈCES :',
+  reqTitle: 'EXIGENCES ET CONDITIONS',
+  idReqChip: '🪪 CARTE D’IDENTITÉ REQUISE', cleanChip: '✔ CASIER VIERGE',
+  noIdCheck: 'Aucune vérification d’identité ou de casier judiciaire indiquée pour cet emploi.',
+  requirementsL: 'Exigences :', conditionsL: 'Conditions :', notSpecified: 'Non précisé.',
+  jobChecksNote: 'Les annonces d’emploi sur HomeWork237 incluent des vérifications de carte d’identité et de casier judiciaire quand l’employeur les exige — voir les pastilles ci-dessus.',
+  postedBy: 'PUBLIÉ PAR', postedByLoading: 'Chargement du profil de l’auteur…',
+  verification: 'Vérification : ', idVerified: 'Carte d’identité vérifiée',
+  notVerified: 'compte pas encore vérifié — vérifiez les avis et rencontrez la personne avant de payer quoi que ce soit.',
+  noRatings: 'Aucun avis pour l’instant.',
+  reviewsSuffix: 'sur la base de {n} avis', profileLoadFail: 'Impossible de charger le profil.',
+  checkProfile: 'VOIR LE PROFIL ET LES AVIS DE {NAME}',
+  managePost: 'GÉRER VOTRE ANNONCE', editBtn: 'MODIFIER', deleteBtn: 'SUPPRIMER',
+  updateStatus: 'METTRE À JOUR LE STATUT', statusTakenHidden: 'Pris (masqué du fil)',
+  applyTitle: 'POSTULER À CET EMPLOI',
+  applyMsgLabel: 'VOTRE MESSAGE À L’EMPLOYEUR',
+  applyPh: 'Parlez un peu de vous à l’employeur…',
+  sendApplication: 'ENVOYER LA CANDIDATURE',
+  appSent: 'Candidature envoyée ! L’employeur la verra sous son onglet Accueil.',
+  applyFail: 'Impossible de postuler : ',
+  messageTitle: 'MESSAGE À {NAME}', yourMessage: 'VOTRE MESSAGE',
+  sendMessage: 'ENVOYER LE MESSAGE',
+  msgSent: 'Message envoyé — retrouvez la conversation sous Messages.',
+  msgFail: 'Impossible d’envoyer : ', msgNoPoster: 'Impossible de trouver l’auteur à contacter.',
+  msgPhJob: 'Bonjour, je suis intéressé(e) par votre emploi : {title}.',
+  msgPhHouse: 'Bonjour, je suis intéressé(e) par votre logement : {title}.',
+  payTitle: 'PAYER / RÉSERVER — TEST', payLead: 'Ceci enregistre seulement une intention de paiement. Aucun argent réel ne circule tant qu’aucun compte marchand réel n’est connecté — convenez du montant avec l’auteur dans Messages d’abord.',
+  payAmount: 'MONTANT (FCFA)', payMethod: 'MÉTHODE', payPhone: 'VOTRE NUMÉRO MTN / ORANGE',
+  startTestPayment: 'DÉMARRER LE PAIEMENT TEST',
+  payRecorded: 'Paiement test enregistré (en attente). L’auteur a été informé et un message a été ajouté à votre conversation. Aucun argent réel n’a circulé.',
+  payFail: 'Impossible de démarrer le paiement : ',
+  report: '🚩 SIGNALER CETTE ANNONCE',
+  reportPrompt: 'Qu’est-ce qui ne va pas avec cette annonce ? (arnaque, fausse information, offensant…)',
+  reported: 'Signalé — le fondateur va l’examiner.', reportFail: 'Impossible de signaler : ',
+  shareWhatsApp: '💬 PARTAGER SUR WHATSAPP',
+  rateEmployer: 'NOTER CET EMPLOYEUR',
+  rateEmployerLead: 'Vous avez postulé à cet emploi — laissez une note pour l’employeur.',
+  rateWorker: 'NOTER CE TRAVAILLEUR (1–5)',
+  stars: 'ÉTOILES (1–5)', comment: 'COMMENTAIRE', sendRating: 'ENVOYER LA NOTE',
+  ratingThanks: 'Merci — votre note a été envoyée.', ratingFail: 'Impossible d’envoyer la note : ',
+  loginToApply: 'CONNECTEZ-VOUS POUR POSTULER / ENVOYER UN MESSAGE',
+  scamBanner: '⚠️ Restez prudent : ne payez jamais avant d’avoir vu l’emploi ou le logement en personne, et ne payez jamais de frais d’agent à l’avance.',
+  editProfile: 'MODIFIER MON PROFIL', changePhoto: 'CHANGER LA PHOTO DE PROFIL',
+  removePhoto: 'SUPPRIMER LA PHOTO ACTUELLE', town: 'VILLE', skills: 'COMPÉTENCES',
+  skillsPh: 'ex. Plomberie, Conduite, Cuisine — séparez par des virgules',
+  aboutMe: 'À PROPOS DE MOI',
+  aboutPh: 'Parlez aux gens de vos compétences, de votre atelier, ou du logement que vous gérez…',
+  idCardProfile: 'NUMÉRO DE CARTE D’IDENTITÉ (POUR VÉRIFICATION)',
+  idCardPh: 'Entrez votre numéro de carte d’identité pour obtenir le badge d’identité vérifiée',
+  idOnFile: 'Carte enregistrée ••••{last4} — entrez un nouveau numéro uniquement pour le changer.',
+  idPrivacy: 'Votre numéro d’identité est stocké haché et jamais affiché en entier — pas même à vous après l’enregistrement, et jamais aux autres utilisateurs. Le badge signifie « numéro d’identité fourni », pas une vérification auprès d’un registre officiel.',
+  haveIdCard: 'J’AI UNE CARTE NATIONALE D’IDENTITÉ', saveProfile: 'ENREGISTRER LE PROFIL',
+  profileSaved: 'Profil enregistré.', profileSaveFail: 'Impossible d’enregistrer : ',
+  photoFail: 'Votre photo n’a pas pu être enregistrée — le stockage des photos du site doit être réparé. Réessayez plus tard.',
+  voiceStorageFail: 'Votre note vocale n’a pas pu être enregistrée — le stockage des photos du site doit être réparé. Réessayez plus tard.',
+  myRatings: 'MES NOTES ET AVIS', savedListings: 'ANNONCES ENREGISTRÉES',
+  nothingSaved: 'RIEN D’ENREGISTRÉ POUR L’INSTANT',
+  nothingSavedSub: 'Touchez ☆ ENREGISTRER sur n’importe quel emploi ou logement pour le garder ici.',
+  removeSaved: 'RETIRER DES ENREGISTRÉS',
+  posts: 'ANNONCES', rating: 'NOTE', reviews: 'AVIS',
+  memberSince: 'MEMBRE DEPUIS LE {date}',
+  noBio: 'Pas encore de bio — ajoutez-en une ci-dessous.',
+  idNotVerified: 'Carte d’identité pas encore vérifiée.',
+  idBadgeNote: 'Numéro d’identité fourni — non vérifié auprès d’un registre officiel.',
+  newAccountWarn: '⚠️ NOUVEAU COMPTE — AUCUN AVIS POUR L’INSTANT. Rencontrez la personne et vérifiez son travail avant de payer quoi que ce soit.',
+  phonePrivate: 'Votre numéro de téléphone est privé et n’est jamais montré aux autres utilisateurs.',
+  ratingsLoadFail: 'Impossible de charger les avis : ', ratingsFail: 'Impossible de charger les avis.',
+  noRatingsYet: 'Aucun avis pour l’instant — les avis apparaissent ici après un emploi ou une location.',
+  ratedBy: 'Noté par {name}', theirListings: 'SES ANNONCES', noListings: 'Aucune annonce pour l’instant.',
+  loadingProfile: 'Chargement du profil…', profileLoadFail2: 'Impossible de charger ce profil : ',
+  ratingsReviews: 'NOTES ET AVIS',
+  messagesLead: 'Parlez directement avec les employeurs, les propriétaires et les candidats — aucun agent au milieu.',
+  noConvos: 'AUCUNE CONVERSATION POUR L’INSTANT',
+  noConvosSub: 'Ouvrez n’importe quel emploi ou logement et touchez Message pour en commencer une.',
+  convosLoadFail: 'Impossible de charger les messages : ',
+  allMessages: '← TOUS LES MESSAGES',
+  scamBannerShort: '⚠️ Ne payez jamais avant d’avoir vu l’emploi ou le logement en personne. Ne payez jamais de frais d’agent à l’avance.',
+  writeMsgPh: 'Écrivez un message…', pickConvo: 'Choisissez d’abord une conversation.',
+  voiceNotSupported: 'Les notes vocales ne sont pas prises en charge par ce navigateur.',
+  voiceRecording: 'Enregistrement… touchez ARRÊT quand vous avez terminé.',
+  voiceNothing: 'Rien n’a été enregistré — réessayez.',
+  voiceSending: 'Envoi de la note vocale…', voiceSent: 'Note vocale envoyée.',
+  voiceFail: 'Impossible d’envoyer la note vocale : ',
+  voiceMicFail: 'Impossible de démarrer l’enregistrement : l’autorisation du microphone est nécessaire.',
+  noMessages: 'AUCUN MESSAGE POUR L’INSTANT', noMessagesSub: 'Écrivez le premier message ci-dessous.',
+  sent: '✓ Envoyé', seen: '✓✓ Vu', deleteMsg: 'Supprimer',
+  deleteMsgConfirm: 'Supprimer ce message ? Cette action est définitive.',
+  msgDeleted: 'Message supprimé.', msgDeleteFail: 'Impossible de supprimer : ',
+  msgLoadFail: 'Impossible de charger les messages : ', msgSendFail: 'Impossible d’envoyer : ',
+  qrSeeker1: 'Bonjour, est-ce encore disponible ?', qrSeeker2: 'Quand pouvons-nous nous rencontrer en personne ?',
+  qrSeeker3: 'Quel est le salaire / le loyer, s’il vous plaît ?',
+  qrOther1: 'Merci pour votre message.', qrOther2: 'Pouvez-vous venir demain matin ?',
+  qrOther3: 'Veuillez partager votre carte d’identité et votre expérience.',
+  notifications: 'NOTIFICATIONS', markAllRead: 'TOUT MARQUER COMME LU',
+  noNotifs: 'AUCUNE NOTIFICATION POUR L’INSTANT',
+  noNotifsSub: 'Les nouveaux messages, candidatures et annonces de votre ville apparaîtront ici.',
+  notifReadFail: 'Impossible de marquer comme lu : ',
+  myPayments: 'MES PAIEMENTS', paymentsTag: 'FLUX TEST — AUCUN ARGENT RÉEL NE CIRCULE POUR L’INSTANT',
+  paymentsLead: 'Les paiements MTN / Orange Money sont un flux test tant qu’aucun compte marchand réel n’est connecté. Un paiement ici enregistre seulement votre intention — confirmez avec l’autre personne dans Messages avant d’envoyer de l’argent réel.',
+  noPayments: 'Aucun paiement pour l’instant. Commencez-en un depuis un emploi ou un logement — c’est un flux test, aucun argent réel ne circule.',
+  testNoMoney: 'TEST — aucun argent réel n’a circulé.',
+  confirmReceived: 'CONFIRMER LA RÉCEPTION', cancel: 'ANNULER',
+  paymentConfirmed: 'Paiement confirmé.', paymentCancelled: 'Paiement annulé.',
+  paymentConfirmFail: 'Impossible de confirmer : ', paymentCancelFail: 'Impossible d’annuler : ',
+  menuSettings: 'MENU / RÉGLAGES', theme: 'THÈME',
+  switchDark: 'PASSER AU SOMBRE', switchLight: 'PASSER AU CLAIR',
+  myRole: 'MON RÔLE', signedInAs: 'CONNECTÉ(E) EN TANT QUE', ownerAdmin: 'ADMIN PROPRIÉTAIRE',
+  openAdmin: 'OUVRIR L’ADMIN', account: 'COMPTE', logout: 'SE DÉCONNECTER',
+  menuNote: 'HomeWork237 — ville pilote Douala. Les paiements MTN / Orange Money sont en mode test : aucun argent réel ne circule pour l’instant.',
+  languageSetting: 'LANGUE',
+  languageSaved: 'Langue enregistrée.',
+  languageSaveFail: 'Impossible d’enregistrer la langue : ',
+  postJobT: 'PUBLIER UN EMPLOI', postHouseT: 'PROPOSER UN LOGEMENT',
+  editJobT: 'MODIFIER L’EMPLOI', editHouseT: 'MODIFIER LE LOGEMENT',
+  photoGallery: 'PHOTO (DEPUIS LA GALERIE)', removeCurrentPhoto: 'SUPPRIMER LA PHOTO ACTUELLE',
+  titleL: 'TITRE', descriptionL: 'DESCRIPTION',
+  companyPh: 'ex. Services de plomberie Akwa', categoryPh: 'ex. Plomberie, Ménage, Conduite',
+  payAmountL: 'MONTANT DU SALAIRE (FCFA)', payPeriodL: 'PÉRIODE DE PAIEMENT',
+  perDay: 'par jour', perWeek: 'par semaine', perMonth: 'par mois', perYear: 'par an', once: 'une fois',
+  idRequired: 'CARTE D’IDENTITÉ REQUISE', cleanRecord: 'CASIER VIERGE REQUIS',
+  houseTypeL: 'TYPE DE LOGEMENT', chooseType: '— choisissez un type —',
+  priceAmountL: 'PRIX (FCFA)', pricePeriodL: 'PÉRIODE DE PAIEMENT',
+  roomsLabel: 'PIÈCES', locationQuarter: 'LIEU / QUARTIER', locationPh: 'ex. Bonabéri',
+  cityL: 'VILLE', useLocation: '📍 UTILISER MA POSITION ACTUELLE',
+  locationNote: 'Facultatif : remplit votre ville et votre quartier à partir de votre position. Seuls votre ville et votre quartier sont montrés aux autres — jamais votre adresse exacte ni vos coordonnées. Vous pouvez aussi les taper vous-même.',
+  requirementsPh: 'Pour les emplois : incluez les vérifications de carte d’identité et de casier judiciaire si nécessaire.',
+  publish: 'PUBLIER L’ANNONCE', saveChanges: 'ENREGISTRER LES MODIFICATIONS',
+  publishing: 'Publication…', saving: 'Enregistrement des modifications…',
+  published: 'Annonce publiée ! Elle est maintenant visible dans le fil.',
+  updated: 'Annonce mise à jour.', postSaveFail: 'Impossible d’enregistrer : ',
+  locFinding: 'Recherche de votre position…',
+  locNoSupport: 'Votre navigateur ne prend pas en charge la position — veuillez taper votre quartier et votre ville.',
+  locFilled: 'Position remplie — vérifiez-la et changez-la si elle est fausse.',
+  locNoQuarter: 'Position enregistrée, mais je n’ai pas trouvé votre quartier — veuillez le taper.',
+  locSavedNoName: 'Position enregistrée, mais je n’ai pas trouvé le nom de votre quartier — veuillez le taper.',
+  locDeclined: 'Position non partagée — veuillez taper votre quartier et votre ville.',
+  adminTitle: 'ADMIN PROPRIÉTAIRE',
+  adminLead: 'Seul le propriétaire (marcrodneyxx@gmail.com) peut voir ceci. Les données viennent de GET /api/admin/overview.',
+  downloadCsv: 'TÉLÉCHARGER CSV', downloadJson: 'TÉLÉCHARGER JSON', refresh: 'ACTUALISER',
+  adminOnly: 'L’admin est réservé au propriétaire.',
+  adminLoading: 'Chargement de l’aperçu…', adminLoadFail: 'Impossible de charger l’aperçu admin : ',
+  adminNoDelete: 'Aucun point de suppression pour {x} dans l’API pour l’instant — rien n’a été supprimé.',
+  adminDeleted: 'Supprimé.', adminDeleteFail: 'Impossible de supprimer : ',
+  adminLoadFirst: 'Chargez d’abord l’aperçu admin.',
+  downloaded: '{file} téléchargé.',
+  resetRequests: 'DEMANDES DE RÉINITIALISATION DE MOT DE PASSE ({n})',
+  resetLead: 'Quelqu’un a demandé une réinitialisation de mot de passe. Créez un lien et envoyez-le-lui (par exemple sur WhatsApp). Les liens ne fonctionnent qu’une fois et expirent après 1 heure.',
+  noResets: 'Aucune demande de réinitialisation en attente.',
+  createResetLink: 'CRÉER UN LIEN DE RÉINITIALISATION',
+  resetLinkMsg: 'Lien de réinitialisation pour {email} (valable 1 heure, une seule utilisation) : {link} — copiez-le et envoyez-le-lui.',
+  resetLinkFail: 'Impossible de créer un lien de réinitialisation : ',
+  deleteConfirmAdmin: 'Supprimer ce {x} ? Cette action est définitive.',
+  action: 'ACTION', empty: '(vide)',
+  justNow: 'à l’instant', minAgo: 'il y a {n} min', hAgo: 'il y a {n} h', dAgo: 'il y a {n} j',
+  nearMeOff: '« Près de moi » est désactivé — les plus récents d’abord.',
+  nearMeOnToast: 'Affichage des emplois et logements les plus proches d’abord.',
+  nearNoSupport: 'Votre navigateur ne prend pas en charge la position — affichage des annonces de votre ville d’abord.',
+  nearDeclined: 'Position non partagée — affichage des annonces de votre ville ({city}) d’abord.',
+  searchSaved: 'Recherche enregistrée — les nouvelles annonces correspondantes apparaîtront dessous.',
+  searchSaveFail: 'Impossible d’enregistrer la recherche : ',
+  maxPricePrompt: 'Prix maximum en FCFA (laissez vide pour aucune limite) :',
+  mapGrouped: 'LIEUX', mapTag: 'GROUPÉS PAR LIEU — AUCUN GPS ENREGISTRÉ',
+  mapEmpty: 'AUCUNE ANNONCE SUR LA CARTE POUR L’INSTANT',
+  mapEmptySub: 'Les lieux apparaissent ici au fur et à mesure que des emplois et des logements sont publiés.',
+  all: 'TOUT',
+  loading: 'Chargement…',
+  askNoAnswer: 'Aucune réponse n’est revenue — veuillez réessayer.',
+  askTryAgain: ' Veuillez réessayer.',
+  hidden: 'MASQUÉ', acceptBtn: 'ACCEPTER', rejectBtn: 'REFUSER',
+  viewProfile: 'VOIR LE PROFIL COMPLET',
+  appAccepted: 'Candidature acceptée.', appRejected: 'Candidature refusée.',
+  appUpdateFail: 'Impossible de mettre à jour : ',
+  matchNow: 'correspondants maintenant', anyCity: 'n’importe quelle ville', upTo: 'jusqu’à', runBtn: 'LANCER',
+  listingsSuffix: ' annonce(s) : ', searchWord: 'Recherche',
+  payPending: 'en attente', payConfirmed: 'confirmé', payCancelled: 'annulé',
+  myJobsLoadFail: 'Impossible de charger vos emplois : ',
+  myHousesLoadFail: 'Impossible de charger vos logements : ',
+  newTabBlocked: 'Votre navigateur a bloqué le nouvel onglet, votre tableau de bord s’est donc ouvert ici.',
+  dashNewTab: 'Votre tableau de bord s’est ouvert dans un nouvel onglet — cette page reste ici.',
+  photoPreviewAlt: 'Aperçu de la nouvelle photo de profil',
+  noTitle: '(Sans titre)', likeAria: 'Aimer',
+  idCardExample: 'ex. 123456789',
+  idCardHint: 'Accepté : 8, 9 ou 10 chiffres, le numéro à 17 chiffres au dos de la nouvelle carte, ou un code de région + chiffres (ex. CE123456789).',
+  idCardFormatError: 'Ce numéro de carte d’identité n’est pas dans une forme reconnue de la CNI du Cameroun. Entrez votre numéro de CNI tel qu’il est imprimé sur votre carte : 8, 9 ou 10 chiffres, le numéro à 17 chiffres au dos de la nouvelle carte, ou un code de région + chiffres (ex. CE123456789).',
+  contactMsgPh: 'Comment pouvons-nous vous aider ?',
+  roleWork: 'TROUVER DU TRAVAIL', roleHome: 'TROUVER UN LOGEMENT',
+  notifAria: 'Notifications', searchAria: 'Chercher des emplois ou des logements',
+  askAria: 'Posez une question à HomeWork', askVoiceAria: 'Demander par voix',
+  writeMsgAria: 'Écrivez un message', voiceAria: 'Enregistrer un message vocal',
+  sendMsgAria: 'Envoyer le message', backDashboard: '← RETOUR AU TABLEAU DE BORD',
+  companyLabel: 'ENTREPRISE / NOM DE L’ENTREPRISE', categoryLabel: 'CATÉGORIE',
+  requirementsLabel: 'EXIGENCES', conditionsLabel: 'CONDITIONS',
+  statusLabel2: 'STATUT',
+  pageTitle: 'HomeWork237 — Trouver du travail. Trouver un logement.',
+});
+
+Object.assign(I18N.pidgin, {
+  navHome: 'HAUS', navAbout: 'ABOUT', navContact: 'CONTACT',
+  login: 'ENTER', createAccount: 'MEK ACCOUNT', langLabel: 'LANGUAGE',
+  heroEyebrow: 'DOUALA · YAOUNDÉ · ALL CAMEROON',
+  heroL1: 'FIND WOK.', heroL2: 'FIND HAUS.', heroL3: 'WITHOUT DEM CHEAT YOU.',
+  heroSub: 'Young people for Cameroon dey find real wok, and family wey dey find haus, agent dem dey scam dem — agent dem just want dia moni. HomeWork237 put verified employer dem, real wok dem, landlord dem and real haus dem for one place — with di price write clear, before you pay anything.',
+  heroCtaWork: '💼 FIND WOK', heroCtaHome: '🏠 FIND HAUS',
+  heroTrust1: '✓ VERIFIED ID BADGE DEM', heroTrust2: '📷 REAL PHOTO DEM', heroTrust3: '🛡 NO AGENT FEE BEFORE',
+  statJobs: 'WOK DEM OPEN', statHouses: 'HAUS DEM OPEN', statUsers: 'MEMBER DEM',
+  statsNote: 'Live number dem from HomeWork237.',
+  statsUnavailable: 'Live stat dem no dey show right now — try again later.',
+  healthChecking: 'E dey check server status…',
+  serverOnline: 'Server status: {status}', serverOffline: 'Server status: e no fit reach server right now.',
+  lookingTitle: 'WETIN YOU DEY FIND?',
+  choiceWorkSub: 'Browse wok near you — plomba, draiva, kliner, mason and more.',
+  choiceHomeSub: 'Room, studio and haus with real photo and price for FCFA.',
+  freshTitle: 'FRESH FOR HOMEWORK237', tabJobs: 'WOK DEM', tabHouses: 'HAUS DEM',
+  landingLoading: 'E dey load live listing dem…',
+  landingUnavailable: 'Live listing dem no dey show right now — try again later.',
+  landingNoJobs: 'No wok post yet — be di first employer to post one.',
+  landingNoHouses: 'No haus list yet — be di first landlord to list one.',
+  landingCreateEmployer: 'MEK EMPLOYER ACCOUNT', landingCreateLandlord: 'MEK LANDLORD ACCOUNT',
+  problemTitle: 'DI PROBLEM WEY WE DEY SOLVE',
+  problem1: 'Young people comot school with skill but no get trusted place to find pay wok near dem.',
+  problem2: 'People wey dey find haus dey pay “visit fee” to agent for haus wey no exist, or haus wey people don take.',
+  problem3: 'Good employer and honest landlord dem no get simple way to reach people direct.',
+  answerTitle: 'HOW HOMEWORK237 DEY ANSWER',
+  answer1: 'Every listing show e real price and place, write by di employer or landlord demsef.',
+  answer2: 'Listing dem dey move from Available → Reserved → Taken, so you no go travel for sometin wey don go.',
+  answer3: 'You message di employer or landlord direct inside di app — no middle man to chop your moni.',
+  doualaTitle: 'DOUALA, CAMEROON',
+  doualaLead: 'Real street, real quarter, real people — na here HomeWork237 start.',
+  capMarket: 'MARKET DAY · CAMEROON', capApartments: 'APARTMENT DEM', capInside: 'INSIDE · HAUS',
+  capTailor: 'SKILL HAND · TAILOR', capCrafts: 'CRAFT · AFRICAN MARKET',
+  bannerCap: 'REAL WOK · REAL HAUS — WE BUILD AM TOGEDA',
+  howTitle: 'HOW E DEY WOK',
+  step1T: 'MEK YOUR ACCOUNT',
+  step1X: 'Choose your road: you dey find wok or haus, you dey hire, or you dey give haus for rent. Your account don save — enter any time, everytin still dey.',
+  step2T: 'POST OR SEARCH, WITH PHOTO DEM',
+  step2X: 'Employer dem post wok and landlord dem list haus with real photo from dia phone. Seeker dem search by town, price and type.',
+  step3T: 'TALK DIRECT, DEN MEET',
+  step3X: 'Apply inside di app, message di other side, and watch di listing status change so nobody waste trip.',
+  createFree: 'MEK YOUR FREE ACCOUNT',
+  founderEyebrow: 'DI FOUNDER', founderTitle: 'ONE STUDENT WEY DEY LIVE DIS PROBLEM BUILD AM',
+  founderQuote: '“I be Marc Rodney, first-year software student for Saint Louis University Institute, and I build HomeWork237 so no young pesin go lose wok or haus to cheat.”',
+  founderText: 'Marc Rodney na first-year software engineering student from Yaoundé, Cameroon. E don see e friend dem lose moni to fake agent and miss wok because opportunity dey travel by mouth. HomeWork237 na e answer, e dey build am small small: working website first, den mobile app with real team behind am.',
+  contactTitle: 'CONTACT WE',
+  contactLead: 'Question, partnership, or sponsor di project — write to we and your message go save for HomeWork237 team inbox.',
+  contactName: 'YOUR NAME', contactEmail: 'YOUR EMAIL', contactMessage: 'YOUR MESSAGE', contactSend: 'SEND MESSAGE',
+  contactThanks: 'Tank you — your message don go.',
+  contactFail: 'E no fit send: ',
+  contactPortfolio: 'Marc Rodney build am — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">see Marc Rodney portfolio</a>.',
+  footerTag: '<strong>HOMEWORK237</strong> — Find wok · Find haus · Cameroon. Marc Rodney build am for Saint Louis University Institute.',
+  footerPilot: 'Pilot town: Douala, Cameroon · Marc Rodney na di founder · Payment by MTN / Orange Money go come later.',
+  authLogin: 'ENTER', authRegister: 'MEK ACCOUNT',
+  email: 'EMAIL', password: 'PASSWORD', forgot: 'You forget password?',
+  resetTitle: 'RESET YOUR PASSWORD',
+  resetLead: 'Enter di email of your account. If account exist, dem go send reset link — and because no email sender don set yet, ask di owner (Marc Rodney) for your reset link.',
+  resetSend: 'SEND RESET LINK', backLogin: '← BACK TO ENTER',
+  newPassTitle: 'CHOOSE NEW PASSWORD',
+  newPassLead: 'Your old password go stop to wok as soon as you set di new one. Dis link dey wok one time and e go expire after 1 hour.',
+  newPassword: 'NEW PASSWORD', repeatPassword: 'REPEAT NEW PASSWORD', setNewPassword: 'SET NEW PASSWORD',
+  fullName: 'FULL NAME', phone: 'PHONE',
+  idCardOptional: 'ID CARD NUMBER (OPTIONAL — FOR VERIFY)',
+  idCardNote: 'Na only for give you Verified ID badge. Dem store am as hash, dem no go show am full to anybody, and dem no check am for government register.',
+  city: 'TOWN', iAm: 'I BE…',
+  seekerRole: 'SEEKER', seekerRoleSub: 'dey find wok / haus',
+  employerRole: 'EMPLOYER', employerRoleSub: 'dey hire people',
+  landlordRole: 'LANDLORD / AGENT', landlordRoleSub: 'get haus to give',
+  googleNote: 'Google and Facebook sign-in never ready yet — account na email + password for now.',
+  createAccountBtn: 'MEK ACCOUNT',
+  loggingIn: 'E dey enter…', creatingAccount: 'E dey mek your account…',
+  welcomeBack: 'Welcome back!', accountCreated: 'Account don ready — welcome to HomeWork237!',
+  loggedOut: 'You don comot. See you soon!',
+  welcomeTitle: 'WELCOME!',
+  roleChoiceLead: 'Wetin you dey find today?',
+  roleChoiceWorkSub: 'Browse wok near you', roleChoiceHomeSub: 'Browse haus near you',
+  roleChoiceNote: 'You fit switch between wok and haus any time from di feed.',
+  sending: 'E dey send…', resetMismatch: 'Di two new password dem no match.',
+  settingPassword: 'E dey set your new password…',
+  passwordChanged: 'Password don change — enter with your new password.',
+  resetFail: 'E no fit reset: ', forgotSendFail: 'E no fit send: ',
+  hiUser: 'Hello, {name}',
+  roleSeekerPill: 'WOK SEEKER', roleEmployerPill: 'EMPLOYER', roleLandlordPill: 'LANDLORD',
+  dashHomeSeeker: 'FIND WOK OR FIND HAUS', dashHomeEmployer: 'YOUR WOK DEM & APPLICATION DEM',
+  dashHomeLandlord: 'YOUR HAUS DEM & WEN DEM FREE',
+  dashProfile: 'MA PROFILE', dashMessages: 'MESSAGE DEM', dashMenu: 'MENU / SETTING DEM',
+  dashSubSeeker: 'Near {city} and for all Cameroon — new one dem first',
+  tabHome: 'HAUS', tabProfile: 'PROFILE', tabMessages: 'MESSAGE DEM', tabMenu: 'MENU',
+  featuredTitle: '✨ FEATURED — NEW TODAY',
+  featuredEmpty: 'No featured listing yet.', featuredFail: 'E no fit load featured listing dem.',
+  searchPh: 'Find: driver, Akwa, studio, 50000…',
+  nearMe: '📍 NEAR ME', nearMeOn: '📍 NEAR ME ✓', locating: '📍 E DEY FIND…',
+  saveSearch: '☆ SAVE DIS SEARCH', mapView: '🗺 MAP VIEW', closeMap: '✕ CLOSE MAP',
+  savedSearches: 'MA SAVED SEARCH DEM',
+  askTitle: 'ASK HOMEWORK', askTag: 'SMART HELPER — WOK & HAUS ADVISOR',
+  askLead: 'Ask for English, French or Pidgin — by text or voice. E dey advise from di real wok and haus dem for HomeWork237 and general advice about wok, haus and place. E na smart helper inside di app, no be outside AI — and e no dey invent price or listing.',
+  askChip1: 'Find plomba wok for me for Douala',
+  askChip2: '50,000 FCFA fair for room for Bonabéri?',
+  askChip3: 'Help me write wok post',
+  askChip4: 'How I fit avoid scam?',
+  askChip5: 'About plomba wok',
+  askChip6: 'Before I pay for haus',
+  askPh: 'Ask about wok or haus…', askBtn: 'ASK',
+  askEmpty: 'Ask sometin first — for example "plumber in Douala", "plombier à Douala", or tap one of di suggestion dem above.',
+  askThinking: 'E dey tink…', askListening: 'E dey listen… tok now.',
+  askNoVoice: 'Voice input no dey wok for dis browser — abeg type your question.',
+  askNoHear: 'I no hear anything — try again or type your question.',
+  askVoiceFail: 'Voice input no wok — abeg type your question.',
+  askNoMatch: 'NO LISTING MATCH',
+  askNoMatchSub: 'Try wider search — for example just "plumber" or just "Douala".',
+  askFail: 'Ask HomeWork no fit answer right now: ',
+  feedJobs: 'WOK DEM', feedHouses: 'HAUS DEM', feedList: '▦ LIST', feedReel: '▶ REEL',
+  feedLoading: 'E dey load listing dem…', feedLoadingMore: 'E dey load more listing dem…', loadMore: 'LOAD MORE',
+  feedShowing: 'E dey show {n} out of {total} {type}s — keep scroll for more.',
+  feedShowingAll: 'E dey show all {n} {type}{s}.',
+  feedLoadFail: 'E no fit load listing dem: ',
+  feedEmptySearch: 'NO {TYPE} MATCH YET',
+  feedEmptySearchSub: 'Try different search — wok, quarter, or budget.',
+  feedEmpty: 'NO {TYPE} POST YET…',
+  feedEmptySub: 'Check back soon — or be di first to post one.',
+  myApps: 'MA APPLICATION DEM', myAppsEmpty: 'NO APPLICATION YET',
+  myAppsEmptySub: 'Apply for wok and e go show here, with e status.',
+  applied: 'YOU DON APPLY',
+  acceptedNote: ' → ✓ DEM ACCEPT AM — message di employer to agree wen to start.',
+  rejectedNote: ' → ✕ DEM NO ACCEPT AM DIS TIME',
+  waitingNote: ' → E DEY WAIT FOR DI EMPLOYER',
+  withdraw: 'COMOT APPLICATION', withdrawConfirm: 'You wan comot dis application?',
+  withdrawn: 'Application don comot.', withdrawFail: 'E no fit comot: ',
+  postJob: '+ POST NEW WOK', postHouse: '+ LIST NEW HAUS',
+  jobsPosted: 'WOK DEM WEY YOU POST', housesListed: 'HAUS DEM WEY YOU LIST',
+  myJobsLoading: 'E dey load your wok dem…', myHousesLoading: 'E dey load your haus dem…',
+  myJobsEmpty: 'You never post wok yet. Tap “Post new wok” above.',
+  myHousesEmpty: 'You never list haus yet. Tap “List new haus” above.',
+  myJobsCount: '{n} wok post.', myHousesCount: '{n} haus list.',
+  appsReceived: 'APPLICATION DEM WEY DON COME', appsEmpty: 'NO APPLICATION DON COME YET',
+  appsEmptySub: 'Wen seeker apply for one of your wok, e application go show here.',
+  takenNote: 'Haus wey dem don Take go disappear for public feed and e go come back wen you set am to Available again.',
+  editPost: 'EDIT POST', deletePost: 'DELETE POST',
+  deleteConfirm: 'Delete dis post? You no fit undo am.',
+  postDeleted: 'Post don delete.', deleteFail: 'E no fit delete: ',
+  statusUpdated: 'Status don update to {s}.',
+  statusUpdatedTaken: 'Status don update to taken — e hide for public feed.',
+  statusFail: 'E no fit update status: ',
+  badgeJob: 'WOK', badgeHouse: 'HAUS', verifiedId: '✓ VERIFIED ID',
+  priceOnRequest: 'Price on request',
+  kmAway: ' · ~{km} km far', inYourCity: ' · for your town',
+  rooms: '{n} room(s)',
+  saveBtn: '☆ SAVE', savedBtn: '★ SAVED',
+  reelBy: 'Na {name} post am', reelNeeds: 'E need: {req}',
+  reelIdReq: '🪪 ID card need', reelIdReqClean: '🪪 ID card · clean record need',
+  reelApply: 'APPLY', reelMessage: 'MESSAGE', reelSeeDetails: 'SEE DETAIL DEM',
+  reelSave: 'Save', reelShare: 'Share', newBadge: 'NEW',
+  likeFail: 'E no fit like: ', saveFail: 'E no fit save: ',
+  savedToast: 'E don save! You go find am for Profile → Saved listing dem.',
+  unsavedToast: 'E don comot for saved.',
+  statusAvailable: 'Free', statusReserved: 'Reserve', statusTaken: 'Taken',
+  statusPending: 'pending', statusAccepted: 'accepted', statusRejected: 'rejected',
+  backFeed: '← BACK TO FEED', backBtn: '← BACK',
+  locationL: 'PLACE:', companyL: 'COMPANY:', categoryL: 'CATEGORY:',
+  typeL: 'TYPE:', roomsL: 'ROOM DEM:',
+  reqTitle: 'WETIN YOU NEED & CONDITION DEM',
+  idReqChip: '🪪 ID CARD NEED', cleanChip: '✔ CLEAN RECORD',
+  noIdCheck: 'No ID or clean-record check for dis wok.',
+  requirementsL: 'Wetin you need:', conditionsL: 'Condition dem:', notSpecified: 'Dem no tok.',
+  jobChecksNote: 'Wok post for HomeWork237 get ID-card and clean-record check wen di employer need am — see di chip dem above.',
+  postedBy: 'NA WHO POST AM', postedByLoading: 'E dey load poster profile…',
+  verification: 'Verification: ', idVerified: 'ID card don verify',
+  notVerified: 'account never verify yet — check rating dem and meet for person before you pay anything.',
+  noRatings: 'No rating yet.',
+  reviewsSuffix: 'from {n} review(s)', profileLoadFail: 'E no fit load profile.',
+  checkProfile: 'CHECK {NAME} PROFILE & RATING DEM',
+  managePost: 'MANAGE YOUR POST', editBtn: 'EDIT', deleteBtn: 'DELETE',
+  updateStatus: 'UPDATE STATUS', statusTakenHidden: 'Taken (e hide for feed)',
+  applyTitle: 'APPLY FOR DIS WOK',
+  applyMsgLabel: 'YOUR MESSAGE TO DI EMPLOYER',
+  applyPh: 'Tell di employer small about yourself…',
+  sendApplication: 'SEND APPLICATION',
+  appSent: 'Application don go! Di employer go see am for e Home tab.',
+  applyFail: 'E no fit apply: ',
+  messageTitle: 'MESSAGE {NAME}', yourMessage: 'YOUR MESSAGE',
+  sendMessage: 'SEND MESSAGE',
+  msgSent: 'Message don go — you go find di chat for Messages.',
+  msgFail: 'E no fit send: ', msgNoPoster: 'E no fit find di poster to message.',
+  msgPhJob: 'Hello, dis wok interest me: {title}.',
+  msgPhHouse: 'Hello, dis haus interest me: {title}.',
+  payTitle: 'PAY / RESERVE — TEST', payLead: 'Dis one na only to record say you wan pay. No real moni dey move until real merchant account connect — agree di amount with di poster for Messages first.',
+  payAmount: 'AMOUNT (FCFA)', payMethod: 'METHOD', payPhone: 'YOUR MTN / ORANGE NUMBER',
+  startTestPayment: 'START TEST PAYMENT',
+  payRecorded: 'Test payment don record (e dey wait). Dem don tell di poster and dem add message for your chat. No real moni move.',
+  payFail: 'E no fit start payment: ',
+  report: '🚩 REPORT DIS LISTING',
+  reportPrompt: 'Wetin wrong with dis listing? (scam, wrong tori, bad tin…)',
+  reported: 'E don report — di founder go check am.', reportFail: 'E no fit report: ',
+  shareWhatsApp: '💬 SHARE FOR WHATSAPP',
+  rateEmployer: 'RATE DIS EMPLOYER',
+  rateEmployerLead: 'You apply for dis wok — leave rating for di employer.',
+  rateWorker: 'RATE DIS WORKER (1–5)',
+  stars: 'STAR DEM (1–5)', comment: 'COMMENT', sendRating: 'SEND RATING',
+  ratingThanks: 'Tank you — your rating don go.', ratingFail: 'E no fit send rating: ',
+  loginToApply: 'ENTER TO APPLY / MESSAGE',
+  scamBanner: '⚠️ Stay sharp: no pay before you see di wok or haus for person, and no pay agent fee before.',
+  editProfile: 'EDIT MA PROFILE', changePhoto: 'CHANGE PROFILE PHOTO',
+  removePhoto: 'COMOT DIS PHOTO', town: 'TOWN', skills: 'SKILL DEM',
+  skillsPh: 'e.g. Plumbing, Driving, Cooking — separate with comma',
+  aboutMe: 'ABOUT ME',
+  aboutPh: 'Tell people about your skill dem, your shop, or di haus wey you dey manage…',
+  idCardProfile: 'ID CARD NUMBER (FOR VERIFY)',
+  idCardPh: 'Enter your ID card number to get di Verified ID badge',
+  idOnFile: 'ID don save ••••{last4} — enter new number only to change am.',
+  idPrivacy: 'Your ID number dem store am as hash, dem no go show am full — no be to you after you save, and no be to other user dem. Di badge mean "ID number don give", no be government-register check.',
+  haveIdCard: 'I GET NATIONAL ID CARD', saveProfile: 'SAVE PROFILE',
+  profileSaved: 'Profile don save.', profileSaveFail: 'E no fit save: ',
+  photoFail: 'Your photo no fit save — di photo storage for site need fix. Try again later.',
+  voiceStorageFail: 'Your voice note no fit save — di photo storage for site need fix. Try again later.',
+  myRatings: 'MA RATING & REVIEW DEM', savedListings: 'SAVED LISTING DEM',
+  nothingSaved: 'NOTIN SAVE YET',
+  nothingSavedSub: 'Tap ☆ SAVE for any wok or haus to keep am here.',
+  removeSaved: 'COMOT FOR SAVED',
+  posts: 'POST DEM', rating: 'RATING', reviews: 'REVIEW DEM',
+  memberSince: 'MEMBER SINCE {date}',
+  noBio: 'No bio yet — add one below.',
+  idNotVerified: 'ID card never verify yet.',
+  idBadgeNote: 'ID number don give — dem never check am for government register.',
+  newAccountWarn: '⚠️ NEW ACCOUNT — NO REVIEW YET. Meet for person and check dia wok before you pay anything.',
+  phonePrivate: 'Your phone number na private, dem no go show am to other user dem.',
+  ratingsLoadFail: 'E no fit load rating dem: ', ratingsFail: 'E no fit load rating dem.',
+  noRatingsYet: 'No rating yet — rating dem go show here after wok or tenancy.',
+  ratedBy: '{name} rate am', theirListings: 'DIA LISTING DEM', noListings: 'No listing yet.',
+  loadingProfile: 'E dey load profile…', profileLoadFail2: 'E no fit load dis profile: ',
+  ratingsReviews: 'RATING & REVIEW DEM',
+  messagesLead: 'Talk direct with employer, landlord and applicant dem — no agent for middle.',
+  noConvos: 'NO CHAT YET',
+  noConvosSub: 'Open any wok or haus and tap Message to start one.',
+  convosLoadFail: 'E no fit load message dem: ',
+  allMessages: '← ALL MESSAGE DEM',
+  scamBannerShort: '⚠️ No pay before you see di wok or haus for person. No pay agent fee before.',
+  writeMsgPh: 'Write message…', pickConvo: 'Pick chat first.',
+  voiceNotSupported: 'Voice note no dey wok for dis browser.',
+  voiceRecording: 'E dey record… tap STOP wen you done.',
+  voiceNothing: 'Notin record — try again.',
+  voiceSending: 'E dey send voice note…', voiceSent: 'Voice note don go.',
+  voiceFail: 'E no fit send voice note: ',
+  voiceMicFail: 'E no fit start to record: microphone permission need.',
+  noMessages: 'NO MESSAGE YET', noMessagesSub: 'Write di first message below.',
+  sent: '✓ E don go', seen: '✓✓ E don see am', deleteMsg: 'Delete',
+  deleteMsgConfirm: 'Delete dis message? You no fit undo am.',
+  msgDeleted: 'Message don delete.', msgDeleteFail: 'E no fit delete: ',
+  msgLoadFail: 'E no fit load message dem: ', msgSendFail: 'E no fit send: ',
+  qrSeeker1: 'Hello, e still dey?', qrSeeker2: 'Wen we fit meet for person?',
+  qrSeeker3: 'How much be di pay / rent, abeg?',
+  qrOther1: 'Tank you for your message.', qrOther2: 'You fit come tomorrow morning?',
+  qrOther3: 'Abeg share your ID card and experience.',
+  notifications: 'NOTIFICATION DEM', markAllRead: 'MARK ALL READ',
+  noNotifs: 'NO NOTIFICATION YET',
+  noNotifsSub: 'New message, application and listing for your town go show here.',
+  notifReadFail: 'E no fit mark read: ',
+  myPayments: 'MA PAYMENT DEM', paymentsTag: 'TEST FLOW — NO REAL MONI DEY MOVE YET',
+  paymentsLead: 'MTN / Orange Money payment na test flow until real merchant account connect. Payment here na only to record your mind — confirm with di other pesin for Messages before you send any real moni.',
+  noPayments: 'No payment yet. Start one from wok or haus — e na test flow, no real moni dey move.',
+  testNoMoney: 'TEST — no real moni don move.',
+  confirmReceived: 'CONFIRM SAY YOU DON RECEIVE', cancel: 'CANCEL',
+  paymentConfirmed: 'Payment don confirm.', paymentCancelled: 'Payment don cancel.',
+  paymentConfirmFail: 'E no fit confirm: ', paymentCancelFail: 'E no fit cancel: ',
+  menuSettings: 'MENU / SETTING DEM', theme: 'THEME',
+  switchDark: 'SWITCH TO DARK', switchLight: 'SWITCH TO LIGHT',
+  myRole: 'MA ROLE', signedInAs: 'YOU DON ENTER AS', ownerAdmin: 'OWNER ADMIN',
+  openAdmin: 'OPEN ADMIN', account: 'ACCOUNT', logout: 'COMOT',
+  menuNote: 'HomeWork237 — pilot town Douala. MTN / Orange Money payment dey test mode: no real moni dey move yet.',
+  languageSetting: 'LANGUAGE',
+  languageSaved: 'Language don save.',
+  languageSaveFail: 'E no fit save language: ',
+  postJobT: 'POST WOK', postHouseT: 'POST HAUS',
+  editJobT: 'EDIT WOK', editHouseT: 'EDIT HAUS',
+  photoGallery: 'PHOTO (FROM GALLERY)', removeCurrentPhoto: 'COMOT DIS PHOTO',
+  titleL: 'TITLE', descriptionL: 'DESCRIPTION',
+  companyPh: 'e.g. Akwa Plumbing Services', categoryPh: 'e.g. Plumbing, Cleaning, Driving',
+  payAmountL: 'PAY AMOUNT (FCFA)', payPeriodL: 'PAY PERIOD',
+  perDay: 'per day', perWeek: 'per week', perMonth: 'per month', perYear: 'per year', once: 'one time',
+  idRequired: 'ID CARD NEED', cleanRecord: 'CLEAN RECORD NEED',
+  houseTypeL: 'HAUS TYPE', chooseType: '— choose type —',
+  priceAmountL: 'PRICE AMOUNT (FCFA)', pricePeriodL: 'PRICE PERIOD',
+  roomsLabel: 'ROOM DEM', locationQuarter: 'PLACE / QUARTER', locationPh: 'e.g. Bonaberi',
+  cityL: 'TOWN', useLocation: '📍 USE MA CURRENT PLACE',
+  locationNote: 'Optional: e dey fill your town and quarter from your place. Na only your town and quarter dem go show to other people — never your exact address or coordinate. You fit type am yourself too.',
+  requirementsPh: 'For wok: include ID-card and clean-record check wen e need.',
+  publish: 'PUBLISH LISTING', saveChanges: 'SAVE CHANGE DEM',
+  publishing: 'E dey publish…', saving: 'E dey save change dem…',
+  published: 'Listing don publish! E don live for feed.',
+  updated: 'Listing don update.', postSaveFail: 'E no fit save: ',
+  locFinding: 'E dey find your place…',
+  locNoSupport: 'Your browser no support location — abeg type your quarter and town.',
+  locFilled: 'Place don fill — check am and change am if e wrong.',
+  locNoQuarter: 'Place don save, but I no fit find your quarter — abeg type am.',
+  locSavedNoName: 'Place don save, but I no fit find your quarter name — abeg type am.',
+  locDeclined: 'Location no share — abeg type your quarter and town.',
+  adminTitle: 'OWNER ADMIN',
+  adminLead: 'Na only di owner (marcrodneyxx@gmail.com) fit see dis. Data come from GET /api/admin/overview.',
+  downloadCsv: 'DOWNLOAD CSV', downloadJson: 'DOWNLOAD JSON', refresh: 'REFRESH',
+  adminOnly: 'Admin na for owner only.',
+  adminLoading: 'E dey load overview…', adminLoadFail: 'E no fit load admin overview: ',
+  adminNoDelete: 'No delete endpoint for {x} for API yet — notin delete.',
+  adminDeleted: 'E don delete.', adminDeleteFail: 'E no fit delete: ',
+  adminLoadFirst: 'Load admin overview first.',
+  downloaded: '{file} don download.',
+  resetRequests: 'PASSWORD RESET REQUEST DEM ({n})',
+  resetLead: 'Somebody ask for password reset. Mek link and send am to dem (e.g. for WhatsApp). Link dem dey wok one time and dem dey expire after 1 hour.',
+  noResets: 'No reset request dey.',
+  createResetLink: 'MEK RESET LINK',
+  resetLinkMsg: 'Reset link for {email} (e dey valid 1 hour, one use): {link} — copy am and send am to dem.',
+  resetLinkFail: 'E no fit mek reset link: ',
+  deleteConfirmAdmin: 'Delete dis {x}? You no fit undo am.',
+  action: 'ACTION', empty: '(empty)',
+  justNow: 'just now', minAgo: '{n} min ago', hAgo: '{n} hour ago', dAgo: '{n} day ago',
+  nearMeOff: 'Near me don off — new listing dem first.',
+  nearMeOnToast: 'E dey show near wok and haus first.',
+  nearNoSupport: 'Your browser no support location — e dey show listing for your town first.',
+  nearDeclined: 'Location no share — e dey show listing for your town ({city}) first.',
+  searchSaved: 'Search don save — new listing wey match go show under am.',
+  searchSaveFail: 'E no fit save search: ',
+  maxPricePrompt: 'Maximum price for FCFA (leave empty for no limit):',
+  mapGrouped: 'PLACE DEM', mapTag: 'GROUP BY PLACE — NO GPS STORE',
+  mapEmpty: 'NO LISTING FOR MAP YET',
+  mapEmptySub: 'Place dem go show here as wok and haus dem dey post.',
+  all: 'ALL',
+  loading: 'E dey load…',
+  askNoAnswer: 'No answer come back — try again.',
+  askTryAgain: ' Try again.',
+  hidden: 'HIDE', acceptBtn: 'ACCEPT', rejectBtn: 'REJECT',
+  viewProfile: 'SEE FULL PROFILE',
+  appAccepted: 'Application don accept.', appRejected: 'Application don reject.',
+  appUpdateFail: 'E no fit update: ',
+  matchNow: 'match now', anyCity: 'any town', upTo: 'up to', runBtn: 'RUN',
+  listingsSuffix: ' listing(s): ', searchWord: 'Search',
+  payPending: 'e dey wait', payConfirmed: 'don confirm', payCancelled: 'don cancel',
+  myJobsLoadFail: 'E no fit load your wok dem: ',
+  myHousesLoadFail: 'E no fit load your haus dem: ',
+  newTabBlocked: 'Your browser block di new tab, so your dashboard open here instead.',
+  dashNewTab: 'Your dashboard don open for new tab — dis page still dey here.',
+  photoPreviewAlt: 'New profile photo preview',
+  noTitle: '(No title)', likeAria: 'Like',
+  idCardExample: 'e.g. 123456789',
+  idCardHint: 'Dem dey accept: 8, 9 or 10 digit, di 17-digit number for back of di new card, or region code + digit (e.g. CE123456789).',
+  idCardFormatError: 'Dis ID card number no be for recognised Cameroon CNI form. Enter your CNI number as e dey print for your card: 8, 9 or 10 digit, di 17-digit number for back of di new card, or region code + digit (e.g. CE123456789).',
+  contactMsgPh: 'How we fit help you?',
+  roleWork: 'FIND WOK', roleHome: 'FIND HAUS',
+  notifAria: 'Notification dem', searchAria: 'Find wok or haus',
+  askAria: 'Ask HomeWork question', askVoiceAria: 'Ask by voice',
+  writeMsgAria: 'Write message', voiceAria: 'Record voice message',
+  sendMsgAria: 'Send message', backDashboard: '← BACK TO DASHBOARD',
+  companyLabel: 'COMPANY / BUSINESS NAME', categoryLabel: 'CATEGORY',
+  requirementsLabel: 'WETIN YOU NEED', conditionsLabel: 'CONDITION DEM',
+  statusLabel2: 'STATUS',
+  pageTitle: 'HomeWork237 — Find Wok. Find Haus.',
+});
 
 /* ---------- view switching (no page reloads) ---------- */
 
@@ -195,16 +1402,7 @@ function showTab(tab) {
     if (panel) panel.classList.toggle('hidden', t !== tab);
   });
   $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  const titles = {
-    home: state.user && state.user.role === 'employer' ? 'YOUR JOBS & APPLICATIONS'
-      : state.user && state.user.role === 'landlord' ? 'YOUR HOUSES & AVAILABILITY'
-      : 'FIND WORK OR FIND A HOME',
-    profile: 'MY PROFILE', messages: 'MESSAGES', menu: 'MENU / SETTINGS',
-  };
-  $('#dashTitle').textContent = titles[tab] || 'HOME';
-  $('#dashSub').textContent = tab === 'home' && (!state.user || state.user.role === 'seeker')
-    ? 'Near ' + (state.user && state.user.city ? state.user.city : 'Douala') + ' and across Cameroon — newest first'
-    : '';
+  updateDashTitle();
   if (tab === 'home') { renderHome(); loadSavedSearches(); }
   if (tab === 'profile') loadProfileTab();
   if (tab === 'messages') loadConversations();
@@ -215,10 +1413,13 @@ function showTab(tab) {
 
 async function loadHealth() {
   try {
-    const data = await api('/api/health'); // GET /api/health
-    $('#healthLine').textContent = 'Server status: ' + esc(data.status || data.message || 'online');
+    // The real health endpoint is /health (not /api/health — that path
+    // only returns the app page). It also reports whether photo storage
+    // is configured, so a broken photo service is visible, not silent.
+    const data = await api('/health'); // GET /health
+    $('#healthLine').textContent = t('serverOnline', { status: data.ok ? 'online' : 'having trouble right now' });
   } catch (e) {
-    $('#healthLine').textContent = 'Server status: could not reach the server right now.';
+    $('#healthLine').textContent = t('serverOffline');
   }
 }
 
@@ -229,9 +1430,9 @@ async function loadStats() {
     $('#statJobs').textContent = s.jobs ?? s.totalJobs ?? s.jobCount ?? '—';
     $('#statHouses').textContent = s.houses ?? s.totalHouses ?? s.houseCount ?? '—';
     $('#statUsers').textContent = s.users ?? s.totalUsers ?? s.userCount ?? '—';
-    $('#statsNote').textContent = 'Live numbers from HomeWork237.';
+    $('#statsNote').textContent = t('statsNote');
   } catch (e) {
-    $('#statsNote').textContent = 'Live stats are unavailable right now — please try again later.';
+    $('#statsNote').textContent = t('statsUnavailable');
   }
 }
 
@@ -265,17 +1466,15 @@ function renderLandingPreview() {
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
-  if (items === null) { status.textContent = 'Loading live listings…'; return; }
+  if (items === null) { status.textContent = t('landingLoading'); return; }
   if (!items.length) {
     status.textContent = '';
     wrap.innerHTML =
       '<div class="empty-state">' +
         '<div class="empty-icon" aria-hidden="true">' + (isJobs ? '💼' : '🏠') + '</div>' +
-        '<p>' + (isJobs
-          ? 'No jobs posted yet — be the first employer to post one.'
-          : 'No houses listed yet — be the first landlord to list one.') + '</p>' +
+        '<p>' + (isJobs ? t('landingNoJobs') : t('landingNoHouses')) + '</p>' +
         '<button class="btn btn-primary" type="button" data-nav="register">' +
-          (isJobs ? 'CREATE AN EMPLOYER ACCOUNT' : 'CREATE A LANDLORD ACCOUNT') +
+          (isJobs ? t('landingCreateEmployer') : t('landingCreateLandlord')) +
         '</button>' +
       '</div>';
     return;
@@ -298,9 +1497,9 @@ function renderLandingPreview() {
         ? '<img src="' + esc(photo) + '" alt="" loading="lazy">'
         : '<div class="listing-photo-placeholder">' + (isJob ? '💼' : '🏠') + ' ' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</div>') +
       '<div class="listing-body">' +
-        '<span class="badge badge-' + esc(landingTab === 'jobs' ? 'job' : 'house') + '">' + esc(isJob ? 'JOB' : 'HOUSE') + '</span> ' +
-        '<span class="badge badge-' + esc(statusTxt) + '">' + esc(statusTxt) + '</span>' +
-        '<h3>' + esc(item.title || '(No title)') + '</h3>' +
+        '<span class="badge badge-' + esc(landingTab === 'jobs' ? 'job' : 'house') + '">' + esc(isJob ? t('badgeJob') : t('badgeHouse')) + '</span> ' +
+        '<span class="badge badge-' + esc(statusTxt) + '">' + esc(statusLabel(statusTxt)) + '</span>' +
+        '<h3>' + esc(item.title || t('noTitle')) + '</h3>' +
         (company ? '<p class="listing-company">' + esc(company) + '</p>' : '') +
         '<p class="listing-meta">' + esc(location || 'Douala') + esc(distance) + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
         '<p><span class="price-pill">' + esc(price) + (period ? ' / ' + esc(period) : '') + '</span></p>' +
@@ -320,7 +1519,7 @@ async function loadLandingPreview() {
     landingData = { jobs: itemsOf(jobsData), houses: itemsOf(housesData) };
   } catch (e) {
     landingData = { jobs: [], houses: [] };
-    $('#landingPreviewStatus').textContent = 'Live listings are unavailable right now — please try again later.';
+    $('#landingPreviewStatus').textContent = t('landingUnavailable');
   }
   renderLandingPreview();
 }
@@ -357,6 +1556,12 @@ async function loadMe() {
   try {
     const data = await api('/api/auth/me');
     state.user = data.user || data; // API returns the user object directly
+    // No language picked on this device yet: use the one on the profile.
+    if (state.user && state.user.language && !localStorage.getItem('hw237_lang')) {
+      currentLang = langIs(state.user.language);
+      try { localStorage.setItem('hw237_lang', currentLang); } catch (_) {}
+      applyI18n();
+    }
   } catch (e) {
     state.user = null;
     state.token = null;
@@ -371,9 +1576,9 @@ function updateAuthUI() {
   const chip = $('#userChip');
   chip.classList.toggle('hidden', !loggedIn);
   if (loggedIn) {
-    chip.textContent = 'Hi, ' + (state.user.name || state.user.email);
+    chip.textContent = t('hiUser', { name: state.user.name || state.user.email });
     const pill = $('#rolePill');
-    const roleLabel = { seeker: 'JOB SEEKER', employer: 'EMPLOYER', landlord: 'LANDLORD' }[(state.user.role || 'seeker')] || 'JOB SEEKER';
+    const roleLabel = { seeker: t('roleSeekerPill'), employer: t('roleEmployerPill'), landlord: t('roleLandlordPill') }[(state.user.role || 'seeker')] || t('roleSeekerPill');
     pill.textContent = roleLabel;
     pill.classList.remove('hidden');
     $('#menuRole').textContent = (state.user.role || 'seeker').toUpperCase();
@@ -394,7 +1599,7 @@ function logout() {
   showView('landing');
   loadStats();
   loadLandingPreview();
-  toast('Logged out. See you soon!');
+  toast(t('loggedOut'));
 }
 
 /* ---------- feed: jobs + houses ---------- */
@@ -421,7 +1626,7 @@ async function loadFeed() {
   state.houses = [];
   state.reelCount = 0;
   state.feedTotals = { job: 0, house: 0 };
-  $('#feedStatus').textContent = 'Loading listings…';
+  $('#feedStatus').textContent = t('feedLoading');
   await loadFeedPage(false);
   renderMapView();
   await loadSaved(); // refresh the saved markers after the feed loads
@@ -440,7 +1645,7 @@ async function loadFeatured() {
       .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
       .slice(0, 10);
     state.featured = items;
-    if (!items.length) { row.innerHTML = '<p class="dim">No featured listings yet.</p>'; return; }
+    if (!items.length) { row.innerHTML = '<p class="dim">' + esc(t('featuredEmpty')) + '</p>'; return; }
     row.innerHTML = '';
     items.forEach(item => {
       const chip = document.createElement('button');
@@ -451,14 +1656,14 @@ async function loadFeatured() {
         '<span class="featured-photo">' + (photo
           ? '<img src="' + esc(photo) + '" alt="" loading="lazy">'
           : '<span class="featured-initial">' + esc((item.title || '?')[0].toUpperCase()) + '</span>') +
-        '<span class="featured-new">NEW</span></span>' +
+        '<span class="featured-new">' + esc(t('newBadge')) + '</span></span>' +
         '<span class="featured-label">' + esc(item.title || '') + '</span>' +
         '<span class="featured-price">' + esc(item._type === 'job' ? fcfa(item.pay_amount) : fcfa(item.price_amount)) + '</span>';
       chip.addEventListener('click', () => openDetail(item._type, item));
       row.appendChild(chip);
     });
   } catch (e) {
-    row.innerHTML = '<p class="dim">Could not load featured listings.</p>';
+    row.innerHTML = '<p class="dim">' + esc(t('featuredFail')) + '</p>';
   }
 }
 
@@ -480,7 +1685,7 @@ async function toggleLike(type, id, btn) {
       btn.setAttribute('aria-pressed', String(!!data.liked));
     }
   } catch (e) {
-    toast('Could not like: ' + e.message);
+    toast(t('likeFail') + e.message);
   }
 }
 /** Load one page of the feed. append=false replaces (new search/filter);
@@ -504,7 +1709,7 @@ async function loadFeedPage(append) {
     state.feedHasMore.job = jobsData.hasMore === true;
     state.feedHasMore.house = housesData.hasMore === true;
   } catch (e) {
-    $('#feedStatus').textContent = 'Could not load listings: ' + e.message;
+    $('#feedStatus').textContent = t('feedLoadFail') + e.message;
   } finally {
     state.feedLoading = false;
     $('#feedLoading').classList.add('hidden');
@@ -518,15 +1723,15 @@ async function loadFeedPage(append) {
 function listingCard(item, type) {
   const isJob = type === 'job';
   const id = item.id;
-  const title = item.title || '(No title)';
+  const title = item.title || t('noTitle');
   const price = isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount);
   const period = isJob ? (item.pay_period || '') : (item.price_period || '');
   const location = [item.location, item.city].filter(Boolean).join(', ');
   // "Near me": the server only ever sends a rounded distance_km — never
   // the poster's exact coordinates.
   const distance = item.distance_km != null
-    ? ' · ~' + esc(String(item.distance_km)) + ' km away'
-    : (state.nearOn && state.user && item.city && state.user.city && String(item.city).toLowerCase() === String(state.user.city).toLowerCase() ? ' · in your city' : '');
+    ? t('kmAway', { km: item.distance_km })
+    : (state.nearOn && state.user && item.city && state.user.city && String(item.city).toLowerCase() === String(state.user.city).toLowerCase() ? t('inYourCity') : '');
   const status = (item.status || 'available').toLowerCase();
   const photo = item.photo_url || item.photoUrl || item.photo || '';
   const saved = state.saved.has(type + ':' + id);
@@ -540,19 +1745,19 @@ function listingCard(item, type) {
       ? '<img src="' + esc(photo) + '" alt="" loading="lazy">'
       : '<div class="listing-photo-placeholder">' + (isJob ? '💼' : '🏠') + ' ' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</div>') +
     '<div class="listing-body">' +
-      '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? 'JOB' : 'HOUSE') + '</span> ' +
-      '<span class="badge badge-' + esc(status) + '">' + esc(status) + '</span>' +
-      (item.poster_has_id_card ? ' <span class="id-badge">✓ VERIFIED ID</span>' : '') +
+      '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? t('badgeJob') : t('badgeHouse')) + '</span> ' +
+      '<span class="badge badge-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' +
+      (item.poster_has_id_card ? ' <span class="id-badge">' + esc(t('verifiedId')) + '</span>' : '') +
       '<h3>' + esc(title) + '</h3>' +
       (company ? '<p class="listing-company">' + esc(company) + '</p>' : '') +
       '<p class="listing-meta">' + esc(location || 'Douala') + esc(distance) + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
       '<p><span class="price-pill">' + esc(price) + (period ? ' / ' + esc(period) : '') + '</span></p>' +
       (item.category && isJob ? '<p class="listing-meta">' + esc(item.category) + '</p>' : '') +
-      (item.rooms != null && !isJob ? '<p class="listing-meta">' + esc(item.rooms) + ' room(s)</p>' : '') +
+      (item.rooms != null && !isJob ? '<p class="listing-meta">' + esc(t('rooms', { n: item.rooms })) + '</p>' : '') +
     '</div>' +
     '<div class="card-actions">' +
       '<button type="button" class="btn btn-outline btn-like' + ((item.liked || state.likes.has(type + ':' + id)) ? ' liked' : '') + '" aria-pressed="' + ((item.liked || state.likes.has(type + ':' + id)) ? 'true' : 'false') + '">❤️ <span class="like-count">' + esc(String(item.like_count || 0)) + '</span></button>' +
-      '<button type="button" class="btn btn-outline btn-save">' + (saved ? '★ SAVED' : '☆ SAVE') + '</button>' +
+      '<button type="button" class="btn btn-outline btn-save">' + (saved ? t('savedBtn') : t('saveBtn')) + '</button>' +
     '</div>';
   card.querySelector('.btn-like').addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -581,16 +1786,16 @@ function renderFeed() {
   if (!list.length) {
     feed.innerHTML = '<div class="empty-state">' +
       (state.feedQuery || state.feedCategory
-        ? '<p><strong>NO MATCHING ' + esc(type.toUpperCase()) + 'S YET</strong></p><p>Try a different search — a job, a quarter, or a budget.</p>'
-        : '<p><strong>NO ' + esc(type.toUpperCase()) + 'S POSTED YET…</strong></p><p>Check back soon — or be the first to post one.</p>') +
+        ? '<p><strong>' + esc(t('feedEmptySearch', { TYPE: type.toUpperCase() })) + '</strong></p><p>' + esc(t('feedEmptySearchSub')) + '</p>'
+        : '<p><strong>' + esc(t('feedEmpty', { TYPE: type.toUpperCase() })) + '</strong></p><p>' + esc(t('feedEmptySub')) + '</p>') +
       '</div>';
     $('#feedStatus').textContent = '';
     $('#loadMoreBtn').classList.add('hidden');
   } else if (hasMore) {
-    $('#feedStatus').textContent = 'Showing ' + list.length + ' of ' + total + ' ' + type + 's — keep scrolling for more.';
+    $('#feedStatus').textContent = t('feedShowing', { n: list.length, total, type });
     $('#loadMoreBtn').classList.remove('hidden');
   } else {
-    $('#feedStatus').textContent = 'Showing all ' + list.length + ' ' + type + (list.length === 1 ? '' : 's') + '.';
+    $('#feedStatus').textContent = t('feedShowingAll', { n: list.length, type, s: list.length === 1 ? '' : 's' });
     $('#loadMoreBtn').classList.add('hidden');
   }
   // Popular tabs follow the Jobs/Houses pill.
@@ -617,7 +1822,7 @@ function setFeedMode(mode) {
 function reelCard(item, type) {
   const isJob = type === 'job';
   const id = item.id;
-  const title = item.title || '(No title)';
+  const title = item.title || t('noTitle');
   const price = isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount);
   const period = isJob ? (item.pay_period || '') : (item.price_period || '');
   const location = [item.location, item.city].filter(Boolean).join(', ');
@@ -633,23 +1838,23 @@ function reelCard(item, type) {
       ? '<img class="reel-photo" src="' + esc(photo) + '" alt="" loading="lazy">'
       : '<div class="reel-photo-placeholder"><span>' + (isJob ? '💼' : '🏠') + '</span><strong>' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</strong></div>') +
     '<div class="reel-overlay">' +
-      '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? 'JOB' : 'HOUSE') + '</span> ' +
-      (item.poster_has_id_card ? '<span class="id-badge">✓ VERIFIED ID</span>' : '') +
+      '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? t('badgeJob') : t('badgeHouse')) + '</span> ' +
+      (item.poster_has_id_card ? '<span class="id-badge">' + esc(t('verifiedId')) + '</span>' : '') +
       '<h3>' + esc(title) + '</h3>' +
       '<p class="reel-price">' + esc(price) + (period ? ' / ' + esc(period) : '') + '</p>' +
       '<p class="reel-meta">📍 ' + esc(location || 'Douala') + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
-      (poster ? '<p class="reel-meta">By ' + esc(poster) + '</p>' : '') +
-      (item.requirements ? '<p class="reel-meta">Needs: ' + esc(item.requirements) + '</p>' : '') +
-      (item.id_required || item.clean_record ? '<p class="reel-meta">🪪 ID card' + (item.clean_record ? ' · clean record' : '') + ' required</p>' : '') +
+      (poster ? '<p class="reel-meta">' + esc(t('reelBy', { name: poster })) + '</p>' : '') +
+      (item.requirements ? '<p class="reel-meta">' + esc(t('reelNeeds', { req: item.requirements })) + '</p>' : '') +
+      (item.id_required || item.clean_record ? '<p class="reel-meta">' + esc(t(item.clean_record ? 'reelIdReqClean' : 'reelIdReq')) + '</p>' : '') +
       '<div class="reel-cta">' +
-        (isJob ? '<button type="button" class="btn btn-primary reel-apply">APPLY</button>' : '<button type="button" class="btn btn-primary reel-apply">MESSAGE</button>') +
-        '<button type="button" class="btn btn-outline reel-open">SEE DETAILS</button>' +
+        (isJob ? '<button type="button" class="btn btn-primary reel-apply">' + esc(t('reelApply')) + '</button>' : '<button type="button" class="btn btn-primary reel-apply">' + esc(t('reelMessage')) + '</button>') +
+        '<button type="button" class="btn btn-outline reel-open">' + esc(t('reelSeeDetails')) + '</button>' +
       '</div>' +
     '</div>' +
     '<div class="reel-rail">' +
-      '<button type="button" class="reel-action reel-like' + (liked ? ' liked' : '') + '" aria-pressed="' + (liked ? 'true' : 'false') + '" aria-label="Like">❤️<span class="like-count">' + esc(String(item.like_count || 0)) + '</span></button>' +
-      '<button type="button" class="reel-action reel-save" aria-label="Save">' + (saved ? '★' : '☆') + '<span>Save</span></button>' +
-      '<button type="button" class="reel-action reel-share" aria-label="Share on WhatsApp">↗️<span>Share</span></button>' +
+      '<button type="button" class="reel-action reel-like' + (liked ? ' liked' : '') + '" aria-pressed="' + (liked ? 'true' : 'false') + '" aria-label="' + esc(t('likeAria')) + '">❤️<span class="like-count">' + esc(String(item.like_count || 0)) + '</span></button>' +
+      '<button type="button" class="reel-action reel-save" aria-label="' + esc(t('reelSave')) + '">' + (saved ? '★' : '☆') + '<span>' + esc(t('reelSave')) + '</span></button>' +
+      '<button type="button" class="reel-action reel-share" aria-label="' + esc(t('reelShare')) + '">↗️<span>' + esc(t('reelShare')) + '</span></button>' +
     '</div>';
   card.querySelector('.reel-like').addEventListener('click', (ev) => { ev.stopPropagation(); toggleLike(type, id, ev.currentTarget); });
   card.querySelector('.reel-save').addEventListener('click', (ev) => { ev.stopPropagation(); toggleSave(type, id); renderReel(); });
@@ -681,7 +1886,7 @@ function renderReel() {
   for (let i = state.reelCount; i < list.length; i++) reel.appendChild(reelCard(list[i], type));
   state.reelCount = list.length;
   if (!list.length) {
-    reel.innerHTML = '<div class="empty-state"><p><strong>NO ' + esc(type.toUpperCase()) + 'S POSTED YET…</strong></p><p>Check back soon — or be the first to post one.</p></div>';
+    reel.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('feedEmpty', { TYPE: type.toUpperCase() })) + '</strong></p><p>' + esc(t('feedEmptySub')) + '</p></div>';
   }
 }
 
@@ -703,28 +1908,28 @@ async function askHomeWork(prefilled) {
   const resEl = $('#askResults');
   const q = (prefilled || input.value || '').trim();
   if (!q) {
-    askBubble('helper', 'Ask something first — for example "plumber in Douala", "plombier à Douala", or tap one of the suggestions above.');
+    askBubble('helper', t('askEmpty'));
     return;
   }
   input.value = '';
   askBubble('user', q);
   state.askHistory.push({ role: 'user', text: q });
   if (state.askHistory.length > 8) state.askHistory = state.askHistory.slice(-8);
-  const thinking = askBubble('helper', 'Thinking…');
+  const thinking = askBubble('helper', t('askThinking'));
   resEl.innerHTML = '';
   try {
-    const data = await api('/api/ask', { method: 'POST', body: { question: q, history: state.askHistory } });
-    thinking.textContent = data.answer || 'No answer came back — please try again.';
+    const data = await api('/api/ask', { method: 'POST', body: { question: q, history: state.askHistory, lang: currentLang } });
+    thinking.textContent = data.answer || t('askNoAnswer');
     state.askHistory.push({ role: 'helper', text: data.answer || '' });
     const jobs = data.jobs || [];
     const houses = data.houses || [];
     jobs.forEach((item) => resEl.appendChild(listingCard(item, 'job')));
     houses.forEach((item) => resEl.appendChild(listingCard(item, 'house')));
     if (!jobs.length && !houses.length && data.intent === 'search') {
-      resEl.innerHTML = '<div class="empty-state"><p><strong>NO MATCHING LISTINGS</strong></p><p>Try a wider search — for example just "plumber" or just "Douala".</p></div>';
+      resEl.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('askNoMatch')) + '</strong></p><p>' + esc(t('askNoMatchSub')) + '</p></div>';
     }
   } catch (e) {
-    thinking.textContent = 'Ask HomeWork could not answer right now: ' + e.message + ' Please try again.';
+    thinking.textContent = t('askFail') + e.message + t('askTryAgain');
   }
 }
 /** Voice input for Ask HomeWork: browser speech recognition where it
@@ -732,21 +1937,23 @@ async function askHomeWork(prefilled) {
 function askByVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    askBubble('helper', 'Voice input is not supported in this browser — please type your question.');
+    askBubble('helper', t('askNoVoice'));
     return;
   }
   const rec = new SR();
-  rec.lang = 'en-US';
+  // Voice recognition in the language the site is showing (Pidgin has no
+  // speech model of its own — Nigerian English is the closest match).
+  rec.lang = currentLang === 'fr' ? 'fr-FR' : currentLang === 'pidgin' ? 'en-NG' : 'en-US';
   rec.interimResults = false;
   rec.maxAlternatives = 1;
-  askBubble('helper', 'Listening… speak now.');
+  askBubble('helper', t('askListening'));
   rec.onresult = (ev) => {
     const text = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
     if (text) askHomeWork(text);
-    else askBubble('helper', 'I did not hear anything — please try again or type your question.');
+    else askBubble('helper', t('askNoHear'));
   };
-  rec.onerror = () => askBubble('helper', 'Voice input did not work — please type your question.');
-  try { rec.start(); } catch (_) { askBubble('helper', 'Voice input did not work — please type your question.'); }
+  rec.onerror = () => askBubble('helper', t('askVoiceFail'));
+  try { rec.start(); } catch (_) { askBubble('helper', t('askVoiceFail')); }
 }
 
 /** Popular tabs: real counts from GET /api/popular only. Tapping a tab
@@ -767,7 +1974,7 @@ function renderPopular(wrap, rows, type) {
   const all = document.createElement('button');
   all.type = 'button';
   all.className = 'chip popular-chip' + (state.feedCategory === '' ? ' active' : '');
-  all.textContent = 'ALL';
+  all.textContent = t('all');
   all.addEventListener('click', () => { state.feedCategory = ''; loadFeed(); loadPopular(); });
   wrap.appendChild(all);
   rows.forEach((r) => {
@@ -795,36 +2002,36 @@ async function toggleNearMe() {
     state.nearOn = false; state.nearLoc = null; state.nearCityFallback = null;
     try { localStorage.removeItem('hw237_near'); } catch (_) {}
     btn.classList.remove('active');
-    btn.textContent = '📍 NEAR ME';
-    toast('Near me is off — newest listings first.');
+    updateNearMeBtn();
+    toast(t('nearMeOff'));
     loadFeed();
     return;
   }
   if (!navigator.geolocation) {
-    toast('Your browser does not support location — showing listings in your city first.');
+    toast(t('nearNoSupport'));
     state.nearCityFallback = state.user && state.user.city ? state.user.city : null;
     state.nearOn = true;
     btn.classList.add('active');
     loadFeed();
     return;
   }
-  btn.textContent = '📍 LOCATING…';
+  btn.textContent = t('locating');
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       state.nearLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       state.nearOn = true; state.nearCityFallback = null;
       try { localStorage.setItem('hw237_near', JSON.stringify(state.nearLoc)); } catch (_) {}
       btn.classList.add('active');
-      btn.textContent = '📍 NEAR ME ✓';
-      toast('Showing nearest jobs and houses first.');
+      updateNearMeBtn();
+      toast(t('nearMeOnToast'));
       loadFeed();
     },
     () => {
       state.nearOn = true; state.nearLoc = null;
       state.nearCityFallback = state.user && state.user.city ? state.user.city : null;
       btn.classList.add('active');
-      btn.textContent = '📍 NEAR ME ✓';
-      toast('Location not shared — showing listings in your city (' + (state.nearCityFallback || 'Douala') + ') first.');
+      updateNearMeBtn();
+      toast(t('nearDeclined', { city: state.nearCityFallback || 'Douala' }));
       loadFeed();
     },
     { timeout: 10000 }
@@ -855,15 +2062,15 @@ async function loadMyJobs() {
   try {
     state.myJobs = itemsOf(await api('/api/jobs?mine=true'));
   } catch (e) {
-    $('#myJobsStatus').textContent = 'Could not load your jobs: ' + e.message;
+    $('#myJobsStatus').textContent = t('myJobsLoadFail') + e.message;
     return;
   }
   list.innerHTML = '';
   if (!state.myJobs.length) {
-    $('#myJobsStatus').textContent = 'You have not posted a job yet. Tap “Post a new job” above.';
+    $('#myJobsStatus').textContent = t('myJobsEmpty');
     return;
   }
-  $('#myJobsStatus').textContent = state.myJobs.length + ' job(s) posted.';
+  $('#myJobsStatus').textContent = t('myJobsCount', { n: state.myJobs.length });
   state.myJobs.forEach(job => list.appendChild(myListingCard(job, 'job')));
 }
 
@@ -873,15 +2080,15 @@ async function loadMyHouses() {
   try {
     state.myHouses = itemsOf(await api('/api/houses?mine=true'));
   } catch (e) {
-    $('#myHousesStatus').textContent = 'Could not load your houses: ' + e.message;
+    $('#myHousesStatus').textContent = t('myHousesLoadFail') + e.message;
     return;
   }
   list.innerHTML = '';
   if (!state.myHouses.length) {
-    $('#myHousesStatus').textContent = 'You have not listed a house yet. Tap “List a new house” above.';
+    $('#myHousesStatus').textContent = t('myHousesEmpty');
     return;
   }
-  $('#myHousesStatus').textContent = state.myHouses.length + ' house(s) listed.';
+  $('#myHousesStatus').textContent = t('myHousesCount', { n: state.myHouses.length });
   state.myHouses.forEach(house => list.appendChild(myListingCard(house, 'house')));
 }
 
@@ -895,24 +2102,24 @@ function myListingCard(item, type) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn ' + (s === status ? 'btn-primary' : 'btn-outline');
-    b.textContent = s.toUpperCase() + (s === 'taken' ? ' (HIDDEN)' : '');
+    b.textContent = statusLabel(s) + (s === 'taken' ? ' (' + t('hidden') + ')' : '');
     b.addEventListener('click', async (ev) => {
       ev.stopPropagation();
       try {
         const path = type === 'job' ? '/api/jobs/' + item.id + '/status' : '/api/houses/' + item.id + '/status';
         await api(path, { method: 'PATCH', body: { status: s } });
-        toast('Status updated to ' + s + (s === 'taken' ? ' — hidden from the public feed.' : '.'));
+        toast(s === 'taken' ? t('statusUpdatedTaken') : t('statusUpdated', { s: statusLabel(s) }));
         if (type === 'job') loadMyJobs(); else loadMyHouses();
         loadFeed();
-      } catch (e) { toast('Could not update status: ' + e.message); }
+      } catch (e) { toast(t('statusFail') + e.message); }
     });
     controls.appendChild(b);
   });
   const editBtn = document.createElement('button');
-  editBtn.type = 'button'; editBtn.className = 'btn btn-outline'; editBtn.textContent = 'EDIT POST';
+  editBtn.type = 'button'; editBtn.className = 'btn btn-outline'; editBtn.textContent = t('editPost');
   editBtn.addEventListener('click', (ev) => { ev.stopPropagation(); openPostForm(type, item); });
   const delBtn = document.createElement('button');
-  delBtn.type = 'button'; delBtn.className = 'btn btn-danger'; delBtn.textContent = 'DELETE POST';
+  delBtn.type = 'button'; delBtn.className = 'btn btn-danger'; delBtn.textContent = t('deletePost');
   delBtn.addEventListener('click', (ev) => { ev.stopPropagation(); deleteListing(type, item.id); });
   controls.appendChild(editBtn);
   controls.appendChild(delBtn);
@@ -939,12 +2146,12 @@ async function toggleSave(type, id) {
   try {
     await api('/api/saved/toggle', { method: 'POST', body: { type, id } }); // POST /api/saved/toggle
     const key = type + ':' + id;
-    if (state.saved.has(key)) { state.saved.delete(key); toast('Removed from saved.'); }
-    else { state.saved.add(key); toast('Saved! Find it under Profile → Saved listings.'); }
+    if (state.saved.has(key)) { state.saved.delete(key); toast(t('unsavedToast')); }
+    else { state.saved.add(key); toast(t('savedToast')); }
     renderFeed();
     renderFeedSavedOnly();
   } catch (e) {
-    toast('Could not save: ' + e.message);
+    toast(t('saveFail') + e.message);
   }
 }
 
@@ -958,13 +2165,13 @@ function renderFeedSavedOnly() {
     ...state.houses.map(h => ({ type: 'house', data: h })),
   ].filter(e => state.saved.has(e.type + ':' + e.data.id));
   if (!all.length) {
-    wrap.innerHTML = '<div class="empty-state"><p><strong>NOTHING SAVED YET</strong></p><p>Tap ☆ SAVE on any job or house to keep it here.</p></div>';
+    wrap.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('nothingSaved')) + '</strong></p><p>' + esc(t('nothingSavedSub')) + '</p></div>';
     return;
   }
   all.forEach(e => {
     const card = listingCard(e.data, e.type);
     const remove = document.createElement('button');
-    remove.type = 'button'; remove.className = 'btn btn-danger'; remove.textContent = 'REMOVE FROM SAVED';
+    remove.type = 'button'; remove.className = 'btn btn-danger'; remove.textContent = t('removeSaved');
     remove.addEventListener('click', (ev) => { ev.stopPropagation(); toggleSave(e.type, e.data.id); });
     const actions = document.createElement('div');
     actions.className = 'card-actions';
@@ -1008,30 +2215,30 @@ async function openDetail(type, item) {
       ? '<img class="detail-photo" src="' + esc(item.photo_url) + '" alt="Photo of ' + esc(item.title || 'listing') + '">'
       : '<div class="listing-photo-placeholder detail-photo-placeholder">' + (isJob ? '💼' : '🏠') + '</div>') +
     '<div class="detail-body">' +
-      '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? 'JOB' : 'HOUSE') + '</span> ' +
-      '<span class="badge badge-' + esc(status) + '">' + esc(status) + '</span>' +
-      '<h2>' + esc(item.title || '(No title)') + '</h2>' +
+      '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? t('badgeJob') : t('badgeHouse')) + '</span> ' +
+      '<span class="badge badge-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' +
+      '<h2>' + esc(item.title || t('noTitle')) + '</h2>' +
       '<p><span class="price-pill">' + esc(isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount)) +
         ' <span class="dim">/ ' + esc(isJob ? (item.pay_period || '') : (item.price_period || '')) + '</span></span></p>' +
-      '<p><strong>LOCATION:</strong> ' + esc([item.location, item.city].filter(Boolean).join(', ') || 'Douala') + '</p>' +
-      (isJob && item.company ? '<p><strong>COMPANY:</strong> ' + esc(item.company) + '</p>' : '') +
-      (isJob && item.category ? '<p><strong>CATEGORY:</strong> ' + esc(item.category) + '</p>' : '') +
-      (!isJob && item.house_type ? '<p><strong>TYPE:</strong> ' + esc(item.house_type) + '</p>' : '') +
-      (item.rooms != null && !isJob ? '<p><strong>ROOMS:</strong> ' + esc(item.rooms) + '</p>' : '') +
+      '<p><strong>' + esc(t('locationL')) + '</strong> ' + esc([item.location, item.city].filter(Boolean).join(', ') || 'Douala') + '</p>' +
+      (isJob && item.company ? '<p><strong>' + esc(t('companyL')) + '</strong> ' + esc(item.company) + '</p>' : '') +
+      (isJob && item.category ? '<p><strong>' + esc(t('categoryL')) + '</strong> ' + esc(item.category) + '</p>' : '') +
+      (!isJob && item.house_type ? '<p><strong>' + esc(t('typeL')) + '</strong> ' + esc(item.house_type) + '</p>' : '') +
+      (item.rooms != null && !isJob ? '<p><strong>' + esc(t('roomsL')) + '</strong> ' + esc(item.rooms) + '</p>' : '') +
       '<p class="dim">' + esc(timeAgo(item.created_at)) + '</p>' +
       '<p>' + esc(item.description || '') + '</p>' +
       '<div class="requirements-box">' +
-        '<h3>REQUIREMENTS &amp; CONDITIONS</h3>' +
+        '<h3>' + esc(t('reqTitle')) + '</h3>' +
         (isJob ? '<p>' +
-          (idRequired ? '<span class="chip-req">🪪 ID REQUIRED</span> ' : '') +
-          (cleanRecord ? '<span class="chip-req">✔ CLEAN RECORD</span>' : '') +
-          ((!idRequired && !cleanRecord) ? '<span class="dim">No ID or clean-record check listed for this job.</span>' : '') +
+          (idRequired ? '<span class="chip-req">' + esc(t('idReqChip')) + '</span> ' : '') +
+          (cleanRecord ? '<span class="chip-req">' + esc(t('cleanChip')) + '</span>' : '') +
+          ((!idRequired && !cleanRecord) ? '<span class="dim">' + esc(t('noIdCheck')) + '</span>' : '') +
         '</p>' : '') +
-        '<p><strong>Requirements:</strong> ' + esc(item.requirements || 'Not specified.') + '</p>' +
-        '<p><strong>Conditions:</strong> ' + esc(item.conditions || 'Not specified.') + '</p>' +
-        (isJob ? '<p class="notice">Job posts on HomeWork237 include ID-card and clean-record checks where the employer requires them — see the chips above.</p>' : '') +
+        '<p><strong>' + esc(t('requirementsL')) + '</strong> ' + esc(item.requirements || t('notSpecified')) + '</p>' +
+        '<p><strong>' + esc(t('conditionsL')) + '</strong> ' + esc(item.conditions || t('notSpecified')) + '</p>' +
+        (isJob ? '<p class="notice">' + esc(t('jobChecksNote')) + '</p>' : '') +
       '</div>' +
-      '<div id="posterBox"><p class="dim">Loading poster profile…</p></div>' +
+      '<div id="posterBox"><p class="dim">' + esc(t('postedByLoading')) + '</p></div>' +
       '<div class="detail-actions" id="detailActions"></div>' +
       '<div id="applyBox"></div>' +
       '<div id="messageBox"></div>' +
@@ -1041,7 +2248,7 @@ async function openDetail(type, item) {
   showView('detail');
   const scam = document.createElement('p');
   scam.className = 'scam-banner';
-  scam.textContent = '⚠️ Stay safe: never pay before you have seen the job or house in person, and never pay an agent fee upfront.';
+  scam.textContent = t('scamBanner');
   body.prepend(scam);
 
   // Poster profile + ratings — GET /api/profile/:id. Phone/email are never shown.
@@ -1054,20 +2261,20 @@ async function openDetail(type, item) {
         : (ratings.length ? (ratings.reduce((s, r) => s + Number(r.stars || r.rating || 0), 0) / ratings.length) : null);
       const count = profile.rating_count != null ? profile.rating_count : ratings.length;
       $('#posterBox').innerHTML =
-        '<h3>POSTED BY</h3>' +
+        '<h3>' + esc(t('postedBy')) + '</h3>' +
         '<div class="poster-row">' + avatarHtml(p.name, p.avatar_url || profile.avatar_url, 'avatar-md') +
         '<div><p><strong>' + esc(p.name || posterNameOf(item)) + '</strong> · ' + esc(p.city || item.city || 'Douala') + '</p>' +
         (p.bio ? '<p>' + esc(p.bio) + '</p>' : '') +
-        '<p class="dim">Verification: ' + esc(p.has_id_card || profile.has_id_card ? 'ID card verified' : 'account not yet verified — check ratings and meet in person before paying anything.') + '</p>' +
-        (avg ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5 from ' + count + ' review(s)</p>' : '<p class="dim">No ratings yet.</p>') +
+        '<p class="dim">' + esc(t('verification')) + esc((p.has_id_card || profile.has_id_card) ? t('idVerified') : t('notVerified')) + '</p>' +
+        (avg ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5 ' + t('reviewsSuffix', { n: count }) + '</p>' : '<p class="dim">' + esc(t('noRatings')) + '</p>') +
         '</div></div>' +
-        '<button class="btn btn-outline" type="button" id="checkProfileBtn">CHECK ' + esc((p.name || 'POSTER').toUpperCase()) + '’S PROFILE &amp; RATINGS</button>';
+        '<button class="btn btn-outline" type="button" id="checkProfileBtn">' + esc(t('checkProfile', { NAME: (p.name || 'POSTER').toUpperCase() })) + '</button>';
       $('#checkProfileBtn').addEventListener('click', () => openUserProfile(posterId));
     } catch (e) {
-      $('#posterBox').innerHTML = '<h3>POSTED BY</h3><p><strong>' + esc(posterNameOf(item)) + '</strong></p><p class="dim">Profile could not be loaded.</p>';
+      $('#posterBox').innerHTML = '<h3>' + esc(t('postedBy')) + '</h3><p><strong>' + esc(posterNameOf(item)) + '</strong></p><p class="dim">' + esc(t('profileLoadFail')) + '</p>';
     }
   } else {
-    $('#posterBox').innerHTML = '<h3>POSTED BY</h3><p><strong>' + esc(posterNameOf(item)) + '</strong></p>';
+    $('#posterBox').innerHTML = '<h3>' + esc(t('postedBy')) + '</h3><p><strong>' + esc(posterNameOf(item)) + '</strong></p>';
   }
 
   // Action buttons depend on who is looking.
@@ -1082,112 +2289,112 @@ async function openDetail(type, item) {
   if (isMine) {
     // Owner: "Manage your post" — edit, delete, change status.
     const h = document.createElement('h3');
-    h.textContent = 'MANAGE YOUR POST';
+    h.textContent = t('managePost');
     actions.before(h);
-    addBtn('EDIT', 'btn-outline', () => openPostForm(type, item));
-    addBtn('DELETE', 'btn-danger', () => deleteListing(type, item.id));
+    addBtn(t('editBtn'), 'btn-outline', () => openPostForm(type, item));
+    addBtn(t('deleteBtn'), 'btn-danger', () => deleteListing(type, item.id));
     const sel = document.createElement('select');
     sel.setAttribute('aria-label', 'Change listing status');
     ['available', 'reserved', 'taken'].forEach(s => {
       const o = document.createElement('option');
-      o.value = s; o.textContent = s.charAt(0).toUpperCase() + s.slice(1) + (s === 'taken' ? ' (hidden from feed)' : '');
+      o.value = s; o.textContent = s === 'taken' ? t('statusTakenHidden') : statusLabel(s);
       if (s === status) o.selected = true;
       sel.appendChild(o);
     });
     actions.appendChild(sel);
-    addBtn('UPDATE STATUS', 'btn-primary', async () => {
+    addBtn(t('updateStatus'), 'btn-primary', async () => {
       try {
         const path = type === 'job' ? '/api/jobs/' + item.id + '/status' : '/api/houses/' + item.id + '/status';
         await api(path, { method: 'PATCH', body: { status: sel.value } });
-        toast('Status updated to ' + sel.value + '.');
+        toast(t('statusUpdated', { s: statusLabel(sel.value) }));
         await loadFeed();
         openDetail(type, Object.assign({}, item, { status: sel.value }));
-      } catch (e) { toast('Could not update status: ' + e.message); }
+      } catch (e) { toast(t('statusFail') + e.message); }
     });
   } else if (state.user) {
-    addBtn(saved ? '★ SAVED' : '☆ SAVE', 'btn-outline', () => toggleSave(type, item.id).then(() => openDetail(type, item)));
+    addBtn(saved ? t('savedBtn') : t('saveBtn'), 'btn-outline', () => toggleSave(type, item.id).then(() => openDetail(type, item)));
     // Apply — seeker only, with a message box (prototype: textarea + Send).
     if (isJob && state.user.role === 'seeker') {
       $('#applyBox').innerHTML =
-        '<h3>APPLY FOR THIS JOB</h3>' +
+        '<h3>' + esc(t('applyTitle')) + '</h3>' +
         '<form id="applyForm" class="form">' +
-        '<label>YOUR MESSAGE TO THE EMPLOYER <textarea id="applyMessage" rows="3" placeholder="Tell the employer a little about yourself…"></textarea></label>' +
-        '<button class="btn btn-primary" type="submit">SEND APPLICATION</button>' +
+        '<label>' + esc(t('applyMsgLabel')) + ' <textarea id="applyMessage" rows="3" placeholder="' + esc(t('applyPh')) + '"></textarea></label>' +
+        '<button class="btn btn-primary" type="submit">' + esc(t('sendApplication')) + '</button>' +
         '<p class="form-msg" id="applyMsg"></p></form>';
       $('#applyForm').addEventListener('submit', async (ev) => {
         ev.preventDefault();
         try {
           await applyToJob(item.id, $('#applyMessage').value);
-          $('#applyMsg').textContent = 'Application sent! The employer will see it under their Home tab.';
+          $('#applyMsg').textContent = t('appSent');
           $('#applyMsg').className = 'form-msg ok';
           await loadApplications();
         } catch (e) {
-          $('#applyMsg').textContent = 'Could not apply: ' + e.message;
+          $('#applyMsg').textContent = t('applyFail') + e.message;
           $('#applyMsg').className = 'form-msg error';
         }
       });
     }
     // Message the poster — textarea + Send, straight from the listing.
     $('#messageBox').innerHTML =
-      '<h3>MESSAGE ' + esc((posterNameOf(item) || 'THE POSTER').toUpperCase()) + '</h3>' +
+      '<h3>' + esc(t('messageTitle', { NAME: (posterNameOf(item) || 'THE POSTER').toUpperCase() })) + '</h3>' +
       '<form id="detailMsgForm" class="form">' +
-      '<label>YOUR MESSAGE <textarea id="detailMsgBody" rows="3" required placeholder="Hello, I am interested in your ' + (isJob ? 'job' : 'house') + ': ' + esc(item.title || '') + '."></textarea></label>' +
-      '<button class="btn btn-primary" type="submit">SEND MESSAGE</button>' +
+      '<label>' + esc(t('yourMessage')) + ' <textarea id="detailMsgBody" rows="3" required placeholder="' + esc(t(isJob ? 'msgPhJob' : 'msgPhHouse', { title: item.title || '' })) + '"></textarea></label>' +
+      '<button class="btn btn-primary" type="submit">' + esc(t('sendMessage')) + '</button>' +
       '<p class="form-msg" id="detailMsg"></p></form>';
     $('#detailMsgForm').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const pid = posterIdOf(item);
-      if (!pid) { $('#detailMsg').textContent = 'Could not find the poster to message.'; return; }
+      if (!pid) { $('#detailMsg').textContent = t('msgNoPoster'); return; }
       try {
         await api('/api/messages', {
           method: 'POST',
           body: { receiverId: pid, listingType: type, listingId: item.id, body: $('#detailMsgBody').value.trim() },
         });
-        $('#detailMsg').textContent = 'Message sent — find the conversation under Messages.';
+        $('#detailMsg').textContent = t('msgSent');
         $('#detailMsg').className = 'form-msg ok';
         $('#detailMsgBody').value = '';
         await loadMessages();
       } catch (e) {
-        $('#detailMsg').textContent = 'Could not send: ' + e.message;
+        $('#detailMsg').textContent = t('msgFail') + e.message;
         $('#detailMsg').className = 'form-msg error';
       }
     });
     // Test payment (MTN / Orange Money) — intent only, no real money moves.
     const payBox = document.createElement('div');
     payBox.innerHTML =
-      '<h3>PAY / RESERVE — TEST <span class="helper-tag">MTN / ORANGE MONEY · TEST FLOW</span></h3>' +
-      '<p class="dim">This only records a payment intent. No real money moves until a real merchant account is connected — agree the amount with the poster in Messages first.</p>' +
+      '<h3>' + esc(t('payTitle')) + ' <span class="helper-tag">MTN / ORANGE MONEY · TEST FLOW</span></h3>' +
+      '<p class="dim">' + esc(t('payLead')) + '</p>' +
       '<form id="payForm" class="form">' +
-      '<label>AMOUNT (FCFA) <input type="number" id="payAmount" min="1" required value="' + esc(isJob ? (item.pay_amount || '') : (item.price_amount || '')) + '"></label>' +
-      '<label>METHOD <select id="payMethod"><option value="MTN">MTN Mobile Money</option><option value="Orange">Orange Money</option></select></label>' +
-      '<label>YOUR MTN / ORANGE NUMBER <input type="tel" id="payPhone" placeholder="e.g. 6XX XXX XXX"></label>' +
-      '<button class="btn btn-primary" type="submit">START TEST PAYMENT</button>' +
+      '<label>' + esc(t('payAmount')) + ' <input type="number" id="payAmount" min="1" required value="' + esc(isJob ? (item.pay_amount || '') : (item.price_amount || '')) + '"></label>' +
+      '<label>' + esc(t('payMethod')) + ' <select id="payMethod"><option value="MTN">MTN Mobile Money</option><option value="Orange">Orange Money</option></select></label>' +
+      '<label>' + esc(t('payPhone')) + ' <input type="tel" id="payPhone" placeholder="e.g. 6XX XXX XXX"></label>' +
+      '<button class="btn btn-primary" type="submit">' + esc(t('startTestPayment')) + '</button>' +
       '<p class="form-msg" id="payMsg"></p></form>';
     actions.after(payBox);
     payBox.querySelector('#payForm').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       try {
         await api('/api/payments', { method: 'POST', body: { listingType: type, listingId: item.id, amount: Number(payBox.querySelector('#payAmount').value), method: payBox.querySelector('#payMethod').value, phone: payBox.querySelector('#payPhone').value } });
-        payBox.querySelector('#payMsg').textContent = 'Test payment recorded (pending). The poster was notified and a message was added to your chat. No real money moved.';
+        payBox.querySelector('#payMsg').textContent = t('payRecorded');
         payBox.querySelector('#payMsg').className = 'form-msg ok';
         await loadPayments();
       } catch (e) {
-        payBox.querySelector('#payMsg').textContent = 'Could not start payment: ' + e.message;
+        payBox.querySelector('#payMsg').textContent = t('payFail') + e.message;
         payBox.querySelector('#payMsg').className = 'form-msg error';
       }
     });
     // Report this listing for the owner admin.
-    addBtn('🚩 REPORT THIS LISTING', 'btn-outline', async () => {
-      const reason = window.prompt('What is wrong with this listing? (scam, wrong information, offensive…)');
+    addBtn(t('report'), 'btn-outline', async () => {
+      const reason = window.prompt(t('reportPrompt'));
       if (!reason) return;
       try {
         await api('/api/reports', { method: 'POST', body: { targetType: 'listing', targetId: item.id, reason } });
-        toast('Reported — the founder will review it.');
-      } catch (e) { toast('Could not report: ' + e.message); }
+        toast(t('reported'));
+      } catch (e) { toast(t('reportFail') + e.message); }
     });
     // Share on WhatsApp — sends the title, pay/rent and place with a link
     // back to HomeWork237 (opens WhatsApp; nothing is posted automatically).
-    addBtn('💬 SHARE ON WHATSAPP', 'btn-outline', () => {
+    addBtn(t('shareWhatsApp'), 'btn-outline', () => {
       const text = (item.title || 'A listing') + ' — ' + (isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount)) + ' — ' + [item.location, item.city].filter(Boolean).join(', ') + '. See it on HomeWork237: ' + window.location.origin + '/';
       window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
     });
@@ -1197,12 +2404,12 @@ async function openDetail(type, item) {
         String(a.job_id || a.jobId || a.listing_id) === String(item.id));
       if (mine) {
         $('#rateBox').innerHTML =
-          '<h3>RATE THIS EMPLOYER</h3>' +
-          '<p class="dim">You applied to this job — leave a rating for the employer.</p>' +
+          '<h3>' + esc(t('rateEmployer')) + '</h3>' +
+          '<p class="dim">' + esc(t('rateEmployerLead')) + '</p>' +
           '<form id="rateForm" class="form">' +
-          '<label>STARS (1–5) <select name="stars"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>' +
-          '<label>COMMENT <textarea name="comment" rows="2"></textarea></label>' +
-          '<button class="btn btn-primary" type="submit">SEND RATING</button>' +
+          '<label>' + esc(t('stars')) + ' <select name="stars"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>' +
+          '<label>' + esc(t('comment')) + ' <textarea name="comment" rows="2"></textarea></label>' +
+          '<button class="btn btn-primary" type="submit">' + esc(t('sendRating')) + '</button>' +
           '<p class="form-msg" id="rateMsg"></p></form>';
         $('#rateForm').addEventListener('submit', async (ev) => {
           ev.preventDefault();
@@ -1216,30 +2423,30 @@ async function openDetail(type, item) {
                 comment: formValue(f, 'comment'),
               },
             });
-            $('#rateMsg').textContent = 'Thank you — your rating was sent.';
+            $('#rateMsg').textContent = t('ratingThanks');
             $('#rateMsg').className = 'form-msg ok';
           } catch (e) {
-            $('#rateMsg').textContent = 'Could not send rating: ' + e.message;
+            $('#rateMsg').textContent = t('ratingFail') + e.message;
             $('#rateMsg').className = 'form-msg error';
           }
         });
       }
     }
   } else {
-    addBtn('LOG IN TO APPLY / MESSAGE', 'btn-primary', () => openAuth('login'));
+    addBtn(t('loginToApply'), 'btn-primary', () => openAuth('login'));
   }
 }
 
 /** DELETE /api/listings/:type/:id — always asks first. */
 async function deleteListing(type, id) {
-  if (!window.confirm('Delete this post? This cannot be undone.')) return;
+  if (!window.confirm(t('deleteConfirm'))) return;
   try {
     await api('/api/listings/' + type + '/' + encodeURIComponent(id), { method: 'DELETE' });
-    toast('Post deleted.');
+    toast(t('postDeleted'));
     showView('app');
     await loadFeed();
   } catch (e) {
-    toast('Could not delete: ' + e.message);
+    toast(t('deleteFail') + e.message);
   }
 }
 
@@ -1248,7 +2455,7 @@ async function applyToJob(jobId, message) {
   const res = await api('/api/jobs/' + encodeURIComponent(jobId) + '/apply', {
     method: 'POST', body: { message: message || '' },
   });
-  toast('Application sent! The employer will see it under their Home tab.');
+  toast(t('appSent'));
   await loadApplications();
   return res;
 }
@@ -1259,13 +2466,13 @@ function openPostForm(kind, existing) {
   const isJob = kind === 'job';
   $('#postKind').value = kind;
   $('#postEditId').value = existing ? existing.id : '';
-  $('#postFormTitle').textContent = existing
-    ? 'EDIT ' + (isJob ? 'JOB' : 'HOUSE')
-    : 'POST A ' + (isJob ? 'JOB' : 'HOUSE');
+  $('#postFormTitle').textContent = t(existing
+    ? (isJob ? 'editJobT' : 'editHouseT')
+    : (isJob ? 'postJobT' : 'postHouseT'));
   $('#jobFields').classList.toggle('hidden', !isJob);
   $('#houseFields').classList.toggle('hidden', isJob);
   $('#statusField').classList.toggle('hidden', !existing);
-  $('#postSubmitBtn').textContent = existing ? 'SAVE CHANGES' : 'PUBLISH LISTING';
+  $('#postSubmitBtn').textContent = t(existing ? 'saveChanges' : 'publish');
   $('#postMsg').textContent = '';
 
   // Fill the form when editing; clear it when posting fresh.
@@ -1349,26 +2556,26 @@ function renderSeekerApplicationsHome() {
   wrap.classList.toggle('hidden', !isSeeker);
   if (!isSeeker) return;
   const mine = state.applications.filter(a => String(a.seeker_id || a.seekerId) === String(state.user.id));
-  if (!mine.length) { list.innerHTML = '<div class="empty-state"><p><strong>NO APPLICATIONS YET</strong></p><p>Apply to a job and it will show here, with its status.</p></div>'; return; }
+  if (!mine.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('myAppsEmpty')) + '</strong></p><p>' + esc(t('myAppsEmptySub')) + '</p></div>'; return; }
   list.innerHTML = '';
   mine.forEach(a => {
     const row = document.createElement('div');
     row.className = 'app-row';
     row.innerHTML =
       '<strong>' + esc(a.job_title || a.jobTitle || ('Job #' + esc(a.job_id || a.jobId || ''))) + '</strong>' +
-      ' <span class="badge badge-' + esc((a.status || 'pending').toLowerCase()) + '">' + esc(a.status || 'pending') + '</span>' +
-      '<p class="dim">APPLIED' + (a.status === 'accepted' ? ' → ✓ ACCEPTED — message the employer to agree on the start.' : a.status === 'rejected' ? ' → ✕ NOT ACCEPTED THIS TIME' : ' → WAITING FOR THE EMPLOYER') + '</p>' +
+      ' <span class="badge badge-' + esc((a.status || 'pending').toLowerCase()) + '">' + esc(statusLabel(a.status || 'pending')) + '</span>' +
+      '<p class="dim">' + esc(t('applied')) + (a.status === 'accepted' ? esc(t('acceptedNote')) : a.status === 'rejected' ? esc(t('rejectedNote')) : esc(t('waitingNote'))) + '</p>' +
       '<p class="dim">' + esc(a.message || '') + '</p>' +
       '<div class="row-actions"></div>';
     const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'btn btn-danger'; btn.textContent = 'WITHDRAW APPLICATION';
+    btn.type = 'button'; btn.className = 'btn btn-danger'; btn.textContent = t('withdraw');
     btn.addEventListener('click', async () => {
-      if (!window.confirm('Withdraw this application?')) return;
+      if (!window.confirm(t('withdrawConfirm'))) return;
       try {
         await api('/api/applications/' + encodeURIComponent(a.id), { method: 'DELETE' }); // DELETE /api/applications/:id
-        toast('Application withdrawn.');
+        toast(t('withdrawn'));
         await loadApplications();
-      } catch (e) { toast('Could not withdraw: ' + e.message); }
+      } catch (e) { toast(t('withdrawFail') + e.message); }
     });
     row.querySelector('.row-actions').appendChild(btn);
     list.appendChild(row);
@@ -1385,7 +2592,7 @@ function renderEmployerApplications() {
   const isEmployer = state.user && state.user.role === 'employer';
   if (!isEmployer) { list.innerHTML = ''; return; }
   const received = state.applications.filter(a => String(a.employer_id) === String(state.user.id));
-  if (!received.length) { list.innerHTML = '<div class="empty-state"><p><strong>NO APPLICATIONS RECEIVED YET</strong></p><p>When a seeker applies to one of your jobs, their application shows here.</p></div>'; return; }
+  if (!received.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('appsEmpty')) + '</strong></p><p>' + esc(t('appsEmptySub')) + '</p></div>'; return; }
   list.innerHTML = '';
   received.forEach(a => {
     const row = document.createElement('div');
@@ -1394,9 +2601,9 @@ function renderEmployerApplications() {
     row.innerHTML =
       '<div class="poster-row">' + avatarHtml(a.seeker_name, a.seeker_avatar_url, 'avatar-md') +
       '<div><strong>' + esc(a.seeker_name || a.applicant_name || 'Applicant') + '</strong>' +
-      ' <span class="badge badge-' + esc((a.status || 'pending').toLowerCase()) + '">' + esc(a.status || 'pending') + '</span>' +
+      ' <span class="badge badge-' + esc((a.status || 'pending').toLowerCase()) + '">' + esc(statusLabel(a.status || 'pending')) + '</span>' +
       '<p class="dim">' + esc(a.job_title || '') + ' · ' + esc(a.seeker_city || '') +
-      (a.seeker_has_id_card ? ' · <span class="id-badge">🪪 ID VERIFIED</span>' : '') +
+      (a.seeker_has_id_card ? ' · <span class="id-badge">' + esc(t('verifiedId')) + '</span>' : '') +
       (avg ? ' · <span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5' : '') + '</p>' +
       (a.seeker_bio ? '<p>' + esc(a.seeker_bio) + '</p>' : '') +
       '<p>' + esc(a.message || '') + '</p></div></div>' +
@@ -1409,31 +2616,31 @@ function renderEmployerApplications() {
       actions.appendChild(b);
     };
     if (a.status === 'pending') {
-      mkBtn('ACCEPT', 'btn-primary', async () => {
+      mkBtn(t('acceptBtn'), 'btn-primary', async () => {
         try {
           await api('/api/applications/' + encodeURIComponent(a.id) + '/status', { method: 'PATCH', body: { status: 'accepted' } });
-          toast('Application accepted.');
+          toast(t('appAccepted'));
           await loadApplications();
-        } catch (e) { toast('Could not update: ' + e.message); }
+        } catch (e) { toast(t('appUpdateFail') + e.message); }
       });
-      mkBtn('REJECT', 'btn-outline', async () => {
+      mkBtn(t('rejectBtn'), 'btn-outline', async () => {
         try {
           await api('/api/applications/' + encodeURIComponent(a.id) + '/status', { method: 'PATCH', body: { status: 'rejected' } });
-          toast('Application rejected.');
+          toast(t('appRejected'));
           await loadApplications();
-        } catch (e) { toast('Could not update: ' + e.message); }
+        } catch (e) { toast(t('appUpdateFail') + e.message); }
       });
     }
-    mkBtn('MESSAGE', 'btn-outline', () => openThread(a.seeker_id, a.seeker_name, a.seeker_avatar_url));
-    mkBtn('VIEW FULL PROFILE', 'btn-outline', () => openUserProfile(a.seeker_id));
+    mkBtn(t('reelMessage'), 'btn-outline', () => openThread(a.seeker_id, a.seeker_name, a.seeker_avatar_url));
+    mkBtn(t('viewProfile'), 'btn-outline', () => openUserProfile(a.seeker_id));
     // Rating form once accepted — the employer rates the worker.
     if (a.status === 'accepted') {
       const form = document.createElement('form');
       form.className = 'form rate-inline';
       form.innerHTML =
-        '<label> RATE THIS WORKER (1–5) <select name="stars"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>' +
-        '<label>COMMENT <input type="text" name="comment"></label>' +
-        '<button class="btn btn-primary" type="submit">SEND RATING</button>' +
+        '<label> ' + t('rateWorker') + ' <select name="stars"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>' +
+        '<label>' + t('comment') + ' <input type="text" name="comment"></label>' +
+        '<button class="btn btn-primary" type="submit">' + t('sendRating') + '</button>' +
         '<p class="form-msg"></p>';
       form.addEventListener('submit', async (ev) => {
         ev.preventDefault();
@@ -1443,10 +2650,10 @@ function renderEmployerApplications() {
             method: 'POST',
             body: { applicationId: a.id, stars: Number(formValue(form, 'stars')), comment: formValue(form, 'comment') },
           });
-          msgEl.textContent = 'Thank you — your rating was sent.';
+          msgEl.textContent = t('ratingThanks');
           msgEl.className = 'form-msg ok';
         } catch (e) {
-          msgEl.textContent = 'Could not send rating: ' + e.message;
+          msgEl.textContent = t('ratingFail') + e.message;
           msgEl.className = 'form-msg error';
         }
       });
@@ -1475,17 +2682,17 @@ function profileHeaderHtml(p, opts) {
     avatarHtml(p.name, p.avatar_url, 'avatar-lg') +
     '<div><h3>' + esc((p.name || '').toUpperCase()) + '</h3>' +
     '<p>' + esc((p.role || 'seeker').toUpperCase()) + ' · ' + esc(p.city || 'Douala') +
-    (memberSince ? ' · MEMBER SINCE ' + esc(memberSince) : '') + '</p>' +
+    (memberSince ? ' · ' + esc(t('memberSince', { date: memberSince })) : '') + '</p>' +
     '<div class="profile-stats">' +
-      '<span><strong>' + esc(posts) + '</strong> POSTS</span>' +
-      '<span><strong>' + (avg ? avg.toFixed(1) + ' ★' : '—') + '</strong> RATING</span>' +
-      '<span><strong>' + esc(reviews) + '</strong> REVIEWS</span>' +
+      '<span><strong>' + esc(posts) + '</strong> ' + esc(t('posts')) + '</span>' +
+      '<span><strong>' + (avg ? avg.toFixed(1) + ' ★' : '—') + '</strong> ' + esc(t('rating')) + '</span>' +
+      '<span><strong>' + esc(reviews) + '</strong> ' + esc(t('reviews')) + '</span>' +
     '</div>' +
     (o.showContact ? '<p>✉️ ' + esc(p.email || '') + (p.phone ? '<br>📞 ' + esc(p.phone) : '') + '</p>' : '') +
-    (p.has_id_card ? '<p><span class="id-badge">✓ VERIFIED ID</span> <span class="dim">ID number provided — not checked against a government register.</span></p>' : '<p class="dim">ID card not yet verified.</p>') +
-    ((p.rating_count === 0) ? '<p class="caution">⚠️ NEW ACCOUNT — NO REVIEWS YET. Meet in person and check their work before paying anything.</p>' : '') +
+    (p.has_id_card ? '<p><span class="id-badge">' + esc(t('verifiedId')) + '</span> <span class="dim">' + esc(t('idBadgeNote')) + '</span></p>' : '<p class="dim">' + esc(t('idNotVerified')) + '</p>') +
+    ((p.rating_count === 0) ? '<p class="caution">' + esc(t('newAccountWarn')) + '</p>' : '') +
     (skills.length ? '<p class="skills">' + skills.map(s => '<span class="skill-chip">' + esc(s) + '</span>').join(' ') + '</p>' : '') +
-    (p.bio ? '<p>' + esc(p.bio) + '</p>' : '<p class="dim">No bio yet — add one below.</p>') +
+    (p.bio ? '<p>' + esc(p.bio) + '</p>' : '<p class="dim">' + esc(t('noBio')) + '</p>') +
     '</div></div>';
 }
 
@@ -1493,14 +2700,14 @@ function profileHeaderHtml(p, opts) {
     grid of posts. Tap a tile to open the listing. */
 function profileGridHtml(listings) {
   const items = Array.isArray(listings) ? listings : [];
-  if (!items.length) return '<p class="dim">No listings yet.</p>';
-  return '<h3>THEIR LISTINGS</h3><div class="profile-grid">' + items.map(it => {
+  if (!items.length) return '<p class="dim">' + esc(t('noListings')) + '</p>';
+  return '<h3>' + esc(t('theirListings')) + '</h3><div class="profile-grid">' + items.map(it => {
     const photo = it.photo_url || '';
     const amount = it.type === 'house' ? it.price_amount : it.pay_amount;
     const period = it.type === 'house' ? it.price_period : it.pay_period;
     return '<button type="button" class="profile-grid-item" data-type="' + esc(it.type || 'job') + '" data-id="' + esc(it.id) + '">' +
       (photo ? '<img src="' + esc(photo) + '" alt="" loading="lazy">' : '<span class="profile-grid-initial">' + esc((it.title || '?')[0].toUpperCase()) + '</span>') +
-      '<span class="profile-grid-info"><strong>' + esc(it.title || '') + '</strong><span>' + esc(fcfa(amount)) + (period ? ' / ' + esc(period) : '') + ' · ' + esc(it.status || '') + '</span></span>' +
+      '<span class="profile-grid-info"><strong>' + esc(it.title || '') + '</strong><span>' + esc(fcfa(amount)) + (period ? ' / ' + esc(period) : '') + ' · ' + esc(it.status ? statusLabel(it.status) : '') + '</span></span>' +
       '</button>';
   }).join('') + '</div>';
 }
@@ -1512,12 +2719,12 @@ function ratingsHtml(profile) {
     : (ratings.length ? ratings.reduce((s, r) => s + Number(r.stars || r.rating || 0), 0) / ratings.length : null);
   const count = profile.rating_count != null ? profile.rating_count : ratings.length;
   let html = avg
-    ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5 from ' + count + ' review(s)</p>'
-    : '<p class="dim">No ratings yet — ratings appear here after a job or a tenancy.</p>';
+    ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5 ' + t('reviewsSuffix', { n: count }) + '</p>'
+    : '<p class="dim">' + esc(t('noRatingsYet')) + '</p>';
   html += ratings.slice(0, 5).map(r =>
     '<div class="review"><span class="rating-stars">' + '★'.repeat(Number(r.stars || r.rating || 0)) + '</span> ' +
     (r.job_title ? '<strong>' + esc(r.job_title) + '</strong> — ' : '') + esc(r.comment || '') +
-    '<br><span class="dim">Rated by ' + esc(r.rater_name || r.raterName || 'someone') + '</span></div>'
+    '<br><span class="dim">' + esc(t('ratedBy', { name: r.rater_name || r.raterName || 'someone' })) + '</span></div>'
   ).join('');
   return html;
 }
@@ -1533,7 +2740,7 @@ async function loadProfileTab() {
   const idNumEl = $('#pfIdNumber');
   if (idNumEl) idNumEl.value = '';
   const idFile = $('#idOnFile');
-  if (idFile) idFile.textContent = state.user.id_card_last4 ? 'ID on file ••••' + state.user.id_card_last4 + ' — enter a new number only to change it.' : '';
+  if (idFile) idFile.textContent = state.user.id_card_last4 ? t('idOnFile', { last4: state.user.id_card_last4 }) : '';
   $('#avatarPreviewWrap').innerHTML = avatarHtml(state.user.name, state.user.avatar_url, 'avatar-lg');
   renderFeedSavedOnly();
   // My full profile incl. ratings/reviews — GET /api/profile/:id.
@@ -1551,14 +2758,14 @@ async function loadProfileTab() {
       created_at: profile.created_at || p.created_at || state.user.created_at,
     });
     card.innerHTML = profileHeaderHtml(full, { showContact: true }) +
-      '<p class="dim">Your phone number is private and never shown to other users.</p>' +
+      '<p class="dim">' + esc(t('phonePrivate')) + '</p>' +
       profileGridHtml(profile.listings);
     wireProfileGrid(card, full);
     $('#profileRatings').innerHTML = ratingsHtml(profile);
   } catch (e) {
     card.innerHTML = profileHeaderHtml(state.user, { showContact: true }) +
-      '<p class="dim">Could not load ratings: ' + esc(e.message) + '</p>';
-    $('#profileRatings').innerHTML = '<p class="dim">Could not load ratings.</p>';
+      '<p class="dim">' + esc(t('ratingsLoadFail')) + esc(e.message) + '</p>';
+    $('#profileRatings').innerHTML = '<p class="dim">' + esc(t('ratingsFail')) + '</p>';
   }
 }
 
@@ -1568,7 +2775,7 @@ async function openUserProfile(userId, returnTo) {
   userProfileReturn = returnTo || (state.currentListing ? 'detail' : 'app');
   const card = $('#userProfileCard');
   const ratingsEl = $('#userProfileRatings');
-  card.innerHTML = '<p class="dim">Loading profile…</p>';
+  card.innerHTML = '<p class="dim">' + esc(t('loadingProfile')) + '</p>';
   ratingsEl.innerHTML = '';
   showView('userprofile');
   try {
@@ -1576,9 +2783,9 @@ async function openUserProfile(userId, returnTo) {
     card.innerHTML = profileHeaderHtml(profile, { showContact: false }) +
       profileGridHtml(profile.listings);
     wireProfileGrid(card, profile);
-    ratingsEl.innerHTML = '<h3>RATINGS &amp; REVIEWS</h3>' + ratingsHtml(profile);
+    ratingsEl.innerHTML = '<h3>' + esc(t('ratingsReviews')) + '</h3>' + ratingsHtml(profile);
   } catch (e) {
-    card.innerHTML = '<p class="dim">Could not load this profile: ' + esc(e.message) + '</p>';
+    card.innerHTML = '<p class="dim">' + esc(t('profileLoadFail2')) + esc(e.message) + '</p>';
   }
 }
 
@@ -1607,7 +2814,7 @@ async function loadNotifications() {
   badge.classList.toggle('hidden', !state.unreadNotif);
   const list = $('#notifList');
   if (!list) return;
-  if (!state.notifications.length) { list.innerHTML = '<div class="empty-state"><p><strong>NO NOTIFICATIONS YET</strong></p><p>New messages, applications and listings in your city will show here.</p></div>'; return; }
+  if (!state.notifications.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('noNotifs')) + '</strong></p><p>' + esc(t('noNotifsSub')) + '</p></div>'; return; }
   list.innerHTML = '';
   state.notifications.slice(0, 20).forEach(n => {
     const row = document.createElement('div');
@@ -1627,25 +2834,25 @@ async function loadPayments() {
   try { state.payments = itemsOf(await api('/api/payments')); } catch (e) { state.payments = []; }
   const list = $('#paymentsList');
   if (!list) return;
-  if (!state.payments.length) { list.innerHTML = '<p class="dim">No payments yet. Start one from a job or house — it is a test flow, no real money moves.</p>'; return; }
+  if (!state.payments.length) { list.innerHTML = '<p class="dim">' + esc(t('noPayments')) + '</p>'; return; }
   list.innerHTML = '';
   state.payments.forEach(pay => {
     const row = document.createElement('div');
     row.className = 'pay-row';
     const isPayer = String(pay.payer_id) === String(state.user.id);
     row.innerHTML = '<strong>' + esc(pay.job_title || pay.house_title || (pay.listing_type + ' payment')) + '</strong> ' +
-      '<span class="badge badge-' + esc(pay.status) + '">' + esc(pay.status) + '</span>' +
+      '<span class="badge badge-' + esc(pay.status) + '">' + esc(statusLabel(pay.status)) + '</span>' +
       '<p class="dim">' + esc(pay.method) + ' Money · ' + esc(Number(pay.amount).toLocaleString('en-US')) + ' FCFA · ' + (isPayer ? 'you paid ' + esc(pay.payee_name || '') : esc(pay.payer_name || '') + ' paid you') + ' · ' + esc(timeAgo(pay.created_at)) + '</p>' +
-      '<p class="dim">TEST — no real money has moved.</p><div class="row-actions"></div>';
+      '<p class="dim">' + esc(t('testNoMoney')) + '</p><div class="row-actions"></div>';
     const acts = row.querySelector('.row-actions');
     if (pay.status === 'pending' && !isPayer) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = 'CONFIRM RECEIVED';
-      b.addEventListener('click', async () => { try { await api('/api/payments/' + encodeURIComponent(pay.id), { method: 'PATCH', body: { status: 'confirmed' } }); toast('Payment confirmed.'); await loadPayments(); } catch (e) { toast('Could not confirm: ' + e.message); } });
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = t('confirmReceived');
+      b.addEventListener('click', async () => { try { await api('/api/payments/' + encodeURIComponent(pay.id), { method: 'PATCH', body: { status: 'confirmed' } }); toast(t('paymentConfirmed')); await loadPayments(); } catch (e) { toast(t('paymentConfirmFail') + e.message); } });
       acts.appendChild(b);
     }
     if (pay.status === 'pending') {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-outline'; b.textContent = 'CANCEL';
-      b.addEventListener('click', async () => { try { await api('/api/payments/' + encodeURIComponent(pay.id), { method: 'PATCH', body: { status: 'cancelled' } }); toast('Payment cancelled.'); await loadPayments(); } catch (e) { toast('Could not cancel: ' + e.message); } });
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-outline'; b.textContent = t('cancel');
+      b.addEventListener('click', async () => { try { await api('/api/payments/' + encodeURIComponent(pay.id), { method: 'PATCH', body: { status: 'cancelled' } }); toast(t('paymentCancelled')); await loadPayments(); } catch (e) { toast(t('paymentCancelFail') + e.message); } });
       acts.appendChild(b);
     }
     list.appendChild(row);
@@ -1663,12 +2870,12 @@ async function loadSavedSearches() {
   state.savedSearches.forEach(sv => {
     const row = document.createElement('div');
     row.className = 'saved-search-row';
-    row.innerHTML = '<strong>' + esc(sv.query || sv.city || 'Search') + '</strong>' +
-      '<span class="dim"> · ' + esc(sv.city || 'any city') + (sv.max_price ? ' · up to ' + esc(Number(sv.max_price).toLocaleString('en-US')) + ' FCFA' : '') + ' · ' + esc(sv.match_count || 0) + ' matching now</span> ';
-    const run = document.createElement('button'); run.type = 'button'; run.className = 'btn btn-outline'; run.textContent = 'RUN';
+    row.innerHTML = '<strong>' + esc(sv.query || sv.city || t('searchWord')) + '</strong>' +
+      '<span class="dim"> · ' + esc(sv.city || t('anyCity')) + (sv.max_price ? ' · ' + esc(t('upTo')) + ' ' + esc(Number(sv.max_price).toLocaleString('en-US')) + ' FCFA' : '') + ' · ' + esc(sv.match_count || 0) + ' ' + esc(t('matchNow')) + '</span> ';
+    const run = document.createElement('button'); run.type = 'button'; run.className = 'btn btn-outline'; run.textContent = t('runBtn');
     run.addEventListener('click', () => { state.feedQuery = sv.query || ''; const inp = $('#searchInput'); if (inp) inp.value = state.feedQuery; loadFeed(); window.scrollTo({ top: 0 }); });
-    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = 'DELETE';
-    del.addEventListener('click', async () => { try { await api('/api/saved-searches/' + encodeURIComponent(sv.id), { method: 'DELETE' }); await loadSavedSearches(); } catch (e) { toast('Could not delete: ' + e.message); } });
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-danger'; del.textContent = t('deleteBtn');
+    del.addEventListener('click', async () => { try { await api('/api/saved-searches/' + encodeURIComponent(sv.id), { method: 'DELETE' }); await loadSavedSearches(); } catch (e) { toast(t('deleteFail') + e.message); } });
     row.appendChild(run); row.appendChild(del);
     list.appendChild(row);
   });
@@ -1682,14 +2889,14 @@ function renderMapView() {
   // Map view = listings grouped by the place already stored on each
   // listing (city / quarter). No GPS coordinates are stored or invented.
   const all = [...state.jobs.map(j => ({ ...j, _t: 'job' })), ...state.houses.map(h => ({ ...h, _t: 'house' }))];
-  if (!all.length) { box.innerHTML = '<div class="empty-state"><p><strong>NO LISTINGS ON THE MAP YET</strong></p><p>Places appear here as jobs and houses are posted.</p></div>'; return; }
+  if (!all.length) { box.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('mapEmpty')) + '</strong></p><p>' + esc(t('mapEmptySub')) + '</p></div>'; return; }
   const groups = {};
   all.forEach(it => { const k = [it.location, it.city].filter(Boolean).join(', ') || 'Douala'; (groups[k] = groups[k] || []).push(it); });
-  box.innerHTML = '<h3>PLACES <span class="helper-tag">GROUPED BY PLACE — NO GPS STORED</span></h3>';
+  box.innerHTML = '<h3>' + esc(t('mapGrouped')) + ' <span class="helper-tag">' + esc(t('mapTag')) + '</span></h3>';
   Object.keys(groups).sort().forEach(k => {
     const g = document.createElement('button');
     g.type = 'button'; g.className = 'map-group';
-    g.innerHTML = '<strong>' + esc(k) + '</strong> <span class="dim">' + groups[k].length + ' listing(s): ' + esc(groups[k].map(x => x.title).slice(0, 3).join(' · ')) + '</span>';
+    g.innerHTML = '<strong>' + esc(k) + '</strong> <span class="dim">' + groups[k].length + esc(t('listingsSuffix')) + esc(groups[k].map(x => x.title).slice(0, 3).join(' · ')) + '</span>';
     g.addEventListener('click', () => { state.feedQuery = k.split(',')[0]; const inp = $('#searchInput'); if (inp) inp.value = state.feedQuery; loadFeed(); });
     box.appendChild(g);
   });
@@ -1706,11 +2913,11 @@ async function loadConversations() {
   try {
     state.messages = itemsOf(await api('/api/messages')); // GET /api/messages
   } catch (e) {
-    list.innerHTML = '<p class="dim">Could not load messages: ' + esc(e.message) + '</p>';
+    list.innerHTML = '<p class="dim">' + esc(t('convosLoadFail')) + esc(e.message) + '</p>';
     return;
   }
   if (!state.messages.length) {
-    list.innerHTML = '<div class="empty-state"><p><strong>NO CONVERSATIONS YET</strong></p><p>Open any job or house and tap Message to start one.</p></div>';
+    list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p><p>' + esc(t('noConvosSub')) + '</p></div>';
     return;
   }
   // Group by the other person, newest message last per partner.
@@ -1763,8 +2970,8 @@ async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified
   const qr = $('#quickReplies');
   if (qr) {
     const templates = state.user && state.user.role === 'seeker'
-      ? ['Hello, is this still available?', 'When can we meet in person?', 'What is the pay / rent, please?']
-      : ['Thanks for your message.', 'Can you come tomorrow morning?', 'Please share your ID card and experience.'];
+      ? [t('qrSeeker1'), t('qrSeeker2'), t('qrSeeker3')]
+      : [t('qrOther1'), t('qrOther2'), t('qrOther3')];
     qr.innerHTML = '';
     templates.forEach(t => {
       const b = document.createElement('button');
@@ -1787,7 +2994,7 @@ async function loadMessages() {
   try {
     state.messages = itemsOf(await api('/api/messages')); // GET /api/messages
   } catch (e) {
-    box.innerHTML = '<p class="dim">Could not load messages: ' + esc(e.message) + '</p>';
+    box.innerHTML = '<p class="dim">' + esc(t('msgLoadFail')) + esc(e.message) + '</p>';
     return;
   }
   const partnerId = state.threadPartner && state.threadPartner.id;
@@ -1795,7 +3002,7 @@ async function loadMessages() {
     ? state.messages.filter(m => String(m.sender_id || m.senderId) === String(partnerId) || String(m.receiver_id || m.receiverId) === String(partnerId))
     : state.messages;
   if (!thread.length) {
-    box.innerHTML = '<div class="empty-state"><p><strong>NO MESSAGES YET</strong></p><p>Write the first message below.</p></div>';
+    box.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('noMessages')) + '</strong></p><p>' + esc(t('noMessagesSub')) + '</p></div>';
     return;
   }
   box.innerHTML = '';
@@ -1804,19 +3011,19 @@ async function loadMessages() {
     const bubble = document.createElement('div');
     bubble.className = 'bubble' + (mine ? ' mine' : '');
     // WhatsApp-style ticks on my own messages: ✓ sent, ✓✓ seen.
-    const ticks = mine ? (m.read_at ? '<span class="tick tick-read">✓✓ Seen</span>' : '<span class="tick">✓ Sent</span>') : '';
+    const ticks = mine ? (m.read_at ? '<span class="tick tick-read">' + esc(t('seen')) + '</span>' : '<span class="tick">' + esc(t('sent')) + '</span>') : '';
     bubble.innerHTML =
       (m.audio_url ? '<audio controls preload="none" src="' + esc(m.audio_url) + '" style="max-width:100%"></audio>' : '<p>' + esc(m.body || m.message || '') + '</p>') +
       '<p class="bubble-time">' + esc(timeAgo(m.created_at || m.createdAt)) + ' ' + ticks + '</p>' +
-      (mine ? '<button type="button" class="bubble-delete">Delete</button>' : '');
+      (mine ? '<button type="button" class="bubble-delete">' + esc(t('deleteMsg')) + '</button>' : '');
     if (mine) {
       bubble.querySelector('.bubble-delete').addEventListener('click', async () => {
-        if (!window.confirm('Delete this message? This cannot be undone.')) return;
+        if (!window.confirm(t('deleteMsgConfirm'))) return;
         try {
           await api('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' });
-          toast('Message deleted.');
+          toast(t('msgDeleted'));
           await loadMessages();
-        } catch (e) { toast('Could not delete: ' + e.message); }
+        } catch (e) { toast(t('msgDeleteFail') + e.message); }
       });
     }
     box.appendChild(bubble);
@@ -1837,15 +3044,15 @@ async function loadMessages() {
 /* ---------- owner admin ---------- */
 
 async function loadAdmin() {
-  if (!isOwner()) { showView('app'); toast('Admin is for the owner only.'); return; }
+  if (!isOwner()) { showView('app'); toast(t('adminOnly')); return; }
   const msg = $('#adminMsg');
-  msg.textContent = 'Loading overview…';
+  msg.textContent = t('adminLoading');
   try {
     state.adminData = await api('/api/admin/overview'); // GET /api/admin/overview
     msg.textContent = '';
     renderAdminTables();
   } catch (e) {
-    msg.textContent = 'Could not load admin overview: ' + e.message;
+    msg.textContent = t('adminLoadFail') + e.message;
     msg.className = 'form-msg error';
   }
 }
@@ -1867,13 +3074,13 @@ function renderAdminTables() {
   sections.forEach(([title, rows]) => {
     const list = Array.isArray(rows) ? rows : [];
     const box = document.createElement('div');
-    const keys = list.length ? Object.keys(list[0]).slice(0, 5) : ['(empty)'];
+    const keys = list.length ? Object.keys(list[0]).slice(0, 5) : [t('empty')];
     box.innerHTML = '<h3>' + esc(title) + ' (' + list.length + ')</h3>' +
       '<div class="admin-table-wrap"><table class="admin"><thead><tr>' +
-      keys.map(k => '<th>' + esc(k) + '</th>').join('') + '<th>ACTION</th></tr></thead>' +
+      keys.map(k => '<th>' + esc(k) + '</th>').join('') + '<th>' + esc(t('action')) + '</th></tr></thead>' +
       '<tbody>' + list.map(r =>
         '<tr>' + keys.map(k => '<td>' + esc(typeof r[k] === 'object' ? JSON.stringify(r[k]) : r[k]) + '</td>').join('') +
-        '<td><button type="button" class="btn btn-danger admin-del" data-section="' + esc(title) + '" data-id="' + esc(r.id) + '">DELETE</button></td></tr>'
+        '<td><button type="button" class="btn btn-danger admin-del" data-section="' + esc(title) + '" data-id="' + esc(r.id) + '">' + esc(t('deleteBtn')) + '</button></td></tr>'
       ).join('') + '</tbody></table></div>';
     wrap.appendChild(box);
   });
@@ -1886,11 +3093,11 @@ function renderAdminTables() {
   // email sender is configured yet. The raw token is only ever shown here.
   const resets = Array.isArray(d.reset_requests) ? d.reset_requests : [];
   const rbox = document.createElement('div');
-  rbox.innerHTML = '<h3>PASSWORD RESET REQUESTS (' + resets.length + ')</h3>' +
-    '<p class="dim">Someone asked for a password reset. Create a link and send it to them (e.g. on WhatsApp). Links work once and expire after 1 hour.</p>' +
-    (resets.length ? '<div class="admin-table-wrap"><table class="admin"><thead><tr><th>NAME</th><th>EMAIL</th><th>REQUESTED</th><th>EXPIRES</th><th>ACTION</th></tr></thead><tbody>' +
-      resets.map(r => '<tr><td>' + esc(r.name || '') + '</td><td>' + esc(r.email || '') + '</td><td>' + esc(timeAgo(r.created_at)) + '</td><td>' + esc(timeAgo(r.expires_at)) + '</td><td><button type="button" class="btn btn-outline admin-reset-link" data-user="' + esc(r.user_id) + '" data-email="' + esc(r.email || '') + '">CREATE RESET LINK</button></td></tr>').join('') +
-      '</tbody></table></div>' : '<p class="dim">No pending reset requests.</p>') +
+  rbox.innerHTML = '<h3>' + esc(t('resetRequests', { n: resets.length })) + '</h3>' +
+    '<p class="dim">' + esc(t('resetLead')) + '</p>' +
+    (resets.length ? '<div class="admin-table-wrap"><table class="admin"><thead><tr><th>NAME</th><th>EMAIL</th><th>REQUESTED</th><th>EXPIRES</th><th>' + esc(t('action')) + '</th></tr></thead><tbody>' +
+      resets.map(r => '<tr><td>' + esc(r.name || '') + '</td><td>' + esc(r.email || '') + '</td><td>' + esc(timeAgo(r.created_at)) + '</td><td>' + esc(timeAgo(r.expires_at)) + '</td><td><button type="button" class="btn btn-outline admin-reset-link" data-user="' + esc(r.user_id) + '" data-email="' + esc(r.email || '') + '">' + esc(t('createResetLink')) + '</button></td></tr>').join('') +
+      '</tbody></table></div>' : '<p class="dim">' + esc(t('noResets')) + '</p>') +
     '<p class="form-msg" id="adminResetMsg" role="status"></p>';
   wrap.appendChild(rbox);
   $$('.admin-reset-link', rbox).forEach(btn => {
@@ -1899,11 +3106,11 @@ function renderAdminTables() {
       try {
         const data = await api('/api/admin/reset-link', { method: 'POST', body: { userId: btn.dataset.user } });
         const full = window.location.origin + data.resetLink;
-        msg.textContent = 'Reset link for ' + data.email + ' (valid 1 hour, one use): ' + full + ' — copy it and send it to them.';
+        msg.textContent = t('resetLinkMsg', { email: data.email, link: full });
         msg.className = 'form-msg ok';
         if (navigator.clipboard) { try { await navigator.clipboard.writeText(full); } catch (_) {} }
       } catch (e) {
-        msg.textContent = 'Could not create a reset link: ' + e.message;
+        msg.textContent = t('resetLinkFail') + e.message;
         msg.className = 'form-msg error';
       }
     });
@@ -1917,7 +3124,7 @@ function renderAdminTables() {
  * those are reported honestly instead of faked.
  */
 async function adminDelete(section, id) {
-  if (!window.confirm('Delete this ' + section.toLowerCase().slice(0, -1) + '? This cannot be undone.')) return;
+  if (!window.confirm(t('deleteConfirmAdmin', { x: section.toLowerCase().slice(0, -1) }))) return;
   try {
     if (section === 'JOBS') await api('/api/listings/job/' + encodeURIComponent(id), { method: 'DELETE' });
     else if (section === 'HOUSES') await api('/api/listings/house/' + encodeURIComponent(id), { method: 'DELETE' });
@@ -1925,21 +3132,21 @@ async function adminDelete(section, id) {
     else if (section === 'MESSAGES') await api('/api/messages/' + encodeURIComponent(id), { method: 'DELETE' });
     else if (section === 'CONTACT MESSAGES') await api('/api/contact/' + encodeURIComponent(id), { method: 'DELETE' });
     else {
-      toast('No delete endpoint for ' + section.toLowerCase() + ' in the API yet — nothing was deleted.');
+      toast(t('adminNoDelete', { x: section.toLowerCase() }));
       return;
     }
-    toast('Deleted.');
+    toast(t('adminDeleted'));
     await loadAdmin();
     await loadFeed();
   } catch (e) {
-    toast('Could not delete: ' + e.message);
+    toast(t('adminDeleteFail') + e.message);
   }
 }
 
 /** Download the admin overview client-side as CSV or JSON. */
 function downloadAdmin(format) {
   const d = state.adminData;
-  if (!d) { toast('Load the admin overview first.'); return; }
+  if (!d) { toast(t('adminLoadFirst')); return; }
   let blob, filename;
   if (format === 'json') {
     blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
@@ -1968,7 +3175,7 @@ function downloadAdmin(format) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(a.href);
-  toast('Downloaded ' + filename + '.');
+  toast(t('downloaded', { file: filename }));
 }
 
 /* ---------- navigation (data-nav buttons/links) ---------- */
@@ -2071,7 +3278,14 @@ function initResponsive() {
 
 function init() {
   applyTheme(localStorage.getItem('hw237_theme') || 'light');
+  applyI18n(); // language first, so the first paint is already translated
   initResponsive(); // mobile menu, press states, button ripple
+
+  // Language pickers: the top-bar select (landing + auth) and the three
+  // buttons in Menu / Settings. Both call the same setLanguage().
+  const langTop = $('#langSelectTop');
+  if (langTop) langTop.addEventListener('change', () => setLanguage(langTop.value));
+  $$('[data-lang-btn]').forEach(b => b.addEventListener('click', () => setLanguage(b.dataset.langBtn)));
 
   // Theme toggles (top bar + menu).
   $('#themeToggleTop').addEventListener('click', toggleTheme);
@@ -2090,13 +3304,13 @@ function init() {
   $('#loginForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const msg = $('#loginMsg');
-    msg.textContent = 'Logging in…'; msg.className = 'form-msg';
+    msg.textContent = t('loggingIn'); msg.className = 'form-msg';
     try {
       const data = await api('/api/auth/login', {
         method: 'POST',
         body: { email: formValue(ev.target, 'email'), password: formValue(ev.target, 'password') },
       });
-      await afterAuth(data, 'Welcome back!');
+      await afterAuth(data, t('welcomeBack'));
       showView('app'); showTab('home'); loadFeed(); loadApplications();
     } catch (e) {
       msg.textContent = e.message; msg.className = 'form-msg error';
@@ -2107,7 +3321,7 @@ function init() {
   $('#registerForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const msg = $('#registerMsg');
-    msg.textContent = 'Creating your account…'; msg.className = 'form-msg';
+    msg.textContent = t('creatingAccount'); msg.className = 'form-msg';
     // Open the dashboard tab NOW, on the submit click, so the browser
     // does not block it as a popup — the API call comes after.
     let dashTab = null;
@@ -2124,23 +3338,24 @@ function init() {
           phone: formValue(f, 'phone'),
           city: formValue(f, 'city'),
           idCardNumber: formValue(f, 'idCardNumber'),
+          language: currentLang,
         },
       });
-      await afterAuth(data, 'Account created — welcome to HomeWork237!');
+      await afterAuth(data, t('accountCreated'));
       if (dashTab && !dashTab.closed) {
         // Dashboard lives in the new tab; this tab stays on the landing page.
         try { dashTab.location.href = '/?dashboard=1'; } catch (_) { /* same-origin, should not fail */ }
         showView('landing'); loadStats(); loadLandingPreview();
-        toast('Your dashboard opened in a new tab — this page stays here.');
+        toast(t('dashNewTab'));
       } else {
         // Browser blocked the new tab: fall back to the old same-tab flow.
-        $('#roleWelcome').textContent = 'WELCOME, ' + (state.user.name || '').toUpperCase() + '!';
+        $('#roleWelcome').textContent = t('welcomeTitle').replace(/!$/, '') + ', ' + (state.user.name || '').toUpperCase() + '!';
         showView('role'); // role choice: Find Work or Find a Home first
-        if (dashTab === null) toast('Your browser blocked the new tab, so your dashboard opened here instead.');
+        if (dashTab === null) toast(t('newTabBlocked'));
       }
     } catch (e) {
       if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) { /* ignore */ } }
-      msg.textContent = e.message; msg.className = 'form-msg error';
+      msg.textContent = translateServerError(e.message); msg.className = 'form-msg error';
     }
   });
 
@@ -2211,7 +3426,7 @@ function init() {
     if (savedNear && Number.isFinite(savedNear.lat) && Number.isFinite(savedNear.lng)) {
       state.nearLoc = savedNear; state.nearOn = true;
       const nb = $('#nearMeBtn');
-      nb.classList.add('active'); nb.textContent = '📍 NEAR ME ✓';
+      nb.classList.add('active'); updateNearMeBtn();
     }
   } catch (_) {}
   // Post form: "use my current location" fills city/quarter from the
@@ -2219,8 +3434,8 @@ function init() {
   // the listing; exact coordinates are never shown to other users.
   $('#useMyLocationBtn').addEventListener('click', async () => {
     const msg = $('#postMsg');
-    if (!navigator.geolocation) { msg.textContent = 'Your browser does not support location — please type your quarter and city.'; msg.className = 'form-msg error'; return; }
-    msg.textContent = 'Finding your place…'; msg.className = 'form-msg';
+    if (!navigator.geolocation) { msg.textContent = t('locNoSupport'); msg.className = 'form-msg error'; return; }
+    msg.textContent = t('locFinding'); msg.className = 'form-msg';
     navigator.geolocation.getCurrentPosition(async (pos) => {
       const lat = pos.coords.latitude, lng = pos.coords.longitude;
       $('#postLat').value = String(lat); $('#postLng').value = String(lng);
@@ -2235,14 +3450,14 @@ function init() {
         const city = a.city || a.town || a.municipality || a.county || '';
         if (quarter) $('#postLocation').value = quarter;
         if (city) $('#postCity').value = city;
-        msg.textContent = (quarter || city) ? 'Location filled in — check it and change it if it is wrong.' : 'Location saved, but I could not find your quarter — please type it.';
+        msg.textContent = (quarter || city) ? t('locFilled') : t('locNoQuarter');
         msg.className = 'form-msg ok';
       } catch (_) {
-        msg.textContent = 'Location saved, but I could not find your quarter name — please type it.';
+        msg.textContent = t('locSavedNoName');
         msg.className = 'form-msg ok';
       }
     }, () => {
-      msg.textContent = 'Location not shared — please type your quarter and city.';
+      msg.textContent = t('locDeclined');
       msg.className = 'form-msg error';
     }, { timeout: 10000 });
   });
@@ -2271,16 +3486,17 @@ function init() {
       const data = await api('/api/profile', { method: 'PATCH', isForm: true, body: fd });
       state.user = data.user || data || state.user;
       updateAuthUI();
-      msg.textContent = 'Profile saved.'; msg.className = 'form-msg ok';
+      msg.textContent = t('profileSaved'); msg.className = 'form-msg ok';
       $('#avatarInput').value = '';
       $('#removeAvatar').checked = false;
       loadProfileTab();
     } catch (e) {
       // Photo-service failures say so in plain words (the server key may
-      // be wrong in Render) — never a silent failure.
-      msg.textContent = /photo upload failed/i.test(e.message)
-        ? 'Could not save: the photo could not be uploaded — the photo service on the server is not set up correctly. Try again later, or save without a new photo.'
-        : 'Could not save: ' + e.message;
+      // be wrong in Render) — never a silent failure, never a raw error.
+      const friendly = translateServerError(e.message);
+      msg.textContent = /photo could not be (saved|read)|photo upload failed|photo service/i.test(e.message)
+        ? t('photoFail')
+        : (friendly !== e.message ? friendly : t('profileSaveFail') + e.message);
       msg.className = 'form-msg error';
     }
   });
@@ -2290,7 +3506,16 @@ function init() {
     const file = ev.target.files[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    $('#avatarPreviewWrap').innerHTML = '<img class="avatar avatar-lg" src="' + url + '" alt="New profile photo preview">';
+    $('#avatarPreviewWrap').innerHTML = '<img class="avatar avatar-lg" src="' + url + '" alt="' + esc(t('photoPreviewAlt')) + '">';
+  });
+
+  // Listing photo preview as soon as a picture is picked (new post or
+  // replacing the photo on edit) — same idea as the profile preview.
+  $('#postPhoto').addEventListener('change', (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    $('#photoPreviewWrap').classList.remove('hidden');
+    $('#photoPreview').src = URL.createObjectURL(file);
   });
 
   // Messages thread: back to the conversation list, and reply composer.
@@ -2300,7 +3525,7 @@ function init() {
     const msg = $('#threadMsg');
     const input = $('#threadInput');
     const partner = state.threadPartner;
-    if (!partner) { msg.textContent = 'Pick a conversation first.'; return; }
+    if (!partner) { msg.textContent = t('pickConvo'); return; }
     if (!input.value.trim()) return;
     try {
       await api('/api/messages', { method: 'POST', body: { receiverId: partner.id, body: input.value.trim() } });
@@ -2308,7 +3533,7 @@ function init() {
       msg.textContent = '';
       await loadMessages();
     } catch (e) {
-      msg.textContent = 'Could not send: ' + e.message;
+      msg.textContent = t('msgSendFail') + e.message;
       msg.className = 'form-msg error';
     }
   });
@@ -2322,8 +3547,8 @@ function init() {
       voiceRecorder.stop();
       return;
     }
-    if (!state.threadPartner) { vmsg.textContent = 'Pick a conversation first.'; return; }
-    if (!window.MediaRecorder) { vmsg.textContent = 'Voice notes are not supported in this browser.'; return; }
+    if (!state.threadPartner) { vmsg.textContent = t('pickConvo'); return; }
+    if (!window.MediaRecorder) { vmsg.textContent = t('voiceNotSupported'); return; }
     try {
       voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
       voiceChunks = [];
@@ -2333,47 +3558,53 @@ function init() {
         voiceBtn.textContent = '🎤';
         voiceStream.getTracks().forEach(t => t.stop());
         const blob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || 'audio/webm' });
-        if (!blob.size) { vmsg.textContent = 'Nothing was recorded — try again.'; return; }
-        vmsg.textContent = 'Sending voice note…';
+        if (!blob.size) { vmsg.textContent = t('voiceNothing'); return; }
+        vmsg.textContent = t('voiceSending');
         try {
           const fd = new FormData();
           fd.append('audio', blob, 'voice-note.webm');
           fd.append('receiverId', state.threadPartner.id);
           await api('/api/messages/voice', { method: 'POST', isForm: true, body: fd });
-          vmsg.textContent = 'Voice note sent.';
+          vmsg.textContent = t('voiceSent');
           await loadMessages();
-        } catch (e) { vmsg.textContent = 'Could not send voice note: ' + e.message; }
+        } catch (e) {
+          // A voice-note storage failure is a photo-service failure too —
+          // plain words, never the raw server error.
+          vmsg.textContent = /voice note could not be saved|voice note upload failed/i.test(e.message)
+            ? t('voiceStorageFail')
+            : t('voiceFail') + e.message;
+        }
       };
       voiceRecorder.start();
       voiceBtn.textContent = '⏹ STOP';
-      vmsg.textContent = 'Recording… tap STOP when done.';
-    } catch (e) { vmsg.textContent = 'Could not start recording: microphone permission is needed.'; }
+      vmsg.textContent = t('voiceRecording');
+    } catch (e) { vmsg.textContent = t('voiceMicFail'); }
   });
 
   // Notifications bell -> Menu tab (notifications live there).
   const bell = $('#notifBell');
   if (bell) bell.addEventListener('click', () => { showTab('menu'); loadNotifications(); });
   const markAll = $('#markAllReadBtn');
-  if (markAll) markAll.addEventListener('click', async () => { try { await api('/api/notifications/read-all', { method: 'POST' }); await loadNotifications(); } catch (e) { toast('Could not mark read: ' + e.message); } });
+  if (markAll) markAll.addEventListener('click', async () => { try { await api('/api/notifications/read-all', { method: 'POST' }); await loadNotifications(); } catch (e) { toast(t('notifReadFail') + e.message); } });
 
   // Save this search (seeker Home).
   const saveSearchBtn = $('#saveSearchBtn');
   if (saveSearchBtn) saveSearchBtn.addEventListener('click', async () => {
     const q = ($('#searchInput') || {}).value ? $('#searchInput').value.trim() : '';
     const city = state.user && state.user.city ? state.user.city : 'Douala';
-    const maxPrice = window.prompt('Maximum price in FCFA (leave empty for no limit):');
+    const maxPrice = window.prompt(t('maxPricePrompt'));
     try {
       await api('/api/saved-searches', { method: 'POST', body: { query: q || null, city, maxPrice: maxPrice ? Number(maxPrice) : null, listingType: state.feedFilter === 'house' ? 'house' : 'job' } });
-      toast('Search saved — matching new listings will show under it.');
+      toast(t('searchSaved'));
       await loadSavedSearches();
-    } catch (e) { toast('Could not save search: ' + e.message); }
+    } catch (e) { toast(t('searchSaveFail') + e.message); }
   });
 
   // Map view: listings grouped by place (no GPS stored or invented).
   const mapBtn = $('#mapToggleBtn');
   if (mapBtn) mapBtn.addEventListener('click', () => {
     state.mapMode = !state.mapMode;
-    mapBtn.textContent = state.mapMode ? '✕ CLOSE MAP' : '🗺 MAP VIEW';
+    updateMapBtn();
     renderMapView();
   });
 
@@ -2392,7 +3623,7 @@ function init() {
     const msg = $('#postMsg');
     const kind = $('#postKind').value;
     const editId = $('#postEditId').value;
-    msg.textContent = editId ? 'Saving changes…' : 'Publishing…';
+    msg.textContent = editId ? t('saving') : t('publishing');
     msg.className = 'form-msg';
     try {
       const fd = buildListingFormData(kind);
@@ -2400,17 +3631,22 @@ function init() {
         await api('/api/' + (kind === 'job' ? 'jobs' : 'houses') + '/' + encodeURIComponent(editId), {
           method: 'PATCH', isForm: true, body: fd,
         });
-        toast('Listing updated.');
+        toast(t('updated'));
       } else {
         await api('/api/' + (kind === 'job' ? 'jobs' : 'houses'), {
           method: 'POST', isForm: true, body: fd,
         });
-        toast('Listing published! It is now live in the feed.');
+        toast(t('published'));
       }
       showView('app'); showTab('home');
       await loadFeed();
     } catch (e) {
-      msg.textContent = 'Could not save: ' + e.message; msg.className = 'form-msg error';
+      // Photo failures already arrive in plain words from the server —
+      // show them as-is, never a raw server error.
+      msg.textContent = /photo could not be (saved|read)|photo upload failed|too big|only image files/i.test(e.message)
+        ? e.message
+        : t('postSaveFail') + e.message;
+      msg.className = 'form-msg error';
     }
   });
 
@@ -2427,10 +3663,10 @@ function init() {
           message: formValue(ev.target, 'message'),
         },
       });
-      msg.textContent = 'Thank you — your message was sent.'; msg.className = 'form-msg ok';
+      msg.textContent = t('contactThanks'); msg.className = 'form-msg ok';
       ev.target.reset();
     } catch (e) {
-      msg.textContent = 'Could not send: ' + e.message; msg.className = 'form-msg error';
+      msg.textContent = t('contactFail') + e.message; msg.className = 'form-msg error';
     }
   });
 
@@ -2457,7 +3693,7 @@ function init() {
       // landlords go straight to their dashboard home.
       if (new URLSearchParams(window.location.search).get('dashboard') === '1') {
         if (state.user.role === 'seeker') {
-          $('#roleWelcome').textContent = 'WELCOME, ' + (state.user.name || '').toUpperCase() + '!';
+          $('#roleWelcome').textContent = t('welcomeTitle').replace(/!$/, '') + ', ' + (state.user.name || '').toUpperCase() + '!';
           showView('role');
         } else {
           showView('app'); showTab('home'); loadFeed(); loadApplications();
@@ -2491,27 +3727,27 @@ function init() {
   $('#forgotForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const msg = $('#forgotMsg');
-    msg.textContent = 'Sending…'; msg.className = 'form-msg';
+    msg.textContent = t('sending'); msg.className = 'form-msg';
     try {
       const data = await api('/api/auth/forgot-password', { method: 'POST', body: { email: $('#forgotEmail').value.trim() } });
       msg.textContent = data.message || 'If an account exists for that email, a reset link has been sent.';
       msg.className = 'form-msg ok';
     } catch (e) {
-      msg.textContent = 'Could not send: ' + e.message; msg.className = 'form-msg error';
+      msg.textContent = t('forgotSendFail') + e.message; msg.className = 'form-msg error';
     }
   });
   $('#resetForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const msg = $('#resetMsg');
     const p1 = $('#resetPassword').value, p2 = $('#resetPassword2').value;
-    if (p1 !== p2) { msg.textContent = 'The two new passwords do not match.'; msg.className = 'form-msg error'; return; }
-    msg.textContent = 'Setting your new password…'; msg.className = 'form-msg';
+    if (p1 !== p2) { msg.textContent = t('resetMismatch'); msg.className = 'form-msg error'; return; }
+    msg.textContent = t('settingPassword'); msg.className = 'form-msg';
     try {
       const data = await api('/api/auth/reset-password', { method: 'POST', body: { token: state.resetToken, password: p1 } });
-      msg.textContent = data.message || 'Your password has been changed.'; msg.className = 'form-msg ok';
-      setTimeout(() => { $('#resetForm').classList.add('hidden'); $('#loginForm').classList.remove('hidden'); setAuthTab('login'); showView('auth'); toast('Password changed — log in with your new password.'); }, 1200);
+      msg.textContent = data.message || t('passwordChanged'); msg.className = 'form-msg ok';
+      setTimeout(() => { $('#resetForm').classList.add('hidden'); $('#loginForm').classList.remove('hidden'); setAuthTab('login'); showView('auth'); toast(t('passwordChanged')); }, 1200);
     } catch (e) {
-      msg.textContent = 'Could not reset: ' + e.message; msg.className = 'form-msg error';
+      msg.textContent = t('resetFail') + e.message; msg.className = 'form-msg error';
     }
   });
   // ?reset=TOKEN — open the reset form straight away.

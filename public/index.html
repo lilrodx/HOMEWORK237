@@ -33,15 +33,20 @@
     </a>
     <button class="icon-btn nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="topnav" aria-label="Open menu">☰</button>
     <nav class="topnav" id="topnav" aria-label="Main navigation">
-      <a href="#" data-nav="landing">HOME</a>
-      <a href="#" data-nav="about">ABOUT</a>
-      <a href="#" data-nav="contact">CONTACT</a>
+      <a href="#" data-nav="landing" data-i18n="navHome">HOME</a>
+      <a href="#" data-nav="about" data-i18n="navAbout">ABOUT</a>
+      <a href="#" data-nav="contact" data-i18n="navContact">CONTACT</a>
     </nav>
     <div class="topbar-actions">
+      <select id="langSelectTop" class="lang-select" aria-label="Language">
+        <option value="en">English</option>
+        <option value="fr">Français</option>
+        <option value="pidgin">Pidgin</option>
+      </select>
       <button class="icon-btn" id="themeToggleTop" type="button" aria-label="Toggle light / dark theme">🌙</button>
       <span id="authButtons">
-        <button class="btn btn-ghost" type="button" data-nav="login">LOG IN</button>
-        <button class="btn btn-primary" type="button" data-nav="register">CREATE ACCOUNT</button>
+        <button class="btn btn-ghost" type="button" data-nav="login" data-i18n="login">LOG IN</button>
+        <button class="btn btn-primary" type="button" data-nav="register" data-i18n="createAccount">CREATE ACCOUNT</button>
       </span>
       <span id="userChip" class="user-chip hidden"></span>
       <span id="rolePill" class="role-pill hidden"></span>
@@ -55,14 +60,14 @@
     <section id="view-landing" class="view">
       <div class="hero reveal">
         <div class="hero-text">
-          <p class="eyebrow">DOUALA · YAOUNDÉ · ALL OF CAMEROON</p>
-          <h1>FIND WORK.<br>FIND A HOME.<br><span class="hero-accent">WITHOUT BEING CHEATED.</span></h1>
-          <p class="hero-sub">Young people in Cameroon struggle to find real jobs, and families searching for a house get scammed by agents who only want their money. HomeWork237 puts verified employers, real jobs, landlords and real houses in one place — with the price written clearly, before you pay anything.</p>
+          <p class="eyebrow" data-i18n="heroEyebrow">DOUALA · YAOUNDÉ · ALL OF CAMEROON</p>
+          <h1><span data-i18n="heroL1">FIND WORK.</span><br><span data-i18n="heroL2">FIND A HOME.</span><br><span class="hero-accent" data-i18n="heroL3">WITHOUT BEING CHEATED.</span></h1>
+          <p class="hero-sub" data-i18n="heroSub">Young people in Cameroon struggle to find real jobs, and families searching for a house get scammed by agents who only want their money. HomeWork237 puts verified employers, real jobs, landlords and real houses in one place — with the price written clearly, before you pay anything.</p>
           <div class="hero-cta">
-            <button class="btn btn-primary btn-lg" type="button" data-nav="register">💼 FIND WORK</button>
-            <button class="btn btn-outline btn-lg" type="button" data-nav="register">🏠 FIND A HOME</button>
+            <button class="btn btn-primary btn-lg" type="button" data-nav="register" data-i18n="heroCtaWork">💼 FIND WORK</button>
+            <button class="btn btn-outline btn-lg" type="button" data-nav="register" data-i18n="heroCtaHome">🏠 FIND A HOME</button>
           </div>
-          <p class="hero-trust"><span>✓ VERIFIED ID BADGES</span><span>📷 REAL PHOTOS</span><span>🛡 NO AGENT FEES UPFRONT</span></p>
+          <p class="hero-trust"><span data-i18n="heroTrust1">✓ VERIFIED ID BADGES</span><span data-i18n="heroTrust2">📷 REAL PHOTOS</span><span data-i18n="heroTrust3">🛡 NO AGENT FEES UPFRONT</span></p>
         </div>
         <div class="hero-art">
           <span class="float-bubble bubble-green" aria-hidden="true"></span>
@@ -75,23 +80,23 @@
 
       <!-- live stats from GET /api/stats -->
       <div class="stats reveal" id="statsRow" aria-live="polite">
-        <div class="stat"><strong id="statJobs">—</strong><span>JOBS OPEN</span></div>
-        <div class="stat"><strong id="statHouses">—</strong><span>HOUSES OPEN</span></div>
-        <div class="stat"><strong id="statUsers">—</strong><span>MEMBERS</span></div>
+        <div class="stat"><strong id="statJobs">—</strong><span data-i18n="statJobs">JOBS OPEN</span></div>
+        <div class="stat"><strong id="statHouses">—</strong><span data-i18n="statHouses">HOUSES OPEN</span></div>
+        <div class="stat"><strong id="statUsers">—</strong><span data-i18n="statUsers">MEMBERS</span></div>
       </div>
-      <p class="stats-note" id="statsNote">Live numbers from HomeWork237.</p>
+      <p class="stats-note" id="statsNote" data-i18n="statsNote">Live numbers from HomeWork237.</p>
 
       <!-- what are you looking for: photo cards -->
       <div class="section reveal">
-        <h2>WHAT ARE YOU LOOKING FOR?</h2>
+        <h2 data-i18n="lookingTitle">WHAT ARE YOU LOOKING FOR?</h2>
         <div class="choice-cards">
           <button type="button" class="choice-card" data-nav="register">
             <img src="/images/carpenter-workshop.jpg" alt="A carpenter's workshop — skilled work" loading="lazy" width="960" height="640">
-            <span class="choice-label"><strong>💼 FIND WORK</strong><span>Browse jobs near you — plumbers, drivers, cleaners, builders and more.</span></span>
+            <span class="choice-label"><strong data-i18n="heroCtaWork">💼 FIND WORK</strong><span data-i18n="choiceWorkSub">Browse jobs near you — plumbers, drivers, cleaners, builders and more.</span></span>
           </button>
           <button type="button" class="choice-card" data-nav="register">
             <img src="/images/real-estate-cameroon.jpg" alt="Real estate in Cameroon — a keyboard key with the Cameroon flag" loading="lazy" width="612" height="345">
-            <span class="choice-label"><strong>🏠 FIND A HOME</strong><span>Rooms, studios and houses with real photos and prices in FCFA.</span></span>
+            <span class="choice-label"><strong data-i18n="heroCtaHome">🏠 FIND A HOME</strong><span data-i18n="choiceHomeSub">Rooms, studios and houses with real photos and prices in FCFA.</span></span>
           </button>
         </div>
       </div>
@@ -99,33 +104,33 @@
       <!-- live feed preview: real listings from the site -->
       <div class="section reveal">
         <div class="feed-head">
-          <h2>FRESH ON HOMEWORK237</h2>
+          <h2 data-i18n="freshTitle">FRESH ON HOMEWORK237</h2>
           <div class="feed-tabs" role="tablist" aria-label="Listing type">
-            <button type="button" class="feed-tab active" data-landing-tab="jobs" role="tab" aria-selected="true">JOBS</button>
-            <button type="button" class="feed-tab" data-landing-tab="houses" role="tab" aria-selected="false">HOUSES</button>
+            <button type="button" class="feed-tab active" data-landing-tab="jobs" role="tab" aria-selected="true" data-i18n="tabJobs">JOBS</button>
+            <button type="button" class="feed-tab" data-landing-tab="houses" role="tab" aria-selected="false" data-i18n="tabHouses">HOUSES</button>
           </div>
         </div>
         <div id="landingPreview" class="feed"></div>
-        <p class="dim center" id="landingPreviewStatus">Loading live listings…</p>
+        <p class="dim center" id="landingPreviewStatus" data-i18n="landingLoading">Loading live listings…</p>
       </div>
 
       <!-- the problem we are solving / how HomeWork237 answers -->
       <div class="section reveal">
         <div class="problem-answer">
           <div class="problem-col">
-            <h2>THE PROBLEM WE ARE SOLVING</h2>
+            <h2 data-i18n="problemTitle">THE PROBLEM WE ARE SOLVING</h2>
             <ul class="pa-bullets">
-              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span>Youth leave school with skills but no trusted place to find paid work nearby.</li>
-              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span>House hunters pay “visiting fees” to agents for houses that do not exist, or are already taken.</li>
-              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span>Good employers and honest landlords have no simple way to reach people directly.</li>
+              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span><span data-i18n="problem1">Youth leave school with skills but no trusted place to find paid work nearby.</span></li>
+              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span><span data-i18n="problem2">House hunters pay “visiting fees” to agents for houses that do not exist, or are already taken.</span></li>
+              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span><span data-i18n="problem3">Good employers and honest landlords have no simple way to reach people directly.</span></li>
             </ul>
           </div>
           <div class="answer-panel">
-            <h2>HOW HOMEWORK237 ANSWERS</h2>
+            <h2 data-i18n="answerTitle">HOW HOMEWORK237 ANSWERS</h2>
             <ul class="pa-bullets">
-              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span>Every listing shows its real price and location, written by the employer or landlord themselves.</li>
-              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span>Listings move from Available → Reserved → Taken, so you never travel for something already gone.</li>
-              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span>You message the employer or landlord directly inside the app — no middleman taking your money.</li>
+              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span><span data-i18n="answer1">Every listing shows its real price and location, written by the employer or landlord themselves.</span></li>
+              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span><span data-i18n="answer2">Listings move from Available → Reserved → Taken, so you never travel for something already gone.</span></li>
+              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span><span data-i18n="answer3">You message the employer or landlord directly inside the app — no middleman taking your money.</span></li>
             </ul>
           </div>
         </div>
@@ -133,14 +138,14 @@
 
       <!-- Douala in real photos -->
       <div class="section reveal">
-        <h2>DOUALA, CAMEROON</h2>
-        <p class="section-lead">Real streets, real neighbourhoods, real people — this is where HomeWork237 starts.</p>
+        <h2 data-i18n="doualaTitle">DOUALA, CAMEROON</h2>
+        <p class="section-lead" data-i18n="doualaLead">Real streets, real neighbourhoods, real people — this is where HomeWork237 starts.</p>
         <div class="photo-strip">
-          <figure><img src="/images/cameroon-market.jpg" alt="A busy market in Cameroon" loading="lazy" width="612" height="407"><figcaption>MARKET DAY · CAMEROON</figcaption></figure>
-          <figure><img src="/images/apartment-building.jpg" alt="A modern apartment complex in Lagos, Nigeria" loading="lazy" width="1600" height="1200"><figcaption>APARTMENTS</figcaption></figure>
-          <figure><img src="/images/living-room.jpg" alt="A bright living room with African-style decor" loading="lazy" width="1600" height="1067"><figcaption>INSIDE · A HOME</figcaption></figure>
-          <figure><img src="/images/tailor-sewing.jpg" alt="A tailor sewing at his machine" loading="lazy" width="1024" height="697"><figcaption>SKILLED HANDS · TAILORING</figcaption></figure>
-          <figure><img src="/images/kampala-crafts.jpg" alt="Colourful African crafts at a market stall" loading="lazy" width="800" height="1066"><figcaption>CRAFTS · AFRICAN MARKET</figcaption></figure>
+          <figure><img src="/images/cameroon-market.jpg" alt="A busy market in Cameroon" loading="lazy" width="612" height="407"><figcaption data-i18n="capMarket">MARKET DAY · CAMEROON</figcaption></figure>
+          <figure><img src="/images/apartment-building.jpg" alt="A modern apartment complex in Lagos, Nigeria" loading="lazy" width="1600" height="1200"><figcaption data-i18n="capApartments">APARTMENTS</figcaption></figure>
+          <figure><img src="/images/living-room.jpg" alt="A bright living room with African-style decor" loading="lazy" width="1600" height="1067"><figcaption data-i18n="capInside">INSIDE · A HOME</figcaption></figure>
+          <figure><img src="/images/tailor-sewing.jpg" alt="A tailor sewing at his machine" loading="lazy" width="1024" height="697"><figcaption data-i18n="capTailor">SKILLED HANDS · TAILORING</figcaption></figure>
+          <figure><img src="/images/kampala-crafts.jpg" alt="Colourful African crafts at a market stall" loading="lazy" width="800" height="1066"><figcaption data-i18n="capCrafts">CRAFTS · AFRICAN MARKET</figcaption></figure>
         </div>
       </div>
 
@@ -148,51 +153,51 @@
       <div class="section reveal">
         <figure class="photo-banner">
           <img src="/images/builders-plans.jpg" alt="Two construction workers studying building plans on site" loading="lazy" width="1129" height="750">
-          <figcaption>REAL WORK · REAL HOMES — BUILT TOGETHER</figcaption>
+          <figcaption data-i18n="bannerCap">REAL WORK · REAL HOMES — BUILT TOGETHER</figcaption>
         </figure>
       </div>
 
       <!-- how it works -->
       <div class="section reveal">
-        <h2>HOW IT WORKS</h2>
+        <h2 data-i18n="howTitle">HOW IT WORKS</h2>
         <div class="how-cards">
-          <article class="card how-card"><span class="step-num" aria-hidden="true">1</span><h3>CREATE YOUR ACCOUNT</h3><p>Choose your path: looking for work or a home, hiring, or renting out a house. Your account is saved — log in any time and everything is still there.</p></article>
-          <article class="card how-card"><span class="step-num" aria-hidden="true">2</span><h3>POST OR SEARCH, WITH PHOTOS</h3><p>Employers post jobs and landlords list houses with real photos from their phone. Seekers search by town, price and type.</p></article>
-          <article class="card how-card"><span class="step-num" aria-hidden="true">3</span><h3>TALK DIRECTLY, THEN MEET</h3><p>Apply inside the app, message the other side, and watch the listing's status change so nobody wastes a trip.</p></article>
+          <article class="card how-card"><span class="step-num" aria-hidden="true">1</span><h3 data-i18n="step1T">CREATE YOUR ACCOUNT</h3><p data-i18n="step1X">Choose your path: looking for work or a home, hiring, or renting out a house. Your account is saved — log in any time and everything is still there.</p></article>
+          <article class="card how-card"><span class="step-num" aria-hidden="true">2</span><h3 data-i18n="step2T">POST OR SEARCH, WITH PHOTOS</h3><p data-i18n="step2X">Employers post jobs and landlords list houses with real photos from their phone. Seekers search by town, price and type.</p></article>
+          <article class="card how-card"><span class="step-num" aria-hidden="true">3</span><h3 data-i18n="step3T">TALK DIRECTLY, THEN MEET</h3><p data-i18n="step3X">Apply inside the app, message the other side, and watch the listing's status change so nobody wastes a trip.</p></article>
         </div>
-        <p class="center"><button class="btn btn-primary btn-lg" type="button" data-nav="register">CREATE YOUR FREE ACCOUNT</button></p>
+        <p class="center"><button class="btn btn-primary btn-lg" type="button" data-nav="register" data-i18n="createFree">CREATE YOUR FREE ACCOUNT</button></p>
       </div>
 
       <!-- founder story -->
       <div class="section founder founder--no-photo reveal" id="about">
         <div>
-          <p class="eyebrow">THE FOUNDER</p>
-          <h2>BUILT BY A STUDENT WHO LIVES THIS PROBLEM</h2>
-          <blockquote>“I'm Marc Rodney, a first-year software student at Saint Louis University Institute, and I built HomeWork237 so no young person gets cheated out of a job or a home.”</blockquote>
-          <p>Marc Rodney is a first-year software engineering student from Yaoundé, Cameroon. He has watched friends lose money to fake agents and miss work because opportunities travel by word of mouth. HomeWork237 is his answer, built step by step: a working website first, then a mobile app with a real team behind it.</p>
+          <p class="eyebrow" data-i18n="founderEyebrow">THE FOUNDER</p>
+          <h2 data-i18n="founderTitle">BUILT BY A STUDENT WHO LIVES THIS PROBLEM</h2>
+          <blockquote data-i18n="founderQuote">“I'm Marc Rodney, a first-year software student at Saint Louis University Institute, and I built HomeWork237 so no young person gets cheated out of a job or a home.”</blockquote>
+          <p data-i18n="founderText">Marc Rodney is a first-year software engineering student from Yaoundé, Cameroon. He has watched friends lose money to fake agents and miss work because opportunities travel by word of mouth. HomeWork237 is his answer, built step by step: a working website first, then a mobile app with a real team behind it.</p>
           <p class="chips"><span class="chip">MARC RODNEY</span> <span class="chip">SAINT LOUIS UNIVERSITY INSTITUTE</span> <span class="chip">YEAR ONE · SOFTWARE ENGINEERING</span></p>
         </div>
       </div>
 
       <!-- contact -->
       <div class="section reveal" id="contact">
-        <h2>CONTACT US</h2>
-        <p class="section-lead">Questions, partnerships, or sponsoring the project — write to us and your message is saved to the HomeWork237 team inbox.</p>
+        <h2 data-i18n="contactTitle">CONTACT US</h2>
+        <p class="section-lead" data-i18n="contactLead">Questions, partnerships, or sponsoring the project — write to us and your message is saved to the HomeWork237 team inbox.</p>
         <form id="contactForm" class="form narrow">
-          <label>YOUR NAME <input type="text" name="name" required autocomplete="name" placeholder="e.g. Acha Divine"></label>
-          <label>YOUR EMAIL <input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
-          <label>YOUR MESSAGE <textarea name="message" rows="4" required placeholder="How can we help?"></textarea></label>
-          <button class="btn btn-primary" type="submit">SEND MESSAGE</button>
+          <label><span data-i18n="contactName">YOUR NAME</span> <input type="text" name="name" required autocomplete="name" placeholder="e.g. Acha Divine"></label>
+          <label><span data-i18n="contactEmail">YOUR EMAIL</span> <input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
+          <label><span data-i18n="contactMessage">YOUR MESSAGE</span> <textarea name="message" rows="4" required placeholder="How can we help?" data-i18n-ph="contactMsgPh"></textarea></label>
+          <button class="btn btn-primary" type="submit" data-i18n="contactSend">SEND MESSAGE</button>
           <p class="form-msg" id="contactMsg" role="status"></p>
         </form>
-        <p class="section-lead">Built by Marc Rodney — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">see Marc Rodney&rsquo;s portfolio</a>.</p>
+        <p class="section-lead" data-i18n-html="contactPortfolio">Built by Marc Rodney — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">see Marc Rodney&rsquo;s portfolio</a>.</p>
       </div>
 
       <footer class="footer">
         <img src="logo.webp" alt="HomeWork237 logo" class="footer-logo">
-        <p><strong>HOMEWORK237</strong> — Find work · Find home · Cameroon. Built by Marc Rodney at Saint Louis University Institute.</p>
-        <p class="dim">Pilot city: Douala, Cameroon · Founded by Marc Rodney · Payments by MTN / Orange Money coming later.</p>
-        <p class="dim" id="healthLine">Checking server status…</p>
+        <p data-i18n-html="footerTag"><strong>HOMEWORK237</strong> — Find work · Find home · Cameroon. Built by Marc Rodney at Saint Louis University Institute.</p>
+        <p class="dim" data-i18n="footerPilot">Pilot city: Douala, Cameroon · Founded by Marc Rodney · Payments by MTN / Orange Money coming later.</p>
+        <p class="dim" id="healthLine" data-i18n="healthChecking">Checking server status…</p>
       </footer>
     </section>
 
@@ -201,52 +206,53 @@
       <div class="auth-wrap">
         <img src="logo.webp" alt="HomeWork237 logo" class="auth-logo">
         <div class="auth-tabs" role="tablist">
-          <button type="button" id="tabLogin" class="auth-tab active" data-auth-tab="login">LOG IN</button>
-          <button type="button" id="tabRegister" class="auth-tab" data-auth-tab="register">CREATE ACCOUNT</button>
+          <button type="button" id="tabLogin" class="auth-tab active" data-auth-tab="login" data-i18n="authLogin">LOG IN</button>
+          <button type="button" id="tabRegister" class="auth-tab" data-auth-tab="register" data-i18n="authRegister">CREATE ACCOUNT</button>
         </div>
 
         <form id="loginForm" class="form">
-          <label>EMAIL <input type="email" name="email" required autocomplete="email"></label>
-          <label>PASSWORD <input type="password" name="password" required autocomplete="current-password"></label>
-          <button class="btn btn-primary btn-block" type="submit">LOG IN</button>
+          <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" required autocomplete="email"></label>
+          <label><span data-i18n="password">PASSWORD</span> <input type="password" name="password" required autocomplete="current-password"></label>
+          <button class="btn btn-primary btn-block" type="submit" data-i18n="authLogin">LOG IN</button>
           <p class="form-msg" id="loginMsg" role="status"></p>
-          <p class="center"><button class="btn btn-ghost" type="button" id="forgotLink">Forgot password?</button></p>
+          <p class="center"><button class="btn btn-ghost" type="button" id="forgotLink" data-i18n="forgot">Forgot password?</button></p>
         </form>
 
         <form id="forgotForm" class="form hidden">
-          <h3>RESET YOUR PASSWORD</h3>
-          <p class="dim">Enter the email of your account. If an account exists, a reset link will be sent — and because no email sender is set up yet, ask the owner (Marc Rodney) for your reset link.</p>
-          <label>EMAIL <input type="email" id="forgotEmail" required autocomplete="email"></label>
-          <button class="btn btn-primary btn-block" type="submit">SEND RESET LINK</button>
+          <h3 data-i18n="resetTitle">RESET YOUR PASSWORD</h3>
+          <p class="dim" data-i18n="resetLead">Enter the email of your account. If an account exists, a reset link will be sent — and because no email sender is set up yet, ask the owner (Marc Rodney) for your reset link.</p>
+          <label><span data-i18n="email">EMAIL</span> <input type="email" id="forgotEmail" required autocomplete="email"></label>
+          <button class="btn btn-primary btn-block" type="submit" data-i18n="resetSend">SEND RESET LINK</button>
           <p class="form-msg" id="forgotMsg" role="status"></p>
-          <p class="center"><button class="btn btn-ghost" type="button" id="forgotBack">← BACK TO LOG IN</button></p>
+          <p class="center"><button class="btn btn-ghost" type="button" id="forgotBack" data-i18n="backLogin">← BACK TO LOG IN</button></p>
         </form>
 
         <form id="resetForm" class="form hidden">
-          <h3>CHOOSE A NEW PASSWORD</h3>
-          <p class="dim">Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.</p>
-          <label>NEW PASSWORD <input type="password" id="resetPassword" required minlength="6" autocomplete="new-password"></label>
-          <label>REPEAT NEW PASSWORD <input type="password" id="resetPassword2" required minlength="6" autocomplete="new-password"></label>
-          <button class="btn btn-primary btn-block" type="submit">SET NEW PASSWORD</button>
+          <h3 data-i18n="newPassTitle">CHOOSE A NEW PASSWORD</h3>
+          <p class="dim" data-i18n="newPassLead">Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.</p>
+          <label><span data-i18n="newPassword">NEW PASSWORD</span> <input type="password" id="resetPassword" required minlength="6" autocomplete="new-password"></label>
+          <label><span data-i18n="repeatPassword">REPEAT NEW PASSWORD</span> <input type="password" id="resetPassword2" required minlength="6" autocomplete="new-password"></label>
+          <button class="btn btn-primary btn-block" type="submit" data-i18n="setNewPassword">SET NEW PASSWORD</button>
           <p class="form-msg" id="resetMsg" role="status"></p>
         </form>
 
         <form id="registerForm" class="form hidden">
-          <label>FULL NAME <input type="text" name="name" required autocomplete="name"></label>
-          <label>EMAIL <input type="email" name="email" required autocomplete="email"></label>
-          <label>PASSWORD <input type="password" name="password" required minlength="6" autocomplete="new-password"></label>
-          <label>PHONE <input type="tel" name="phone" autocomplete="tel" placeholder="e.g. 6XX XXX XXX"></label>
-          <label>ID CARD NUMBER (OPTIONAL — FOR VERIFICATION) <input type="text" name="idCardNumber" autocomplete="off" placeholder="e.g. 123456789" minlength="6" maxlength="20"></label>
-          <p class="dim">Only used to give you a Verified ID badge. It is stored hashed, never shown in full to anyone, and never checked against a government register.</p>
-          <label>CITY <input type="text" name="city" value="Douala" autocomplete="address-level2"></label>
+          <label><span data-i18n="fullName">FULL NAME</span> <input type="text" name="name" required autocomplete="name"></label>
+          <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" required autocomplete="email"></label>
+          <label><span data-i18n="password">PASSWORD</span> <input type="password" name="password" required minlength="6" autocomplete="new-password"></label>
+          <label><span data-i18n="phone">PHONE</span> <input type="tel" name="phone" autocomplete="tel" placeholder="e.g. 6XX XXX XXX"></label>
+          <label><span data-i18n="idCardOptional">ID CARD NUMBER (OPTIONAL — FOR VERIFICATION)</span> <input type="text" name="idCardNumber" autocomplete="off" placeholder="e.g. 123456789" data-i18n-ph="idCardExample" minlength="6" maxlength="20"></label>
+          <p class="dim" data-i18n="idCardNote">Only used to give you a Verified ID badge. It is stored hashed, never shown in full to anyone, and never checked against a government register.</p>
+          <p class="dim" data-i18n="idCardHint">Accepted: 8, 9 or 10 digits, the 17-digit number on the back of the new card, or a region code + digits (e.g. CE123456789).</p>
+          <label><span data-i18n="city">CITY</span> <input type="text" name="city" value="Douala" autocomplete="address-level2"></label>
           <fieldset class="role-pick">
-            <legend>I AM A…</legend>
-            <label class="radio"><input type="radio" name="role" value="seeker" checked> SEEKER <span>looking for work / a home</span></label>
-            <label class="radio"><input type="radio" name="role" value="employer"> EMPLOYER <span>hiring people</span></label>
-            <label class="radio"><input type="radio" name="role" value="landlord"> LANDLORD / AGENT <span>offering houses</span></label>
+            <legend data-i18n="iAm">I AM A…</legend>
+            <label class="radio"><input type="radio" name="role" value="seeker" checked> <span data-i18n="seekerRole">SEEKER</span> <span data-i18n="seekerRoleSub">looking for work / a home</span></label>
+            <label class="radio"><input type="radio" name="role" value="employer"> <span data-i18n="employerRole">EMPLOYER</span> <span data-i18n="employerRoleSub">hiring people</span></label>
+            <label class="radio"><input type="radio" name="role" value="landlord"> <span data-i18n="landlordRole">LANDLORD / AGENT</span> <span data-i18n="landlordRoleSub">offering houses</span></label>
           </fieldset>
-          <p class="notice">Google and Facebook sign-in are not available yet — accounts are email + password for now.</p>
-          <button class="btn btn-primary btn-block" type="submit">CREATE ACCOUNT</button>
+          <p class="notice" data-i18n="googleNote">Google and Facebook sign-in are not available yet — accounts are email + password for now.</p>
+          <button class="btn btn-primary btn-block" type="submit" data-i18n="createAccountBtn">CREATE ACCOUNT</button>
           <p class="form-msg" id="registerMsg" role="status"></p>
         </form>
       </div>
@@ -256,19 +262,19 @@
     <section id="view-role" class="view hidden">
       <div class="role-wrap">
         <img src="logo.webp" alt="HomeWork237 logo" class="auth-logo">
-        <h2 id="roleWelcome">WELCOME!</h2>
-        <p class="section-lead">What are you looking for today?</p>
+        <h2 id="roleWelcome" data-i18n="welcomeTitle">WELCOME!</h2>
+        <p class="section-lead" data-i18n="roleChoiceLead">What are you looking for today?</p>
         <div class="role-cards">
           <button type="button" class="role-card" data-role-choice="work">
             <span class="role-emoji" aria-hidden="true">💼</span>
-            <strong>FIND WORK</strong><span>Browse jobs near you</span>
+            <strong data-i18n="roleWork">FIND WORK</strong><span data-i18n="roleChoiceWorkSub">Browse jobs near you</span>
           </button>
           <button type="button" class="role-card" data-role-choice="home">
             <span class="role-emoji" aria-hidden="true">🏠</span>
-            <strong>FIND A HOME</strong><span>Browse houses near you</span>
+            <strong data-i18n="roleHome">FIND A HOME</strong><span data-i18n="roleChoiceHomeSub">Browse houses near you</span>
           </button>
         </div>
-        <p class="dim">You can switch between jobs and houses any time from the feed.</p>
+        <p class="dim" data-i18n="roleChoiceNote">You can switch between jobs and houses any time from the feed.</p>
       </div>
     </section>
 
@@ -278,7 +284,7 @@
         <div class="dash-head-row">
           <div><h2 id="dashTitle">HOME</h2>
           <p class="dim" id="dashSub"></p></div>
-          <button class="btn btn-outline bell-btn" type="button" id="notifBell" aria-label="Notifications">🔔 <span class="bell-badge hidden" id="notifBadge">0</span></button>
+          <button class="btn btn-outline bell-btn" type="button" id="notifBell" aria-label="Notifications" data-i18n-aria="notifAria">🔔 <span class="bell-badge hidden" id="notifBadge">0</span></button>
         </div>
       </div>
 
@@ -291,18 +297,18 @@
         <div id="homeSeeker">
           <!-- Featured row: newest jobs & houses, stories-style — tap one to open it. -->
           <div id="featuredWrap">
-            <h3 class="featured-title">✨ FEATURED — NEW TODAY</h3>
+            <h3 class="featured-title" data-i18n="featuredTitle">✨ FEATURED — NEW TODAY</h3>
             <div id="featuredRow" class="featured-row" aria-label="Featured jobs and houses"></div>
           </div>
           <div class="search-row">
             <span class="search-icon" aria-hidden="true">🔍</span>
-            <input type="search" id="searchInput" placeholder="Search: driver, Akwa, studio, 50000…"
-              aria-label="Search jobs or houses">
+            <input type="search" id="searchInput" placeholder="Search: driver, Akwa, studio, 50000…" data-i18n-ph="searchPh"
+              aria-label="Search jobs or houses" data-i18n-aria="searchAria">
           </div>
           <div class="search-actions">
-            <button class="btn btn-outline" type="button" id="nearMeBtn">📍 NEAR ME</button>
-            <button class="btn btn-outline" type="button" id="saveSearchBtn">☆ SAVE THIS SEARCH</button>
-            <button class="btn btn-outline" type="button" id="mapToggleBtn">🗺 MAP VIEW</button>
+            <button class="btn btn-outline" type="button" id="nearMeBtn" data-i18n="nearMe">📍 NEAR ME</button>
+            <button class="btn btn-outline" type="button" id="saveSearchBtn" data-i18n="saveSearch">☆ SAVE THIS SEARCH</button>
+            <button class="btn btn-outline" type="button" id="mapToggleBtn" data-i18n="mapView">🗺 MAP VIEW</button>
           </div>
           <div id="popularWrap">
             <div id="popularJobs" class="popular-row" aria-label="Popular jobs"></div>
@@ -310,70 +316,70 @@
           </div>
           <div id="mapView" class="map-view hidden" aria-label="Listings grouped by place"></div>
           <div id="savedSearchesWrap" class="hidden">
-            <h3>MY SAVED SEARCHES</h3>
+            <h3 data-i18n="savedSearches">MY SAVED SEARCHES</h3>
             <div id="savedSearchesList"></div>
           </div>
           <div class="ask-box" id="askBox">
-            <h3>ASK HOMEWORK <span class="helper-tag">SMART HELPER — JOBS &amp; HOUSES ADVISOR</span></h3>
-            <p class="dim">Ask in English, French or Pidgin — by text or voice. It advises from the real jobs and houses on HomeWork237 and general guidance about jobs, houses and places. It is a smart in-app helper, not an external AI — and it never invents prices or listings.</p>
+            <h3><span data-i18n="askTitle">ASK HOMEWORK</span> <span class="helper-tag" data-i18n="askTag">SMART HELPER — JOBS &amp; HOUSES ADVISOR</span></h3>
+            <p class="dim" data-i18n="askLead">Ask in English, French or Pidgin — by text or voice. It advises from the real jobs and houses on HomeWork237 and general guidance about jobs, houses and places. It is a smart in-app helper, not an external AI — and it never invents prices or listings.</p>
             <div class="ask-chips" id="askChips">
-              <button type="button" class="chip ask-chip" data-ask-q="Find me a plumber job in Douala">Find me a plumber job in Douala</button>
-              <button type="button" class="chip ask-chip" data-ask-q="Is 50,000 FCFA fair for a room in Bonabéri?">Is 50,000 FCFA fair for a room in Bonabéri?</button>
-              <button type="button" class="chip ask-chip" data-ask-q="Help me write a job post">Help me write a job post</button>
-              <button type="button" class="chip ask-chip" data-ask-q="How do I avoid scams?">How do I avoid scams?</button>
-              <button type="button" class="chip ask-chip" data-ask-q="Tell me about plumbing jobs — advantages and disadvantages">About plumbing jobs</button>
-              <button type="button" class="chip ask-chip" data-ask-q="What do I need to check before paying for a house?">Before paying for a house</button>
+              <button type="button" class="chip ask-chip" data-i18n="askChip1">Find me a plumber job in Douala</button>
+              <button type="button" class="chip ask-chip" data-i18n="askChip2">Is 50,000 FCFA fair for a room in Bonabéri?</button>
+              <button type="button" class="chip ask-chip" data-i18n="askChip3">Help me write a job post</button>
+              <button type="button" class="chip ask-chip" data-i18n="askChip4">How do I avoid scams?</button>
+              <button type="button" class="chip ask-chip" data-i18n="askChip5">About plumbing jobs</button>
+              <button type="button" class="chip ask-chip" data-i18n="askChip6">Before paying for a house</button>
             </div>
             <div id="askChat" class="ask-chat" aria-live="polite"></div>
             <div class="ask-row">
-              <input type="text" id="askInput" placeholder="Ask about a job or a house…" aria-label="Ask HomeWork a question">
-              <button class="btn btn-outline" type="button" id="askMicBtn" aria-label="Ask by voice">🎙</button>
-              <button class="btn btn-primary" type="button" id="askBtn">ASK</button>
+              <input type="text" id="askInput" placeholder="Ask about a job or a house…" data-i18n-ph="askPh" aria-label="Ask HomeWork a question" data-i18n-aria="askAria">
+              <button class="btn btn-outline" type="button" id="askMicBtn" aria-label="Ask by voice" data-i18n-aria="askVoiceAria">🎙</button>
+              <button class="btn btn-primary" type="button" id="askBtn" data-i18n="askBtn">ASK</button>
             </div>
             <div id="askAnswer" class="ask-answer hidden" role="status"></div>
             <div id="askResults" class="feed" style="margin-top:0.75rem"></div>
           </div>
           <div class="feed-filter" role="tablist" aria-label="Jobs or houses">
-            <button type="button" class="chip active" data-feed-filter="job" role="tab">JOBS</button>
-            <button type="button" class="chip" data-feed-filter="house" role="tab">HOUSES</button>
+            <button type="button" class="chip active" data-feed-filter="job" role="tab" data-i18n="feedJobs">JOBS</button>
+            <button type="button" class="chip" data-feed-filter="house" role="tab" data-i18n="feedHouses">HOUSES</button>
             <span class="feed-mode" role="group" aria-label="Feed style">
-              <button type="button" class="chip feed-mode-btn active" id="feedModeList" title="List view">▦ LIST</button>
-              <button type="button" class="chip feed-mode-btn" id="feedModeReel" title="Swipe one by one, photo first">▶ REEL</button>
+              <button type="button" class="chip feed-mode-btn active" id="feedModeList" title="List view" data-i18n="feedList">▦ LIST</button>
+              <button type="button" class="chip feed-mode-btn" id="feedModeReel" title="Swipe one by one, photo first" data-i18n="feedReel">▶ REEL</button>
             </span>
           </div>
           <div id="feed" class="feed" aria-live="polite"></div>
           <!-- Reel mode: full-screen vertical cards, one by one, photo first.
                Same listings as the list — just a different way to browse. -->
           <div id="reelFeed" class="reel-feed hidden" aria-label="Swipe through jobs and houses one by one"></div>
-          <p class="dim center" id="feedStatus">Loading listings…</p>
+          <p class="dim center" id="feedStatus" data-i18n="feedLoading">Loading listings…</p>
           <div id="feedSentinel" aria-hidden="true"></div>
-          <p class="dim center hidden" id="feedLoading">Loading more listings…</p>
-          <button class="btn btn-outline btn-block hidden" type="button" id="loadMoreBtn">LOAD MORE</button>
+          <p class="dim center hidden" id="feedLoading" data-i18n="feedLoadingMore">Loading more listings…</p>
+          <button class="btn btn-outline btn-block hidden" type="button" id="loadMoreBtn" data-i18n="loadMore">LOAD MORE</button>
           <div id="seekerAppsHome" class="hidden">
-            <h3>MY APPLICATIONS</h3>
+            <h3 data-i18n="myApps">MY APPLICATIONS</h3>
             <div id="seekerAppsHomeList"></div>
           </div>
         </div>
 
         <!-- Employer Home -->
         <div id="homeEmployer" class="hidden">
-          <button class="btn btn-primary btn-block btn-lg" type="button" id="postJobBtn">+ POST A NEW JOB</button>
-          <h3>JOBS YOU POSTED</h3>
+          <button class="btn btn-primary btn-block btn-lg" type="button" id="postJobBtn" data-i18n="postJob">+ POST A NEW JOB</button>
+          <h3 data-i18n="jobsPosted">JOBS YOU POSTED</h3>
           <div id="myJobsList" class="feed"></div>
-          <p class="dim" id="myJobsStatus">Loading your jobs…</p>
+          <p class="dim" id="myJobsStatus" data-i18n="myJobsLoading">Loading your jobs…</p>
           <div id="employerApps">
-            <h3>APPLICATIONS RECEIVED</h3>
+            <h3 data-i18n="appsReceived">APPLICATIONS RECEIVED</h3>
             <div id="employerAppsList"></div>
           </div>
         </div>
 
         <!-- Landlord Home -->
         <div id="homeLandlord" class="hidden">
-          <button class="btn btn-primary btn-block btn-lg" type="button" id="postHouseBtn">+ LIST A NEW HOUSE</button>
-          <h3>HOUSES YOU LISTED</h3>
+          <button class="btn btn-primary btn-block btn-lg" type="button" id="postHouseBtn" data-i18n="postHouse">+ LIST A NEW HOUSE</button>
+          <h3 data-i18n="housesListed">HOUSES YOU LISTED</h3>
           <div id="myHousesList" class="feed"></div>
-          <p class="dim" id="myHousesStatus">Loading your houses…</p>
-          <p class="dim">A Taken house disappears from the public feed and comes back when you set it to Available again.</p>
+          <p class="dim" id="myHousesStatus" data-i18n="myHousesLoading">Loading your houses…</p>
+          <p class="dim" data-i18n="takenNote">A Taken house disappears from the public feed and comes back when you set it to Available again.</p>
         </div>
       </div>
 
@@ -382,17 +388,17 @@
       <div id="tab-profile" class="tab-panel hidden">
         <div class="profile-card" id="profileCard"></div>
         <form id="profileForm" class="form" enctype="multipart/form-data">
-          <h3>EDIT MY PROFILE</h3>
+          <h3 data-i18n="editProfile">EDIT MY PROFILE</h3>
           <div class="avatar-edit">
             <div id="avatarPreviewWrap"></div>
-            <label class="avatar-upload">CHANGE PROFILE PHOTO
+            <label class="avatar-upload"><span data-i18n="changePhoto">CHANGE PROFILE PHOTO</span>
               <input type="file" id="avatarInput" name="avatar" accept="image/*">
             </label>
-            <label class="check"><input type="checkbox" id="removeAvatar"> REMOVE CURRENT PHOTO</label>
+            <label class="check"><input type="checkbox" id="removeAvatar"> <span data-i18n="removePhoto">REMOVE CURRENT PHOTO</span></label>
           </div>
-          <label>FULL NAME <input type="text" name="name" id="pfName"></label>
-          <label>PHONE <input type="tel" name="phone" id="pfPhone"></label>
-          <label>TOWN
+          <label><span data-i18n="fullName">FULL NAME</span> <input type="text" name="name" id="pfName"></label>
+          <label><span data-i18n="phone">PHONE</span> <input type="tel" name="phone" id="pfPhone"></label>
+          <label><span data-i18n="town">TOWN</span>
             <select name="city" id="pfCity">
               <option>Douala</option><option>Yaoundé</option><option>Bafoussam</option>
               <option>Bamenda</option><option>Kribi</option><option>Garoua</option>
@@ -400,21 +406,22 @@
               <option>Other</option>
             </select>
           </label>
-          <label>SKILLS <input type="text" name="skills" id="pfSkills" placeholder="e.g. Plumbing, Driving, Cooking — separate with commas"></label>
-          <label>ABOUT ME <textarea name="bio" id="pfBio" rows="3" placeholder="Tell people about your skills, your shop, or the house you manage…"></textarea></label>
-          <label>ID CARD NUMBER (FOR VERIFICATION) <input type="text" id="pfIdNumber" name="idCardNumber" autocomplete="off" placeholder="Enter your ID card number to get the Verified ID badge" minlength="6" maxlength="20"></label>
+          <label><span data-i18n="skills">SKILLS</span> <input type="text" name="skills" id="pfSkills" placeholder="e.g. Plumbing, Driving, Cooking — separate with commas" data-i18n-ph="skillsPh"></label>
+          <label><span data-i18n="aboutMe">ABOUT ME</span> <textarea name="bio" id="pfBio" rows="3" placeholder="Tell people about your skills, your shop, or the house you manage…" data-i18n-ph="aboutPh"></textarea></label>
+          <label><span data-i18n="idCardProfile">ID CARD NUMBER (FOR VERIFICATION)</span> <input type="text" id="pfIdNumber" name="idCardNumber" autocomplete="off" placeholder="Enter your ID card number to get the Verified ID badge" data-i18n-ph="idCardPh" minlength="6" maxlength="20"></label>
           <p class="dim" id="idOnFile"></p>
-          <p class="dim">Your ID number is stored hashed and never shown in full — not even to you after saving, and never to other users. The badge means "ID number provided", not a government-register check.</p>
-          <label class="check"><input type="checkbox" id="pfIdCard" name="hasIdCard"> I HAVE A NATIONAL ID CARD</label>
-          <button class="btn btn-primary" type="submit">SAVE PROFILE</button>
+          <p class="dim" data-i18n="idPrivacy">Your ID number is stored hashed and never shown in full — not even to you after saving, and never to other users. The badge means "ID number provided", not a government-register check.</p>
+          <p class="dim" data-i18n="idCardHint">Accepted: 8, 9 or 10 digits, the 17-digit number on the back of the new card, or a region code + digits (e.g. CE123456789).</p>
+          <label class="check"><input type="checkbox" id="pfIdCard" name="hasIdCard"> <span data-i18n="haveIdCard">I HAVE A NATIONAL ID CARD</span></label>
+          <button class="btn btn-primary" type="submit" data-i18n="saveProfile">SAVE PROFILE</button>
           <p class="form-msg" id="profileMsg" role="status"></p>
         </form>
         <div id="profileRatingsWrap">
-          <h3>MY RATINGS &amp; REVIEWS</h3>
+          <h3 data-i18n="myRatings">MY RATINGS &amp; REVIEWS</h3>
           <div id="profileRatings"></div>
         </div>
         <div>
-          <h3>SAVED LISTINGS</h3>
+          <h3 data-i18n="savedListings">SAVED LISTINGS</h3>
           <div id="savedList" class="feed"></div>
         </div>
       </div>
@@ -424,20 +431,20 @@
            from a listing or an application — there is no compose button. -->
       <div id="tab-messages" class="tab-panel hidden">
         <div id="conversationsView">
-          <h3>MESSAGES</h3>
-          <p class="dim">Talk directly with employers, landlords and applicants — no agent in the middle.</p>
+          <h3 data-i18n="dashMessages">MESSAGES</h3>
+          <p class="dim" data-i18n="messagesLead">Talk directly with employers, landlords and applicants — no agent in the middle.</p>
           <div id="conversationsList"></div>
         </div>
         <div id="threadView" class="hidden">
-          <button class="btn btn-ghost" type="button" id="threadBackBtn">← ALL MESSAGES</button>
+          <button class="btn btn-ghost" type="button" id="threadBackBtn" data-i18n="allMessages">← ALL MESSAGES</button>
           <h3 id="threadPartnerName"></h3>
-          <p class="scam-banner">⚠️ Never pay before you have seen the job or house in person. Never pay an agent fee upfront.</p>
+          <p class="scam-banner" data-i18n="scamBannerShort">⚠️ Never pay before you have seen the job or house in person. Never pay an agent fee upfront.</p>
           <div id="threadMessages" class="thread"></div>
           <div class="quick-replies" id="quickReplies"></div>
           <form id="threadForm" class="thread-composer">
-            <input type="text" id="threadInput" placeholder="Write a message…" aria-label="Write a message" autocomplete="off">
-            <button class="btn btn-outline" type="button" id="voiceBtn" aria-label="Record a voice message">🎤</button>
-            <button class="btn btn-primary thread-send" type="submit" aria-label="Send message">➤</button>
+            <input type="text" id="threadInput" placeholder="Write a message…" data-i18n-ph="writeMsgPh" aria-label="Write a message" data-i18n-aria="writeMsgAria" autocomplete="off">
+            <button class="btn btn-outline" type="button" id="voiceBtn" aria-label="Record a voice message" data-i18n-aria="voiceAria">🎤</button>
+            <button class="btn btn-primary thread-send" type="submit" aria-label="Send message" data-i18n-aria="sendMsgAria">➤</button>
           </form>
           <p class="form-msg" id="voiceMsg" role="status"></p>
           <p class="form-msg" id="threadMsg" role="status"></p>
@@ -446,105 +453,110 @@
 
       <!-- MENU / SETTINGS tab -->
       <div id="tab-menu" class="tab-panel hidden">
-        <h3>NOTIFICATIONS <button class="btn btn-outline" type="button" id="markAllReadBtn">MARK ALL READ</button></h3>
+        <h3><span data-i18n="notifications">NOTIFICATIONS</span> <button class="btn btn-outline" type="button" id="markAllReadBtn" data-i18n="markAllRead">MARK ALL READ</button></h3>
         <div id="notifList"></div>
-        <h3>MY PAYMENTS <span class="helper-tag">TEST FLOW — NO REAL MONEY MOVES YET</span></h3>
-        <p class="dim">MTN / Orange Money payments are a test flow until a real merchant account is connected. A payment here only records your intent — confirm with the other person in Messages before sending any real money.</p>
+        <h3><span data-i18n="myPayments">MY PAYMENTS</span> <span class="helper-tag" data-i18n="paymentsTag">TEST FLOW — NO REAL MONEY MOVES YET</span></h3>
+        <p class="dim" data-i18n="paymentsLead">MTN / Orange Money payments are a test flow until a real merchant account is connected. A payment here only records your intent — confirm with the other person in Messages before sending any real money.</p>
         <div id="paymentsList"></div>
-        <h3>MENU / SETTINGS</h3>
+        <h3 data-i18n="menuSettings">MENU / SETTINGS</h3>
         <div class="menu-list">
-          <div class="menu-row"><span>THEME</span><button class="btn btn-outline" type="button" id="themeToggleMenu">SWITCH TO DARK</button></div>
-          <div class="menu-row"><span>MY ROLE</span><strong id="menuRole">—</strong></div>
-          <div class="menu-row"><span>SIGNED IN AS</span><strong id="menuEmail">—</strong></div>
-          <div class="menu-row hidden" id="adminRow"><span>OWNER ADMIN</span><button class="btn btn-primary" type="button" data-nav="admin">OPEN ADMIN</button></div>
-          <div class="menu-row"><span>ACCOUNT</span><button class="btn btn-danger" type="button" id="logoutBtn">LOG OUT</button></div>
+          <div class="menu-row"><span data-i18n="theme">THEME</span><button class="btn btn-outline" type="button" id="themeToggleMenu">SWITCH TO DARK</button></div>
+          <div class="menu-row"><span data-i18n="languageSetting">LANGUAGE</span><div class="lang-btns" role="group" aria-label="Language">
+            <button class="btn btn-outline lang-btn" type="button" data-lang-btn="en">English</button>
+            <button class="btn btn-outline lang-btn" type="button" data-lang-btn="fr">Français</button>
+            <button class="btn btn-outline lang-btn" type="button" data-lang-btn="pidgin">Pidgin</button>
+          </div></div>
+          <div class="menu-row"><span data-i18n="myRole">MY ROLE</span><strong id="menuRole">—</strong></div>
+          <div class="menu-row"><span data-i18n="signedInAs">SIGNED IN AS</span><strong id="menuEmail">—</strong></div>
+          <div class="menu-row hidden" id="adminRow"><span data-i18n="ownerAdmin">OWNER ADMIN</span><button class="btn btn-primary" type="button" data-nav="admin" data-i18n="openAdmin">OPEN ADMIN</button></div>
+          <div class="menu-row"><span data-i18n="account">ACCOUNT</span><button class="btn btn-danger" type="button" id="logoutBtn" data-i18n="logout">LOG OUT</button></div>
         </div>
-        <p class="dim">HomeWork237 — pilot city Douala. MTN / Orange Money payments are in test mode: no real money moves yet.</p>
+        <p class="dim" data-i18n="menuNote">HomeWork237 — pilot city Douala. MTN / Orange Money payments are in test mode: no real money moves yet.</p>
       </div>
 
       <!-- bottom tab bar (mobile-first, also shown on desktop) -->
       <nav class="tabbar" aria-label="Dashboard tabs">
-        <button type="button" class="tab-btn active" data-tab="home">🏠<span>HOME</span></button>
-        <button type="button" class="tab-btn" data-tab="profile">👤<span>PROFILE</span></button>
-        <button type="button" class="tab-btn" data-tab="messages">💬<span>MESSAGES</span></button>
-        <button type="button" class="tab-btn" data-tab="menu">☰<span>MENU</span></button>
+        <button type="button" class="tab-btn active" data-tab="home">🏠<span data-i18n="tabHome">HOME</span></button>
+        <button type="button" class="tab-btn" data-tab="profile">👤<span data-i18n="tabProfile">PROFILE</span></button>
+        <button type="button" class="tab-btn" data-tab="messages">💬<span data-i18n="tabMessages">MESSAGES</span></button>
+        <button type="button" class="tab-btn" data-tab="menu">☰<span data-i18n="tabMenu">MENU</span></button>
       </nav>
     </section>
 
     <!-- ================= 5. POST DETAIL ================= -->
     <section id="view-detail" class="view hidden">
-      <button class="btn btn-ghost" type="button" data-nav="app">← BACK TO FEED</button>
+      <button class="btn btn-ghost" type="button" data-nav="app" data-i18n="backFeed">← BACK TO FEED</button>
       <article id="detailBody" class="detail"></article>
     </section>
 
     <!-- ================= 7. PUBLIC PROFILE (from a listing / application) ================= -->
     <section id="view-userprofile" class="view hidden">
-      <button class="btn btn-ghost" type="button" id="userProfileBackBtn">← BACK</button>
+      <button class="btn btn-ghost" type="button" id="userProfileBackBtn" data-i18n="backBtn">← BACK</button>
       <div class="profile-card" id="userProfileCard"></div>
       <div id="userProfileRatings"></div>
     </section>
 
     <!-- ================= 6. POST / EDIT FORM ================= -->
     <section id="view-post" class="view hidden">
-      <button class="btn btn-ghost" type="button" data-nav="app">← BACK</button>
+      <button class="btn btn-ghost" type="button" data-nav="app" data-i18n="backBtn">← BACK</button>
       <h2 id="postFormTitle">POST A JOB</h2>
       <form id="postForm" class="form" enctype="multipart/form-data">
         <input type="hidden" id="postKind" value="job">
         <input type="hidden" id="postEditId" value="">
-        <label>PHOTO (FROM GALLERY) <input type="file" id="postPhoto" name="photo" accept="image/*"></label>
+        <label><span data-i18n="photoGallery">PHOTO (FROM GALLERY)</span> <input type="file" id="postPhoto" name="photo" accept="image/*"></label>
         <div id="photoPreviewWrap" class="hidden">
           <img id="photoPreview" alt="Current listing photo" class="photo-preview">
-          <label class="check"><input type="checkbox" id="removePhoto"> REMOVE CURRENT PHOTO</label>
+          <label class="check"><input type="checkbox" id="removePhoto"> <span data-i18n="removeCurrentPhoto">REMOVE CURRENT PHOTO</span></label>
         </div>
-        <label>TITLE <input type="text" name="title" id="postTitle" required></label>
-        <label>DESCRIPTION <textarea name="description" id="postDescription" rows="4" required></textarea></label>
+        <label><span data-i18n="titleL">TITLE</span> <input type="text" name="title" id="postTitle" required></label>
+        <label><span data-i18n="descriptionL">DESCRIPTION</span> <textarea name="description" id="postDescription" rows="4" required></textarea></label>
         <div id="jobFields">
-          <label>COMPANY / BUSINESS NAME <input type="text" name="company" id="postCompany" placeholder="e.g. Akwa Plumbing Services"></label>
-          <label>CATEGORY <input type="text" name="category" id="postCategory" placeholder="e.g. Plumbing, Cleaning, Driving"></label>
-          <label>PAY AMOUNT (FCFA) <input type="number" name="pay_amount" id="postPayAmount" min="0" step="1"></label>
-          <label>PAY PERIOD
+          <label><span data-i18n="companyLabel">COMPANY / BUSINESS NAME</span> <input type="text" name="company" id="postCompany" placeholder="e.g. Akwa Plumbing Services" data-i18n-ph="companyPh"></label>
+          <label><span data-i18n="categoryLabel">CATEGORY</span> <input type="text" name="category" id="postCategory" placeholder="e.g. Plumbing, Cleaning, Driving" data-i18n-ph="categoryPh"></label>
+          <label><span data-i18n="payAmountL">PAY AMOUNT (FCFA)</span> <input type="number" name="pay_amount" id="postPayAmount" min="0" step="1"></label>
+          <label><span data-i18n="payPeriodL">PAY PERIOD</span>
             <select name="pay_period" id="postPayPeriod">
-              <option value="day">per day</option>
-              <option value="week">per week</option>
-              <option value="month">per month</option>
-              <option value="once">one-time</option>
+              <option value="day" data-i18n="perDay">per day</option>
+              <option value="week" data-i18n="perWeek">per week</option>
+              <option value="month" data-i18n="perMonth">per month</option>
+              <option value="once" data-i18n="once">one-time</option>
             </select>
           </label>
-          <label class="check"><input type="checkbox" id="postIdRequired" name="id_required"> ID CARD REQUIRED</label>
-          <label class="check"><input type="checkbox" id="postCleanRecord" name="clean_record"> CLEAN RECORD REQUIRED</label>
+          <label class="check"><input type="checkbox" id="postIdRequired" name="id_required"> <span data-i18n="idRequired">ID CARD REQUIRED</span></label>
+          <label class="check"><input type="checkbox" id="postCleanRecord" name="clean_record"> <span data-i18n="cleanRecord">CLEAN RECORD REQUIRED</span></label>
         </div>
         <div id="houseFields" class="hidden">
-          <label>HOUSE TYPE
+          <label><span data-i18n="houseTypeL">HOUSE TYPE</span>
             <select name="house_type" id="postHouseType">
-              <option value="">— choose a type —</option>
+              <option value="" data-i18n="chooseType">— choose a type —</option>
               <option>Room</option><option>Studio</option><option>Apartment</option>
               <option>House</option><option>Shop / Office</option>
             </select>
           </label>
-          <label>PRICE AMOUNT (FCFA) <input type="number" name="price_amount" id="postPriceAmount" min="0" step="1"></label>
-          <label>PRICE PERIOD
+          <label><span data-i18n="priceAmountL">PRICE AMOUNT (FCFA)</span> <input type="number" name="price_amount" id="postPriceAmount" min="0" step="1"></label>
+          <label><span data-i18n="pricePeriodL">PRICE PERIOD</span>
             <select name="price_period" id="postPricePeriod">
-              <option value="month">per month</option>
-              <option value="year">per year</option>
-              <option value="day">per day</option>
+              <option value="month" data-i18n="perMonth">per month</option>
+              <option value="year" data-i18n="perYear">per year</option>
+              <option value="day" data-i18n="perDay">per day</option>
             </select>
           </label>
-          <label>ROOMS <input type="number" name="rooms" id="postRooms" min="0" step="1"></label>
+          <label><span data-i18n="roomsLabel">ROOMS</span> <input type="number" name="rooms" id="postRooms" min="0" step="1"></label>
         </div>
-        <label>LOCATION / QUARTER <input type="text" name="location" id="postLocation" required placeholder="e.g. Bonaberi"></label>
-        <label>CITY <input type="text" name="city" id="postCity" value="Douala" required></label>
+        <label><span data-i18n="locationQuarter">LOCATION / QUARTER</span> <input type="text" name="location" id="postLocation" required placeholder="e.g. Bonaberi" data-i18n-ph="locationPh"></label>
+        <label><span data-i18n="cityL">CITY</span> <input type="text" name="city" id="postCity" value="Douala" required></label>
         <input type="hidden" id="postLat" value="">
         <input type="hidden" id="postLng" value="">
-        <button class="btn btn-outline" type="button" id="useMyLocationBtn">📍 USE MY CURRENT LOCATION</button>
-        <p class="dim">Optional: fills your city and quarter from your location. Only your city and quarter are shown to others — never your exact address or coordinates. You can also type them yourself.</p>
-        <label>REQUIREMENTS <textarea name="requirements" id="postRequirements" rows="3" placeholder="For jobs: include ID-card and clean-record checks where needed."></textarea></label>
-        <label>CONDITIONS <textarea name="conditions" id="postConditions" rows="3"></textarea></label>
+        <button class="btn btn-outline" type="button" id="useMyLocationBtn" data-i18n="useLocation">📍 USE MY CURRENT LOCATION</button>
+        <p class="dim" data-i18n="locationNote">Optional: fills your city and quarter from your location. Only your city and quarter are shown to others — never your exact address or coordinates. You can also type them yourself.</p>
+        <label><span data-i18n="requirementsLabel">REQUIREMENTS</span> <textarea name="requirements" id="postRequirements" rows="3" placeholder="For jobs: include ID-card and clean-record checks where needed." data-i18n-ph="requirementsPh"></textarea></label>
+        <label><span data-i18n="conditionsLabel">CONDITIONS</span> <textarea name="conditions" id="postConditions" rows="3"></textarea></label>
         <div id="statusField" class="hidden">
-          <label>STATUS
+          <label><span data-i18n="statusLabel2">STATUS</span>
             <select id="postStatus">
-              <option value="available">Available</option>
-              <option value="reserved">Reserved</option>
-              <option value="taken">Taken (hidden from feed)</option>
+              <option value="available" data-i18n="statusAvailable">Available</option>
+              <option value="reserved" data-i18n="statusReserved">Reserved</option>
+              <option value="taken" data-i18n="statusTakenHidden">Taken (hidden from feed)</option>
             </select>
           </label>
         </div>
@@ -555,13 +567,13 @@
 
     <!-- ================= 8. OWNER ADMIN ================= -->
     <section id="view-admin" class="view hidden">
-      <button class="btn btn-ghost" type="button" data-nav="app">← BACK TO DASHBOARD</button>
-      <h2>OWNER ADMIN</h2>
-      <p class="dim">Only the owner (marcrodneyxx@gmail.com) can see this. Data comes from GET /api/admin/overview.</p>
+      <button class="btn btn-ghost" type="button" data-nav="app" data-i18n="backDashboard">← BACK TO DASHBOARD</button>
+      <h2 data-i18n="adminTitle">OWNER ADMIN</h2>
+      <p class="dim" data-i18n="adminLead">Only the owner (marcrodneyxx@gmail.com) can see this. Data comes from GET /api/admin/overview.</p>
       <div class="admin-actions">
-        <button class="btn btn-outline" type="button" id="dlCsvBtn">DOWNLOAD CSV</button>
-        <button class="btn btn-outline" type="button" id="dlJsonBtn">DOWNLOAD JSON</button>
-        <button class="btn btn-outline" type="button" id="adminRefreshBtn">REFRESH</button>
+        <button class="btn btn-outline" type="button" id="dlCsvBtn" data-i18n="downloadCsv">DOWNLOAD CSV</button>
+        <button class="btn btn-outline" type="button" id="dlJsonBtn" data-i18n="downloadJson">DOWNLOAD JSON</button>
+        <button class="btn btn-outline" type="button" id="adminRefreshBtn" data-i18n="refresh">REFRESH</button>
       </div>
       <p class="form-msg" id="adminMsg" role="status"></p>
       <div id="adminTables"></div>

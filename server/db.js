@@ -59,6 +59,22 @@ function storageConfigured() {
   return !!supabase;
 }
 
+// Plain-words messages the user sees when photo/audio storage fails.
+// The raw Supabase error (e.g. "signature verification failed") is
+// logged server-side only and is NEVER sent to the client — it would
+// mean nothing to the user and could leak server details. A failed
+// upload here almost always means the SUPABASE_SERVICE_ROLE_KEY in
+// Render does not match this Supabase project.
+const PHOTO_SAVE_FAILED = 'Your photo could not be saved — the site\u2019s photo storage needs fixing. Try again later.';
+const AUDIO_SAVE_FAILED = 'Your voice note could not be saved — the site\u2019s photo storage needs fixing. Try again later.';
+// Mark an error as a storage failure with its plain-words message.
+function storageError(rawMessage, userMessage) {
+  const err = new Error(rawMessage);
+  err.photoError = true;
+  err.userMessage = userMessage;
+  return err;
+}
+
 // Store a non-image file (e.g. a voice note) the same way as a photo,
 // but without any image processing. ext: e.g. 'webm'. Returns a URL/path.
 async function storeAudio(buffer, ext, contentType) {
@@ -70,7 +86,7 @@ async function storeAudio(buffer, ext, contentType) {
     });
     if (error) {
       console.error('Voice-note upload failed (Supabase):', error.message);
-      throw new Error('Voice note upload failed: ' + error.message);
+      throw storageError('Voice note upload failed: ' + error.message, AUDIO_SAVE_FAILED);
     }
     const { data } = supabase.storage.from(BUCKET).getPublicUrl(name);
     return data.publicUrl;
@@ -94,7 +110,7 @@ async function storePhoto(buffer, ext) {
       // not match this Supabase project — the anon key, a truncated key,
       // or a key from another project will not work.
       console.error('Photo upload failed (Supabase):', error.message);
-      throw new Error('Photo upload failed: ' + error.message);
+      throw storageError('Photo upload failed: ' + error.message, PHOTO_SAVE_FAILED);
     }
     const { data } = supabase.storage.from(BUCKET).getPublicUrl(name);
     return data.publicUrl;
@@ -119,4 +135,4 @@ async function deletePhoto(photoUrl) {
   }
 }
 
-module.exports = { pool, initDb, storePhoto, storeAudio, deletePhoto, storageConfigured, UPLOADS_DIR };
+module.exports = { pool, initDb, storePhoto, storeAudio, deletePhoto, storageConfigured, storageBucket: BUCKET, UPLOADS_DIR };

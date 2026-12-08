@@ -198,3 +198,10 @@ create index if not exists likes_listing_idx on likes (listing_type, listing_id,
 -- Message read state (WhatsApp-style ticks): set when the receiver opens
 -- the thread. NULL = sent, not yet seen.
 alter table messages add column if not exists read_at timestamptz;
+
+-- Site-wide language setting: the user picks English, French or
+-- Cameroonian Pidgin in Settings (or on the landing page) and the whole
+-- site switches. Stored on the profile so it follows the account to a
+-- new device; the browser's localStorage copy wins on a device where the
+-- user already picked one. Default 'en'.
+alter table users add column if not exists language text check (language in ('en','fr','pidgin')) default 'en';
