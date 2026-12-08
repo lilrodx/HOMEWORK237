@@ -183,3 +183,18 @@ create table if not exists reports (
   created_at timestamptz default now()
 );
 create index if not exists reports_status_idx on reports (status, created_at desc);
+
+-- Likes: a quick ❤️ on a job or house (social feed). One like per user
+-- per listing; the count is shown on the card and in the reel.
+create table if not exists likes (
+  user_id uuid references users(id) not null,
+  listing_type text check (listing_type in ('job','house')) not null,
+  listing_id uuid not null,
+  created_at timestamptz default now(),
+  primary key (user_id, listing_type, listing_id)
+);
+create index if not exists likes_listing_idx on likes (listing_type, listing_id, created_at desc);
+
+-- Message read state (WhatsApp-style ticks): set when the receiver opens
+-- the thread. NULL = sent, not yet seen.
+alter table messages add column if not exists read_at timestamptz;

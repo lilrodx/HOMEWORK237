@@ -1,5 +1,74 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Social feel: Reel feed, Featured row, likes, creator profiles, chat ticks (2026-12-08, pushed in this commit)
+
+The user wants HomeWork237 to FEEL like a social app — TikTok /
+Instagram / WhatsApp — without copying them. Inspiration only, original
+to HomeWork237: same two-hands logo, same white light-theme base with a
+little Cameroon green/red/yellow, dark theme kept, no copied logos,
+layouts, colours or exact UI. `npm test` is **116 passed, 0 failed**
+(was 105).
+
+**Reel mode (TikTok-style, HomeWork237's own look).** A LIST / REEL
+toggle on the seeker feed. Reel is a full-screen vertical feed:
+scroll-snap cards, one listing at a time, photo first, swipe/scroll to
+the next, with endless scroll inside the reel (next page loads near
+the bottom). Each card keeps the purpose on screen: big pay/rent in
+yellow, place, poster name + ✓ VERIFIED ID, requirements (ID card /
+clean record), and quick actions on a right-hand rail — ❤️ Like (with
+count), ☆ Save, ↗️ Share on WhatsApp — plus APPLY / MESSAGE and SEE
+DETAILS buttons. The normal endless list view is untouched and still
+the default; Reel is an extra mode, not a replacement.
+
+**Likes.** `likes` table (one like per user per listing),
+`POST /api/likes/toggle` (logged-in only) returns `{liked, count}`.
+Feed items now carry `like_count` + `liked` (via an optional-auth
+`maybeAuth` — public reads still work without a token). ❤️ button on
+every list card and every reel card; the count updates in place.
+
+**Featured row (Instagram-style stories row).** `GET /api/featured`
+returns the newest 6 jobs + 6 houses (available only). Shown at the
+top of the seeker feed as circular photo chips with a green ring,
+yellow outline, NEW badge, title and pay/rent underneath — tap one to
+open it. Real listings only, newest first.
+
+**Creator-style profiles.** Profile header reworked: big round photo,
+name + verified badge, stats row (POSTS · RATING · REVIEWS), bio,
+skills chips. Below it, THEIR LISTINGS as a 3-column photo grid
+(`GET /api/profile/:id` now returns `listings` — full rows, coordinates
+stripped like every public listing); tapping a tile opens the real
+listing detail. Applies to your own Profile tab and to public profiles
+opened from a listing or application.
+
+**Messages (WhatsApp-style).** Chat list now shows an unread badge
+(green count) per conversation, the last message in bold when unread,
+and ✓ / ✓✓ ticks on your last message (✓ sent, ✓✓ seen, green when
+read). Threads show "✓ Sent" / "✓✓ Seen" under your own bubbles.
+`POST /api/messages/read` marks a thread read when the receiver opens
+it (`messages.read_at` column). Quick replies and voice notes are
+unchanged and still work.
+
+**Kept intact:** accounts, posting, applying, messaging, Ask HomeWork
+advisor, ID verification badge, profile picture, endless scroll,
+popular-job tabs, Near Me/location, forgot password, new-tab dashboard
+on sign-up, light/dark themes, hero side-by-side, favicon/og tags,
+portfolio link. Ask still detects English/French/Pidgin from the
+question itself — a full site-wide language setting is still not built.
+
+**Live verification of this push (2026-12-08, after Render auto-deploy):**
+commit `TODO`. Homepage 200, `/health` ok. TODO — fill in after the
+live checks below.
+
+**Still broken live, as expected:** profile/listing photo uploads
+still fail — the Supabase service_role key in Render is still wrong
+(see the section below). `/images/builders-plans.jpg` still returns
+SPA HTML and the hero is still the old photo — both need the browser
+binary upload.
+**Not verified live:** reel swiping, featured row tap, profile grid
+tap, and chat ticks at phone width in a real browser — no
+live-browser check was possible from this build; do not claim them
+until a browser check is done.
+
 ## Expanded build: Ask advisor + knowledge base, endless scroll + Near me, forgot password, ID card, payments/notifications, UI/UX redesign (2026-12-08, local — pushed in this commit)
 
 The user said "All. All. And more if you can." plus a string of follow-ups

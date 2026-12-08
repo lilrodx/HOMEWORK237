@@ -81,6 +81,20 @@ function requireRole(...roles) {
     next();
   };
 }
+// Optional auth for public reads (feed, featured): if a valid token is
+// present, req.user is set (so the response can mark "liked by me"); if
+// not, the request still succeeds as a public read.
+async function maybeAuth(req, _res, next) {
+  const h = req.headers.authorization || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : null;
+  if (!token) return next();
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+    const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [payload.id]);
+    if (rows[0]) req.user = rows[0];
+  } catch (_) { /* bad token on a public read: just stay anonymous */ }
+  next();
+}
 function requireOwner(req, res, next) {
   if (!isOwner(req.user)) return sendError(res, 403, 'Only the founder can do that.');
   next();
@@ -704,12 +718,23 @@ app.get('/api/profile/:id', async (req, res) => {
        LEFT JOIN applications a ON a.id = r.application_id
        LEFT JOIN jobs j ON j.id = a.job_id
        WHERE r.rated_id = $1 ORDER BY r.created_at DESC LIMIT 20`, [user.id]);
+    // Their listings, for the creator-style profile grid: newest first,
+    // available first, full rows (so tapping a tile opens the real
+    // detail) with coordinates stripped, like every public listing.
+    const postedJobs = (await pool.query(
+      "SELECT j.*, u.name AS employer_name, u.city AS employer_city FROM jobs j JOIN users u ON u.id = j.employer_id WHERE j.employer_id = $1 ORDER BY (j.status = 'taken'), j.created_at DESC LIMIT 12", [user.id])).rows
+      .map((r) => ({ ...publicListing(r, null), type: 'job', poster_has_id_card: !!user.has_id_card }));
+    const postedHouses = (await pool.query(
+      "SELECT h.*, u.name AS landlord_name, u.city AS landlord_city FROM houses h JOIN users u ON u.id = h.landlord_id WHERE h.landlord_id = $1 ORDER BY (h.status = 'taken'), h.created_at DESC LIMIT 12", [user.id])).rows
+      .map((r) => ({ ...publicListing(r, null), type: 'house', poster_has_id_card: !!user.has_id_card }));
+    const listings = [...postedJobs, ...postedHouses].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     res.json({
       id: user.id, name: user.name, role: user.role, city: user.city, bio: user.bio,
       avatar_url: user.avatar_url || null, skills: user.skills || null,
       has_id_card: !!user.has_id_card,
       created_at: user.created_at, jobs_posted: jc.rows[0].n, houses_posted: hc.rows[0].n,
       rating_avg: Number(r.rows[0].avg), rating_count: r.rows[0].n, reviews: reviews.rows,
+      listings,
     });
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -729,6 +754,60 @@ app.post('/api/ratings', auth, async (req, res) => {
       'INSERT INTO ratings (application_id, rater_id, rated_id, stars, comment) VALUES ($1,$2,$3,$4,$5) RETURNING *',
       [applicationId, req.user.id, ratedId, s, comment ? String(comment).trim() : null]);
     res.status(201).json(out.rows[0]);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// --- Likes (social feed) --------------------------------------------------
+// Attach like_count + liked (by the viewer, when known) to feed rows.
+// Placeholders are built one per id so the query works on real Postgres
+// and on the in-memory test database.
+async function enrichLikes(items, type, viewerId) {
+  if (!items.length) return items;
+  const ids = items.map((i) => i.id);
+  const inList = (first) => ids.map((_, i) => '$' + (first + i)).join(', ');
+  const counts = (await pool.query(
+    `SELECT listing_id, COUNT(*)::int AS n FROM likes WHERE listing_type = $1 AND listing_id IN (${inList(2)}) GROUP BY listing_id`,
+    [type, ...ids])).rows;
+  const map = {};
+  counts.forEach((r) => { map[r.listing_id] = r.n; });
+  const liked = {};
+  if (viewerId) {
+    const mine = (await pool.query(
+      `SELECT listing_id FROM likes WHERE user_id = $1 AND listing_type = $2 AND listing_id IN (${inList(3)})`,
+      [viewerId, type, ...ids])).rows;
+    mine.forEach((r) => { liked[r.listing_id] = true; });
+  }
+  return items.map((i) => ({ ...i, like_count: map[i.id] || 0, liked: !!liked[i.id] }));
+}
+
+// Toggle a like on a job or house. One like per user per listing.
+app.post('/api/likes/toggle', auth, async (req, res) => {
+  const { type, id } = req.body || {};
+  if (!['job', 'house'].includes(type) || !id) return sendError(res, 400, 'Choose a job or house to like.');
+  try {
+    const table = type === 'job' ? 'jobs' : 'houses';
+    const found = (await pool.query(`SELECT id FROM ${table} WHERE id = $1`, [id])).rows[0];
+    if (!found) return sendError(res, 404, 'Listing not found.');
+    const existing = (await pool.query('SELECT 1 FROM likes WHERE user_id = $1 AND listing_type = $2 AND listing_id = $3', [req.user.id, type, id])).rows[0];
+    if (existing) await pool.query('DELETE FROM likes WHERE user_id = $1 AND listing_type = $2 AND listing_id = $3', [req.user.id, type, id]);
+    else await pool.query('INSERT INTO likes (user_id, listing_type, listing_id) VALUES ($1,$2,$3)', [req.user.id, type, id]);
+    const count = (await pool.query('SELECT COUNT(*)::int AS n FROM likes WHERE listing_type = $1 AND listing_id = $2', [type, id])).rows[0].n;
+    res.json({ liked: !existing, count });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// Featured row: the newest jobs and houses, photo-first, for the
+// stories-style row at the top of the feed. Newest first, available only.
+app.get('/api/featured', maybeAuth, async (req, res) => {
+  try {
+    const jobs = (await pool.query(
+      "SELECT j.*, u.name AS employer_name, u.city AS employer_city, u.has_id_card AS poster_has_id_card FROM jobs j JOIN users u ON u.id = j.employer_id WHERE j.status <> 'taken' ORDER BY j.created_at DESC LIMIT 6")).rows;
+    const houses = (await pool.query(
+      "SELECT h.*, u.name AS landlord_name, u.city AS landlord_city, u.has_id_card AS poster_has_id_card FROM houses h JOIN users u ON u.id = h.landlord_id WHERE h.status <> 'taken' ORDER BY h.created_at DESC LIMIT 6")).rows;
+    res.json({
+      jobs: await enrichLikes(jobs.map((r) => publicListing(r, null)), 'job', req.user ? req.user.id : null),
+      houses: await enrichLikes(houses.map((r) => publicListing(r, null)), 'house', req.user ? req.user.id : null),
+    });
   } catch (e) { sendError(res, 500, e.message); }
 });
 
@@ -811,7 +890,7 @@ function listingCoords(b) {
   return { latitude: lat, longitude: lng };
 }
 
-app.get('/api/jobs', async (req, res) => {
+app.get('/api/jobs', maybeAuth, async (req, res) => {
   try {
     const { q, mine } = listingSearch(req);
     const { limit, offset } = pageParams(req);
@@ -836,6 +915,7 @@ app.get('/api/jobs', async (req, res) => {
     }
     if (category) { where += ` AND j.category ILIKE $${params.length + 1}`; params.push(category); }
     const out = await pagedListings({ base, countBase, where, params, orderBy: 'ORDER BY j.created_at DESC', limit, offset, near, nearCity });
+    out.items = await enrichLikes(out.items, 'job', req.user ? req.user.id : null);
     res.json(out);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -914,7 +994,7 @@ app.patch('/api/jobs/:id/status', auth, async (req, res) => {
 });
 
 // --- Houses ----------------------------------------------------------------
-app.get('/api/houses', async (req, res) => {
+app.get('/api/houses', maybeAuth, async (req, res) => {
   try {
     const { q, mine } = listingSearch(req);
     const { limit, offset } = pageParams(req);
@@ -939,6 +1019,7 @@ app.get('/api/houses', async (req, res) => {
     }
     if (category) { where += ` AND h.house_type ILIKE $${params.length + 1}`; params.push(category); }
     const out = await pagedListings({ base, countBase, where, params, orderBy: 'ORDER BY h.created_at DESC', limit, offset, near, nearCity });
+    out.items = await enrichLikes(out.items, 'house', req.user ? req.user.id : null);
     res.json(out);
   } catch (e) { sendError(res, 500, e.message); }
 });
@@ -1186,6 +1267,19 @@ app.post('/api/messages', auth, async (req, res) => {
       [req.user.id, receiverId, listingType || null, listingId || null, String(body).trim()]);
     await notify(receiverId, 'message', 'New message from ' + (req.user.name || 'someone'), String(body).trim().slice(0, 120), listingType || null, listingId || null);
     res.status(201).json(rows[0]);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+// Mark a thread as read: every unread message from that person to me gets
+// read_at set, so the sender sees ✓✓ Seen (WhatsApp-style ticks).
+app.post('/api/messages/read', auth, async (req, res) => {
+  const { otherUserId } = req.body || {};
+  if (!otherUserId) return sendError(res, 400, 'Choose whose messages to mark as read.');
+  try {
+    const out = await pool.query(
+      'UPDATE messages SET read_at = now() WHERE receiver_id = $1 AND sender_id = $2 AND read_at IS NULL',
+      [req.user.id, otherUserId]);
+    res.json({ read: out.rowCount || 0 });
   } catch (e) { sendError(res, 500, e.message); }
 });
 

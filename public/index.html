@@ -289,6 +289,11 @@
       <div id="tab-home" class="tab-panel">
         <!-- Seeker Home -->
         <div id="homeSeeker">
+          <!-- Featured row: newest jobs & houses, stories-style — tap one to open it. -->
+          <div id="featuredWrap">
+            <h3 class="featured-title">✨ FEATURED — NEW TODAY</h3>
+            <div id="featuredRow" class="featured-row" aria-label="Featured jobs and houses"></div>
+          </div>
           <div class="search-row">
             <span class="search-icon" aria-hidden="true">🔍</span>
             <input type="search" id="searchInput" placeholder="Search: driver, Akwa, studio, 50000…"
@@ -331,8 +336,15 @@
           <div class="feed-filter" role="tablist" aria-label="Jobs or houses">
             <button type="button" class="chip active" data-feed-filter="job" role="tab">JOBS</button>
             <button type="button" class="chip" data-feed-filter="house" role="tab">HOUSES</button>
+            <span class="feed-mode" role="group" aria-label="Feed style">
+              <button type="button" class="chip feed-mode-btn active" id="feedModeList" title="List view">▦ LIST</button>
+              <button type="button" class="chip feed-mode-btn" id="feedModeReel" title="Swipe one by one, photo first">▶ REEL</button>
+            </span>
           </div>
           <div id="feed" class="feed" aria-live="polite"></div>
+          <!-- Reel mode: full-screen vertical cards, one by one, photo first.
+               Same listings as the list — just a different way to browse. -->
+          <div id="reelFeed" class="reel-feed hidden" aria-label="Swipe through jobs and houses one by one"></div>
           <p class="dim center" id="feedStatus">Loading listings…</p>
           <div id="feedSentinel" aria-hidden="true"></div>
           <p class="dim center hidden" id="feedLoading">Loading more listings…</p>

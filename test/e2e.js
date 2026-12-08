@@ -233,12 +233,35 @@ async function main() {
     const badCoords = await req('POST', '/api/jobs', { token: empToken, form: photoForm({ title: 'Bad coords job', description: 'x', location: 'Akwa', city: 'Douala', pay_amount: '1000', latitude: '999', longitude: '9.7' }) });
     check('invalid coordinates are rejected (400)', badCoords.status === 400);
 
+    // --- Social: likes, featured row, profile listings grid --------------
+    const likeNoAuth = await req('POST', '/api/likes/toggle', { body: { type: 'job', id: jobId } });
+    check('liking needs a login (401)', likeNoAuth.status === 401);
+    const likeBad = await req('POST', '/api/likes/toggle', { token: seekToken, body: { type: 'job', id: '00000000-0000-0000-0000-000000000000' } });
+    check('liking a missing listing is rejected (404)', likeBad.status === 404);
+    const like1 = await req('POST', '/api/likes/toggle', { token: seekToken, body: { type: 'job', id: jobId } });
+    check('seeker likes the job', like1.json.liked === true && like1.json.count === 1, JSON.stringify(like1.json));
+    const feedLiked = await req('GET', '/api/jobs', { token: seekToken });
+    check('feed shows the like count + liked by me', feedLiked.json.items.some(j => j.id === jobId && j.like_count === 1 && j.liked === true), JSON.stringify(feedLiked.json.items.map(j => [j.id, j.like_count, j.liked])));
+    const like2 = await req('POST', '/api/likes/toggle', { token: seekToken, body: { type: 'job', id: jobId } });
+    check('seeker unlikes the job', like2.json.liked === false && like2.json.count === 0, JSON.stringify(like2.json));
+    const featured = await req('GET', '/api/featured');
+    check('featured row returns the newest jobs and houses', featured.json.jobs.length >= 2 && featured.json.houses.length >= 1 && featured.json.jobs[0].title && !JSON.stringify(featured.json).includes('"latitude"'), JSON.stringify(featured.json));
+    const empProfile = await req('GET', `/api/profile/${empId}`);
+    check('employer profile lists their jobs in the grid', Array.isArray(empProfile.json.listings) && empProfile.json.listings.some(l => l.type === 'job' && l.title.includes('Plumber') && l.pay_amount), JSON.stringify(empProfile.json.listings));
+    const landProfile = await req('GET', `/api/profile/${landId}`);
+    check('landlord profile lists their houses in the grid', Array.isArray(landProfile.json.listings) && landProfile.json.listings.some(l => l.type === 'house' && l.title.includes('Studio')), JSON.stringify(landProfile.json.listings));
+
     // --- Messages + delete rules ------------------------------------------
     const msg = await req('POST', '/api/messages', { token: seekToken, body: { receiverId: empId, listingType: 'job', listingId: jobId, body: 'Hello, I applied for the plumbing job.' } });
     check('seeker messages the employer', msg.status === 201);
     const msgId = msg.json.id;
     const empInbox = await req('GET', '/api/messages', { token: empToken });
     check('employer sees the message', empInbox.json.items.length >= 1 && empInbox.json.items.some(m => (m.body || '').includes('plumbing job')));
+    // --- Read ticks: employer opens the thread, seeker sees ✓✓ Seen ------
+    const markRead = await req('POST', '/api/messages/read', { token: empToken, body: { otherUserId: seekId } });
+    check('employer marks the thread as read', markRead.json.read >= 1, JSON.stringify(markRead.json));
+    const seekInbox = await req('GET', '/api/messages', { token: seekToken });
+    check('seeker sees the message marked as read', seekInbox.json.items.some(m => m.id === msgId && m.read_at), JSON.stringify(seekInbox.json.items.map(m => [m.id, m.read_at])));
     const notifs = await req('GET', '/api/notifications', { token: empToken });
     check('employer has notifications (message + application + payment)', notifs.json.unread >= 2 && notifs.json.items.length >= 2, JSON.stringify(notifs.json));
     const notifRead = await req('POST', '/api/notifications/read-all', { token: empToken });
@@ -343,6 +366,7 @@ async function main() {
     const appJs = await req('GET', '/app.js');
     check('app.js serves and handles ?dashboard=1 + new-tab register', appJs.status === 200 && appJs.text.includes('dashboard') && appJs.text.includes("window.open('about:blank'") && appJs.text.includes('/api/ask'));
     check('app.js wires endless scroll + near me + voice + forgot password', appJs.text.includes('IntersectionObserver') && appJs.text.includes('toggleNearMe') && appJs.text.includes('askByVoice') && appJs.text.includes('/api/auth/forgot-password') && appJs.text.includes('wa.me/?text='));
+    check('social feed markers are on the page (featured row, reel, profile grid, ticks)', page.text.includes('featuredRow') && page.text.includes('reelFeed') && page.text.includes('feedModeReel') && appJs.text.includes('profileGridHtml') && appJs.text.includes('toggleLike') && appJs.text.includes('/api/likes/toggle') && appJs.text.includes('/api/featured') && appJs.text.includes('/api/messages/read') && appJs.text.includes('convo-unread'));
     const logo = await req('GET', '/logo.webp');
     check('logo file serves', logo.status === 200);
   } finally {

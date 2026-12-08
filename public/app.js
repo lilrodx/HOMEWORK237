@@ -114,6 +114,10 @@ const state = {
   payments: [],       // MTN/Orange test payment intents
   savedSearches: [],  // saved searches / alerts
   mapMode: false,     // map view = listings grouped by place
+  feedMode: 'list',   // 'list' (cards) or 'reel' (full-screen swipe, one by one)
+  reelCount: 0,       // reel cards already rendered for the current filter
+  likes: new Set(),   // "job:12" / "house:7" ids the user liked
+  featured: [],       // newest jobs + houses for the Featured row
 };
 
 const OWNER_EMAIL = 'marcrodneyxx@gmail.com';
@@ -415,11 +419,69 @@ async function loadFeed() {
   state.feedPage = 0;
   state.jobs = [];
   state.houses = [];
+  state.reelCount = 0;
   state.feedTotals = { job: 0, house: 0 };
   $('#feedStatus').textContent = 'Loading listings…';
   await loadFeedPage(false);
   renderMapView();
   await loadSaved(); // refresh the saved markers after the feed loads
+  await loadFeatured(); // featured row: newest jobs & houses
+}
+
+/** Featured row — newest jobs and houses, stories-style circles at the
+    top of the feed. Tap one to open it. Real listings only. */
+async function loadFeatured() {
+  const row = $('#featuredRow');
+  if (!row) return;
+  try {
+    const data = await api('/api/featured');
+    const items = [...itemsOf(data.jobs).map((j) => ({ ...j, _type: 'job' })),
+                   ...itemsOf(data.houses).map((h) => ({ ...h, _type: 'house' }))]
+      .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+      .slice(0, 10);
+    state.featured = items;
+    if (!items.length) { row.innerHTML = '<p class="dim">No featured listings yet.</p>'; return; }
+    row.innerHTML = '';
+    items.forEach(item => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'featured-chip';
+      const photo = item.photo_url || '';
+      chip.innerHTML =
+        '<span class="featured-photo">' + (photo
+          ? '<img src="' + esc(photo) + '" alt="" loading="lazy">'
+          : '<span class="featured-initial">' + esc((item.title || '?')[0].toUpperCase()) + '</span>') +
+        '<span class="featured-new">NEW</span></span>' +
+        '<span class="featured-label">' + esc(item.title || '') + '</span>' +
+        '<span class="featured-price">' + esc(item._type === 'job' ? fcfa(item.pay_amount) : fcfa(item.price_amount)) + '</span>';
+      chip.addEventListener('click', () => openDetail(item._type, item));
+      row.appendChild(chip);
+    });
+  } catch (e) {
+    row.innerHTML = '<p class="dim">Could not load featured listings.</p>';
+  }
+}
+
+/** Like / unlike a job or house. Quick ❤️ on the card and in the reel. */
+async function toggleLike(type, id, btn) {
+  try {
+    const data = await api('/api/likes/toggle', { method: 'POST', body: { type, id } });
+    const key = type + ':' + id;
+    if (data.liked) state.likes.add(key); else state.likes.delete(key);
+    // Keep the feed rows in sync so a like survives a re-render.
+    [state.jobs, state.houses].forEach(list => {
+      const row = list.find((x) => String(x.id) === String(id));
+      if (row) { row.liked = data.liked; row.like_count = data.count; }
+    });
+    if (btn) {
+      btn.classList.toggle('liked', !!data.liked);
+      const countEl = btn.querySelector('.like-count');
+      if (countEl) countEl.textContent = String(data.count || 0);
+      btn.setAttribute('aria-pressed', String(!!data.liked));
+    }
+  } catch (e) {
+    toast('Could not like: ' + e.message);
+  }
 }
 /** Load one page of the feed. append=false replaces (new search/filter);
     append=true adds the next page (endless scroll / Load more). */
@@ -489,8 +551,13 @@ function listingCard(item, type) {
       (item.rooms != null && !isJob ? '<p class="listing-meta">' + esc(item.rooms) + ' room(s)</p>' : '') +
     '</div>' +
     '<div class="card-actions">' +
+      '<button type="button" class="btn btn-outline btn-like' + ((item.liked || state.likes.has(type + ':' + id)) ? ' liked' : '') + '" aria-pressed="' + ((item.liked || state.likes.has(type + ':' + id)) ? 'true' : 'false') + '">❤️ <span class="like-count">' + esc(String(item.like_count || 0)) + '</span></button>' +
       '<button type="button" class="btn btn-outline btn-save">' + (saved ? '★ SAVED' : '☆ SAVE') + '</button>' +
     '</div>';
+  card.querySelector('.btn-like').addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    toggleLike(type, id, ev.currentTarget);
+  });
   card.querySelector('.btn-save').addEventListener('click', (ev) => {
     ev.stopPropagation();
     toggleSave(type, id);
@@ -531,6 +598,90 @@ function renderFeed() {
   if (pj && ph) {
     pj.classList.toggle('hidden', type !== 'job');
     ph.classList.toggle('hidden', type !== 'house');
+  }
+  renderReel();
+}
+
+/** Reel mode (TikTok-style, but HomeWork237's own look): full-screen
+    vertical cards, one listing at a time, photo first, swipe/scroll to
+    the next. Same listings as the list — the purpose stays on the card:
+    pay/rent, place, requirements, and quick Like / Save / Apply. */
+function setFeedMode(mode) {
+  state.feedMode = mode;
+  $('#feedModeList').classList.toggle('active', mode === 'list');
+  $('#feedModeReel').classList.toggle('active', mode === 'reel');
+  state.reelCount = 0;
+  renderFeed();
+}
+
+function reelCard(item, type) {
+  const isJob = type === 'job';
+  const id = item.id;
+  const title = item.title || '(No title)';
+  const price = isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount);
+  const period = isJob ? (item.pay_period || '') : (item.price_period || '');
+  const location = [item.location, item.city].filter(Boolean).join(', ');
+  const photo = item.photo_url || '';
+  const saved = state.saved.has(type + ':' + id);
+  const liked = item.liked || state.likes.has(type + ':' + id);
+  const poster = isJob ? (item.employer_name || '') : (item.landlord_name || '');
+
+  const card = document.createElement('article');
+  card.className = 'reel-card';
+  card.innerHTML =
+    (photo
+      ? '<img class="reel-photo" src="' + esc(photo) + '" alt="" loading="lazy">'
+      : '<div class="reel-photo-placeholder"><span>' + (isJob ? '💼' : '🏠') + '</span><strong>' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</strong></div>') +
+    '<div class="reel-overlay">' +
+      '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? 'JOB' : 'HOUSE') + '</span> ' +
+      (item.poster_has_id_card ? '<span class="id-badge">✓ VERIFIED ID</span>' : '') +
+      '<h3>' + esc(title) + '</h3>' +
+      '<p class="reel-price">' + esc(price) + (period ? ' / ' + esc(period) : '') + '</p>' +
+      '<p class="reel-meta">📍 ' + esc(location || 'Douala') + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
+      (poster ? '<p class="reel-meta">By ' + esc(poster) + '</p>' : '') +
+      (item.requirements ? '<p class="reel-meta">Needs: ' + esc(item.requirements) + '</p>' : '') +
+      (item.id_required || item.clean_record ? '<p class="reel-meta">🪪 ID card' + (item.clean_record ? ' · clean record' : '') + ' required</p>' : '') +
+      '<div class="reel-cta">' +
+        (isJob ? '<button type="button" class="btn btn-primary reel-apply">APPLY</button>' : '<button type="button" class="btn btn-primary reel-apply">MESSAGE</button>') +
+        '<button type="button" class="btn btn-outline reel-open">SEE DETAILS</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="reel-rail">' +
+      '<button type="button" class="reel-action reel-like' + (liked ? ' liked' : '') + '" aria-pressed="' + (liked ? 'true' : 'false') + '" aria-label="Like">❤️<span class="like-count">' + esc(String(item.like_count || 0)) + '</span></button>' +
+      '<button type="button" class="reel-action reel-save" aria-label="Save">' + (saved ? '★' : '☆') + '<span>Save</span></button>' +
+      '<button type="button" class="reel-action reel-share" aria-label="Share on WhatsApp">↗️<span>Share</span></button>' +
+    '</div>';
+  card.querySelector('.reel-like').addEventListener('click', (ev) => { ev.stopPropagation(); toggleLike(type, id, ev.currentTarget); });
+  card.querySelector('.reel-save').addEventListener('click', (ev) => { ev.stopPropagation(); toggleSave(type, id); renderReel(); });
+  card.querySelector('.reel-share').addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const text = title + ' — ' + price + ' — ' + location + '. See it on HomeWork237: ' + window.location.origin + '/';
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  });
+  card.querySelector('.reel-apply').addEventListener('click', (ev) => { ev.stopPropagation(); openDetail(type, item); });
+  card.querySelector('.reel-open').addEventListener('click', (ev) => { ev.stopPropagation(); openDetail(type, item); });
+  return card;
+}
+
+function renderReel() {
+  const reel = $('#reelFeed');
+  const feed = $('#feed');
+  if (!reel || !feed) return;
+  const isReel = state.feedMode === 'reel';
+  reel.classList.toggle('hidden', !isReel);
+  feed.classList.toggle('hidden', isReel);
+  $('#loadMoreBtn').classList.toggle('hidden', isReel);
+  if (!isReel) return;
+  const type = state.feedFilter === 'house' ? 'house' : 'job';
+  const list = state.feedFilter === 'house' ? state.houses : state.jobs;
+  // A fresh load (new search, filter or mode) starts from an empty reel.
+  if (state.reelCount === 0) reel.innerHTML = '';
+  // Append only the cards that are not rendered yet (endless scroll keeps
+  // adding pages without losing the user's place).
+  for (let i = state.reelCount; i < list.length; i++) reel.appendChild(reelCard(list[i], type));
+  state.reelCount = list.length;
+  if (!list.length) {
+    reel.innerHTML = '<div class="empty-state"><p><strong>NO ' + esc(type.toUpperCase()) + 'S POSTED YET…</strong></p><p>Check back soon — or be the first to post one.</p></div>';
   }
 }
 
@@ -1310,21 +1461,48 @@ function renderEmployerApplications() {
 /** Shared profile header HTML (own Profile tab and public profile view):
     photo (or first-initial circle), name in caps, role · city · member
     since, email and phone, skills chips, ID badge. */
+/** Creator-style profile header: big photo, name + verified badge, stats
+    row (posts · stars · reviews), bio, skills. Original to HomeWork237 —
+    no copied social-app layout. */
 function profileHeaderHtml(p, opts) {
   const o = opts || {};
   const memberSince = p.created_at ? new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const skills = (p.skills || '').split(',').map(s => s.trim()).filter(Boolean);
-  return '<div class="profile-head">' +
+  const posts = (Number(p.jobs_posted || 0) + Number(p.houses_posted || 0));
+  const avg = p.rating_avg != null ? Number(p.rating_avg) : null;
+  const reviews = p.rating_count != null ? Number(p.rating_count) : 0;
+  return '<div class="profile-head creator">' +
     avatarHtml(p.name, p.avatar_url, 'avatar-lg') +
     '<div><h3>' + esc((p.name || '').toUpperCase()) + '</h3>' +
     '<p>' + esc((p.role || 'seeker').toUpperCase()) + ' · ' + esc(p.city || 'Douala') +
     (memberSince ? ' · MEMBER SINCE ' + esc(memberSince) : '') + '</p>' +
+    '<div class="profile-stats">' +
+      '<span><strong>' + esc(posts) + '</strong> POSTS</span>' +
+      '<span><strong>' + (avg ? avg.toFixed(1) + ' ★' : '—') + '</strong> RATING</span>' +
+      '<span><strong>' + esc(reviews) + '</strong> REVIEWS</span>' +
+    '</div>' +
     (o.showContact ? '<p>✉️ ' + esc(p.email || '') + (p.phone ? '<br>📞 ' + esc(p.phone) : '') + '</p>' : '') +
     (p.has_id_card ? '<p><span class="id-badge">✓ VERIFIED ID</span> <span class="dim">ID number provided — not checked against a government register.</span></p>' : '<p class="dim">ID card not yet verified.</p>') +
     ((p.rating_count === 0) ? '<p class="caution">⚠️ NEW ACCOUNT — NO REVIEWS YET. Meet in person and check their work before paying anything.</p>' : '') +
     (skills.length ? '<p class="skills">' + skills.map(s => '<span class="skill-chip">' + esc(s) + '</span>').join(' ') + '</p>' : '') +
     (p.bio ? '<p>' + esc(p.bio) + '</p>' : '<p class="dim">No bio yet — add one below.</p>') +
     '</div></div>';
+}
+
+/** Photo grid of a person's listings (jobs + houses), like a creator's
+    grid of posts. Tap a tile to open the listing. */
+function profileGridHtml(listings) {
+  const items = Array.isArray(listings) ? listings : [];
+  if (!items.length) return '<p class="dim">No listings yet.</p>';
+  return '<h3>THEIR LISTINGS</h3><div class="profile-grid">' + items.map(it => {
+    const photo = it.photo_url || '';
+    const amount = it.type === 'house' ? it.price_amount : it.pay_amount;
+    const period = it.type === 'house' ? it.price_period : it.pay_period;
+    return '<button type="button" class="profile-grid-item" data-type="' + esc(it.type || 'job') + '" data-id="' + esc(it.id) + '">' +
+      (photo ? '<img src="' + esc(photo) + '" alt="" loading="lazy">' : '<span class="profile-grid-initial">' + esc((it.title || '?')[0].toUpperCase()) + '</span>') +
+      '<span class="profile-grid-info"><strong>' + esc(it.title || '') + '</strong><span>' + esc(fcfa(amount)) + (period ? ' / ' + esc(period) : '') + ' · ' + esc(it.status || '') + '</span></span>' +
+      '</button>';
+  }).join('') + '</div>';
 }
 
 /** Ratings & reviews HTML, from GET /api/profile/:id fields. */
@@ -1373,7 +1551,9 @@ async function loadProfileTab() {
       created_at: profile.created_at || p.created_at || state.user.created_at,
     });
     card.innerHTML = profileHeaderHtml(full, { showContact: true }) +
-      '<p class="dim">' + esc(profile.jobs_posted || 0) + ' job(s) posted · ' + esc(profile.houses_posted || 0) + ' house(s) listed · Your phone number is private and never shown to other users.</p>';
+      '<p class="dim">Your phone number is private and never shown to other users.</p>' +
+      profileGridHtml(profile.listings);
+    wireProfileGrid(card, full);
     $('#profileRatings').innerHTML = ratingsHtml(profile);
   } catch (e) {
     card.innerHTML = profileHeaderHtml(state.user, { showContact: true }) +
@@ -1394,11 +1574,23 @@ async function openUserProfile(userId, returnTo) {
   try {
     const profile = await api('/api/profile/' + encodeURIComponent(userId));
     card.innerHTML = profileHeaderHtml(profile, { showContact: false }) +
-      '<p class="dim">' + esc(profile.jobs_posted || 0) + ' job(s) posted · ' + esc(profile.houses_posted || 0) + ' house(s) listed</p>';
+      profileGridHtml(profile.listings);
+    wireProfileGrid(card, profile);
     ratingsEl.innerHTML = '<h3>RATINGS &amp; REVIEWS</h3>' + ratingsHtml(profile);
   } catch (e) {
     card.innerHTML = '<p class="dim">Could not load this profile: ' + esc(e.message) + '</p>';
   }
+}
+
+/** Tap a tile in a profile grid to open that listing. */
+function wireProfileGrid(scope, profile) {
+  const items = Array.isArray(profile.listings) ? profile.listings : [];
+  $$('.profile-grid-item', scope).forEach(tile => {
+    tile.addEventListener('click', () => {
+      const found = items.find((x) => String(x.id) === String(tile.dataset.id));
+      if (found) openDetail(found.type || tile.dataset.type || 'job', found);
+    });
+  });
 }
 
 /* ---------- notifications / payments / saved searches / map ---------- */
@@ -1536,13 +1728,20 @@ async function loadConversations() {
     .sort((a, b) => new Date(b.last.created_at || 0) - new Date(a.last.created_at || 0));
   list.innerHTML = '';
   convos.forEach(c => {
+    // Unread = messages from this partner to me that I have not opened yet.
+    const unread = state.messages.filter(m =>
+      String(m.sender_id || m.senderId) === String(c.id) &&
+      String(m.receiver_id || m.receiverId) === String(state.user.id) && !m.read_at).length;
+    const lastMine = String(c.last.sender_id || c.last.senderId) === String(state.user.id);
+    const ticks = lastMine ? (c.last.read_at ? '✓✓' : '✓') : '';
     const row = document.createElement('button');
     row.type = 'button';
-    row.className = 'convo-row';
+    row.className = 'convo-row' + (unread ? ' unread' : '');
     row.innerHTML =
       avatarHtml(c.name, c.avatar_url, 'avatar-md') +
       '<span class="convo-text"><strong>' + esc(c.name) + '</strong>' +
-      '<span class="convo-last">' + esc(c.last.body || c.last.message || '') + '</span></span>' +
+      '<span class="convo-last">' + (ticks ? '<span class="tick' + (c.last.read_at ? ' tick-read' : '') + '">' + ticks + '</span> ' : '') + esc(c.last.body || c.last.message || '') + '</span></span>' +
+      (unread ? '<span class="convo-unread" aria-label="' + unread + ' unread messages">' + unread + '</span>' : '') +
       '<span class="convo-time dim">' + esc(timeAgo(c.last.created_at)) + '</span>';
     row.addEventListener('click', () => openThread(c.id, c.name, c.avatar_url, c.verified));
     list.appendChild(row);
@@ -1604,9 +1803,11 @@ async function loadMessages() {
     const mine = String(m.sender_id || m.senderId) === String(state.user.id);
     const bubble = document.createElement('div');
     bubble.className = 'bubble' + (mine ? ' mine' : '');
+    // WhatsApp-style ticks on my own messages: ✓ sent, ✓✓ seen.
+    const ticks = mine ? (m.read_at ? '<span class="tick tick-read">✓✓ Seen</span>' : '<span class="tick">✓ Sent</span>') : '';
     bubble.innerHTML =
       (m.audio_url ? '<audio controls preload="none" src="' + esc(m.audio_url) + '" style="max-width:100%"></audio>' : '<p>' + esc(m.body || m.message || '') + '</p>') +
-      '<p class="bubble-time">' + esc(timeAgo(m.created_at || m.createdAt)) + '</p>' +
+      '<p class="bubble-time">' + esc(timeAgo(m.created_at || m.createdAt)) + ' ' + ticks + '</p>' +
       (mine ? '<button type="button" class="bubble-delete">Delete</button>' : '');
     if (mine) {
       bubble.querySelector('.bubble-delete').addEventListener('click', async () => {
@@ -1621,6 +1822,16 @@ async function loadMessages() {
     box.appendChild(bubble);
   });
   box.scrollTop = box.scrollHeight;
+  // Opening a thread marks the partner's messages to me as read, so they
+  // see ✓✓ Seen. The list behind refreshes the next time it is opened.
+  if (partnerId) {
+    try {
+      const data = await api('/api/messages/read', { method: 'POST', body: { otherUserId: partnerId } });
+      if (data.read > 0) state.messages.forEach(m => {
+        if (String(m.receiver_id || m.receiverId) === String(state.user.id) && String(m.sender_id || m.senderId) === String(partnerId) && !m.read_at) m.read_at = new Date().toISOString();
+      });
+    } catch (_) { /* read marking is best-effort; the chat still works */ }
+  }
 }
 
 /* ---------- owner admin ---------- */
@@ -1984,7 +2195,16 @@ function init() {
       io.observe(sentinel);
     }
   }
-  // "Near me" toggle + saved location from a previous visit.
+  // Feed style: List or Reel (full-screen swipe, one by one).
+  $('#feedModeList').addEventListener('click', () => setFeedMode('list'));
+  $('#feedModeReel').addEventListener('click', () => setFeedMode('reel'));
+  // Reel endless scroll: near the bottom of the reel, load the next page.
+  $('#reelFeed').addEventListener('scroll', () => {
+    const reel = $('#reelFeed');
+    const type = state.feedFilter;
+    if (state.feedMode !== 'reel') return;
+    if (reel.scrollTop + reel.clientHeight > reel.scrollHeight - 400 && state.feedHasMore[type] && !state.feedLoading) loadFeedPage(true);
+  });
   $('#nearMeBtn').addEventListener('click', toggleNearMe);
   try {
     const savedNear = JSON.parse(localStorage.getItem('hw237_near') || 'null');
