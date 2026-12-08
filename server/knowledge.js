@@ -1,4 +1,4 @@
-// HomeWork237 — knowledge base for the Ask HomeWork advisor.
+// HomeWork237 — knowledge base for the Ask HomeWork AI advisor.
 // General knowledge about common jobs, house types and places in Cameroon.
 // RULES (see POST /api/ask):
 //  - Pay/rent figures NEVER live here. Pay and rent come only from live

@@ -181,7 +181,7 @@ app.get('/api/stats', async (_req, res) => {
   } catch (e) { sendError(res, 500, e.message); }
 });
 
-// --- Ask HomeWork: a smart helper that searches LIVE listings -----------
+// --- Ask HomeWork AI: a smart helper that searches LIVE listings --------
 // No external AI, no API keys, no invented listings. It normalises the
 // question (English / French / Pidgin), translates common words to the
 // English terms used in listings, searches the real jobs + houses in the
@@ -234,7 +234,7 @@ function askPriceSummary(rows, field) {
   return nums.length === 1 ? fmt(nums[0]) : 'between ' + fmt(nums[0]) + ' and ' + fmt(nums[nums.length - 1]) + ' (middle: ' + fmt(median) + ')';
 }
 const ASK_SCAM = 'Stay safe: never pay before you have seen the job or the house in person, and never pay an agent fee upfront. If someone asks for money first, stop and report them.';
-// --- Ask HomeWork advisor ------------------------------------------------
+// --- Ask HomeWork AI advisor ---------------------------------------------
 // A rules-based in-app advisor about jobs and houses — NOT an external AI
 // model, NOT ChatGPT, no API keys. It answers from (a) the knowledge base
 // in server/knowledge.js (general facts about jobs, house types, places)
@@ -262,21 +262,21 @@ const ASK_L = {
     liveNow: 'Live on HomeWork237 right now', noLive: 'No live listings for this right now',
     dontKnow: "I don't have details on that one yet",
     scamRule: 'Never pay before you have seen the house or met the employer in person, and never pay an agent fee upfront.',
-    adviceTag: 'Advice from the HomeWork237 helper — it searches live listings and general guidance, it is not a person and not an external AI.',
+    adviceTag: 'Advice from Ask HomeWork AI — it searches live listings and general guidance, it is an AI advisor, not a person.',
   },
   fr: {
     adv: 'AVANTAGES', dis: 'INCONVÉNIENTS', check: 'À VÉRIFIER',
     liveNow: 'En direct sur HomeWork237 en ce moment', noLive: 'Aucune annonce en direct pour ceci en ce moment',
     dontKnow: "Je n'ai pas encore de détails sur celui-ci",
     scamRule: 'Ne payez jamais avant d’avoir vu la maison ou rencontré l’employeur en personne, et ne payez jamais de frais d’agent à l’avance.',
-    adviceTag: 'Conseil de l’assistant HomeWork237 — il cherche dans les annonces en direct et dans des conseils généraux, ce n’est pas une personne ni une IA externe.',
+    adviceTag: 'Conseil de Ask HomeWork AI — il cherche dans les annonces en direct et dans des conseils généraux, c’est un conseiller IA, pas une personne.',
   },
   pidgin: {
     adv: 'GOOD SIDE', dis: 'BAD SIDE', check: 'WETIN TO CHECK',
     liveNow: 'Live for HomeWork237 right now', noLive: 'No live listing for dis one right now',
     dontKnow: 'I never get detail for dat one yet',
     scamRule: 'No pay before you see di haus or meet di employer for person, and no pay agent fee before.',
-    adviceTag: 'Advice from HomeWork237 helper — e dey search live listing and general advice, e no be pesin and e no be outside AI.',
+    adviceTag: 'Advice from Ask HomeWork AI — e dey search live listing and general advice, na AI advisor, e no be pesin.',
   },
 };
 function kbText(entry, lang) { return entry[lang] || entry.en; }

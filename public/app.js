@@ -115,7 +115,7 @@ const state = {
   nearOn: false,       // "Near me" toggle: sort nearest first
   nearLoc: null,       // { lat, lng } from browser geolocation (never sent to other users)
   nearCityFallback: null, // city on the profile, used when location is declined
-  askHistory: [],      // Ask HomeWork conversation: { role: 'user'|'helper', text }
+  askHistory: [],      // Ask HomeWork AI conversation: { role: 'user'|'helper', text }
   feedQuery: '',
   roleChoice: null,    // 'work' | 'home', picked on the role screen
   currentListing: null,// { type: 'job'|'house', data } open in the detail view
@@ -395,7 +395,7 @@ Object.assign(I18N.en, {
   contactMsgPh: 'How can we help?',
   roleWork: 'FIND WORK', roleHome: 'FIND A HOME',
   notifAria: 'Notifications', searchAria: 'Search jobs or houses',
-  askAria: 'Ask HomeWork a question', askVoiceAria: 'Ask by voice',
+  askAria: 'Ask HomeWork AI a question', askVoiceAria: 'Ask by voice',
   writeMsgAria: 'Write a message', voiceAria: 'Record a voice message',
   sendMsgAria: 'Send message', backDashboard: '← BACK TO DASHBOARD',
   companyLabel: 'COMPANY / BUSINESS NAME', categoryLabel: 'CATEGORY',
@@ -448,15 +448,15 @@ Object.assign(I18N.en, {
   nearMe: '📍 NEAR ME', nearMeOn: '📍 NEAR ME ✓', locating: '📍 LOCATING…',
   saveSearch: '☆ SAVE THIS SEARCH', mapView: '🗺 MAP VIEW', closeMap: '✕ CLOSE MAP',
   savedSearches: 'MY SAVED SEARCHES',
-  askTitle: 'ASK HOMEWORK', askTag: 'SMART HELPER — JOBS & HOUSES ADVISOR',
-  askLead: 'Ask in English, French or Pidgin — by text or voice. It advises from the real jobs and houses on HomeWork237 and general guidance about jobs, houses and places. It is a smart in-app helper, not an external AI — and it never invents prices or listings.',
+  askTitle: 'ASK HOMEWORK AI', askTag: 'AI ADVISOR — JOBS & HOUSES',
+  askLead: 'Ask HomeWork AI in English, French or Pidgin — by text or voice. It is an AI advisor in the app: it advises from the real jobs and houses on HomeWork237 and general guidance about jobs, houses and places — and it never invents prices or listings.',
   askChip1: 'Find me a plumber job in Douala',
   askChip2: 'Is 50,000 FCFA fair for a room in Bonabéri?',
   askChip3: 'Help me write a job post',
   askChip4: 'How do I avoid scams?',
   askChip5: 'About plumbing jobs',
   askChip6: 'Before paying for a house',
-  askPh: 'Ask about a job or a house…', askBtn: 'ASK',
+  askPh: 'Ask the AI about a job or a house…', askBtn: 'ASK AI',
   askEmpty: 'Ask something first — for example "plumber in Douala", "plombier à Douala", or tap one of the suggestions above.',
   askThinking: 'Thinking…', askListening: 'Listening… speak now.',
   askNoVoice: 'Voice input is not supported in this browser — please type your question.',
@@ -464,7 +464,7 @@ Object.assign(I18N.en, {
   askVoiceFail: 'Voice input did not work — please type your question.',
   askNoMatch: 'NO MATCHING LISTINGS',
   askNoMatchSub: 'Try a wider search — for example just "plumber" or just "Douala".',
-  askFail: 'Ask HomeWork could not answer right now: ',
+  askFail: 'Ask HomeWork AI could not answer right now: ',
   feedJobs: 'JOBS', feedHouses: 'HOUSES', feedList: '▦ LIST', feedReel: '▶ REEL',
   feedLoading: 'Loading listings…', feedLoadingMore: 'Loading more listings…', loadMore: 'LOAD MORE',
   feedShowing: 'Showing {n} of {total} {type}s — keep scrolling for more.',
@@ -792,15 +792,15 @@ Object.assign(I18N.fr, {
   nearMe: '📍 PRÈS DE MOI', nearMeOn: '📍 PRÈS DE MOI ✓', locating: '📍 LOCALISATION…',
   saveSearch: '☆ ENREGISTRER CETTE RECHERCHE', mapView: '🗺 VUE CARTE', closeMap: '✕ FERMER LA CARTE',
   savedSearches: 'MES RECHERCHES ENREGISTRÉES',
-  askTitle: 'DEMANDER À HOMEWORK', askTag: 'ASSISTANT INTELLIGENT — CONSEILLER EMPLOIS ET LOGEMENTS',
-  askLead: 'Demandez en anglais, en français ou en pidgin — par texte ou par voix. Il conseille à partir des vrais emplois et logements sur HomeWork237 et de conseils généraux sur les emplois, les logements et les lieux. C’est un assistant intelligent dans l’application, pas une IA externe — et il n’invente jamais de prix ni d’annonces.',
+  askTitle: 'DEMANDER À HOMEWORK AI', askTag: 'CONSEILLER IA — EMPLOIS ET LOGEMENTS',
+  askLead: 'Demandez à HomeWork AI en anglais, en français ou en pidgin — par texte ou par voix. C’est un conseiller IA dans l’application : il conseille à partir des vrais emplois et logements sur HomeWork237 et de conseils généraux sur les emplois, les logements et les lieux — et il n’invente jamais de prix ni d’annonces.',
   askChip1: 'Trouve-moi un emploi de plombier à Douala',
   askChip2: 'Est-ce que 50 000 FCFA, c’est juste pour une chambre à Bonabéri ?',
   askChip3: 'Aide-moi à rédiger une annonce d’emploi',
   askChip4: 'Comment éviter les arnaques ?',
   askChip5: 'À propos des emplois de plomberie',
   askChip6: 'Avant de payer pour un logement',
-  askPh: 'Demandez pour un emploi ou un logement…', askBtn: 'DEMANDER',
+  askPh: 'Demandez à l’IA pour un emploi ou un logement…', askBtn: 'DEMANDER À L’IA',
   askEmpty: 'Posez d’abord une question — par exemple « plombier à Douala », « plombier à Douala », ou touchez une des suggestions ci-dessus.',
   askThinking: 'Réflexion…', askListening: 'J’écoute… parlez maintenant.',
   askNoVoice: 'La saisie vocale n’est pas prise en charge par ce navigateur — veuillez taper votre question.',
@@ -808,7 +808,7 @@ Object.assign(I18N.fr, {
   askVoiceFail: 'La saisie vocale n’a pas fonctionné — veuillez taper votre question.',
   askNoMatch: 'AUCUNE ANNONCE CORRESPONDANTE',
   askNoMatchSub: 'Essayez une recherche plus large — par exemple juste « plombier » ou juste « Douala ».',
-  askFail: 'HomeWork237 n’a pas pu répondre pour l’instant : ',
+  askFail: 'Ask HomeWork AI n’a pas pu répondre pour l’instant : ',
   feedJobs: 'EMPLOIS', feedHouses: 'LOGEMENTS', feedList: '▦ LISTE', feedReel: '▶ REEL',
   feedLoading: 'Chargement des annonces…', feedLoadingMore: 'Chargement d’autres annonces…', loadMore: 'CHARGER PLUS',
   feedShowing: 'Affichage de {n} sur {total} {type}s — continuez à défiler pour en voir plus.',
@@ -1052,7 +1052,7 @@ Object.assign(I18N.fr, {
   contactMsgPh: 'Comment pouvons-nous vous aider ?',
   roleWork: 'TROUVER DU TRAVAIL', roleHome: 'TROUVER UN LOGEMENT',
   notifAria: 'Notifications', searchAria: 'Chercher des emplois ou des logements',
-  askAria: 'Posez une question à HomeWork', askVoiceAria: 'Demander par voix',
+  askAria: 'Posez une question à Ask HomeWork AI', askVoiceAria: 'Demander par voix',
   writeMsgAria: 'Écrivez un message', voiceAria: 'Enregistrer un message vocal',
   sendMsgAria: 'Envoyer le message', backDashboard: '← RETOUR AU TABLEAU DE BORD',
   companyLabel: 'ENTREPRISE / NOM DE L’ENTREPRISE', categoryLabel: 'CATÉGORIE',
@@ -1155,15 +1155,15 @@ Object.assign(I18N.pidgin, {
   nearMe: '📍 NEAR ME', nearMeOn: '📍 NEAR ME ✓', locating: '📍 E DEY FIND…',
   saveSearch: '☆ SAVE DIS SEARCH', mapView: '🗺 MAP VIEW', closeMap: '✕ CLOSE MAP',
   savedSearches: 'MA SAVED SEARCH DEM',
-  askTitle: 'ASK HOMEWORK', askTag: 'SMART HELPER — WOK & HAUS ADVISOR',
-  askLead: 'Ask for English, French or Pidgin — by text or voice. E dey advise from di real wok and haus dem for HomeWork237 and general advice about wok, haus and place. E na smart helper inside di app, no be outside AI — and e no dey invent price or listing.',
+  askTitle: 'ASK HOMEWORK AI', askTag: 'AI ADVISOR — WOK & HAUS',
+  askLead: 'Ask HomeWork AI for English, French or Pidgin — by text or voice. Na AI advisor inside di app: e dey advise from di real wok and haus dem for HomeWork237 and general advice about wok, haus and place — and e no dey invent price or listing.',
   askChip1: 'Find plomba wok for me for Douala',
   askChip2: '50,000 FCFA fair for room for Bonabéri?',
   askChip3: 'Help me write wok post',
   askChip4: 'How I fit avoid scam?',
   askChip5: 'About plomba wok',
   askChip6: 'Before I pay for haus',
-  askPh: 'Ask about wok or haus…', askBtn: 'ASK',
+  askPh: 'Ask di AI about wok or haus…', askBtn: 'ASK AI',
   askEmpty: 'Ask sometin first — for example "plumber in Douala", "plombier à Douala", or tap one of di suggestion dem above.',
   askThinking: 'E dey tink…', askListening: 'E dey listen… tok now.',
   askNoVoice: 'Voice input no dey wok for dis browser — abeg type your question.',
@@ -1171,7 +1171,7 @@ Object.assign(I18N.pidgin, {
   askVoiceFail: 'Voice input no wok — abeg type your question.',
   askNoMatch: 'NO LISTING MATCH',
   askNoMatchSub: 'Try wider search — for example just "plumber" or just "Douala".',
-  askFail: 'Ask HomeWork no fit answer right now: ',
+  askFail: 'Ask HomeWork AI no fit answer right now: ',
   feedJobs: 'WOK DEM', feedHouses: 'HAUS DEM', feedList: '▦ LIST', feedReel: '▶ REEL',
   feedLoading: 'E dey load listing dem…', feedLoadingMore: 'E dey load more listing dem…', loadMore: 'LOAD MORE',
   feedShowing: 'E dey show {n} out of {total} {type}s — keep scroll for more.',
@@ -1415,7 +1415,7 @@ Object.assign(I18N.pidgin, {
   contactMsgPh: 'How we fit help you?',
   roleWork: 'FIND WOK', roleHome: 'FIND HAUS',
   notifAria: 'Notification dem', searchAria: 'Find wok or haus',
-  askAria: 'Ask HomeWork question', askVoiceAria: 'Ask by voice',
+  askAria: 'Ask HomeWork AI question', askVoiceAria: 'Ask by voice',
   writeMsgAria: 'Write message', voiceAria: 'Record voice message',
   sendMsgAria: 'Send message', backDashboard: '← BACK TO DASHBOARD',
   companyLabel: 'COMPANY / BUSINESS NAME', categoryLabel: 'CATEGORY',
@@ -2013,10 +2013,10 @@ function renderReel() {
   }
 }
 
-/** Ask HomeWork advisor — a chat, not just one answer box. The conversation
+/** Ask HomeWork AI advisor — a chat, not just one answer box. The conversation
     stays in this session (state.askHistory) so follow-ups work ("what about
     in Yaoundé?"). The server is a rules-based helper on live listings +
-    general knowledge — honestly labelled on the page, not an LLM. */
+    general knowledge — labelled "Ask HomeWork AI" on the page, not an LLM. */
 function askBubble(role, text) {
   const chat = $('#askChat');
   const div = document.createElement('div');
@@ -2055,7 +2055,7 @@ async function askHomeWork(prefilled) {
     thinking.textContent = t('askFail') + e.message + t('askTryAgain');
   }
 }
-/** Voice input for Ask HomeWork: browser speech recognition where it
+/** Voice input for Ask HomeWork AI: browser speech recognition where it
     exists; otherwise a plain message — never a silent failure. */
 function askByVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3996,7 +3996,7 @@ function init() {
     });
   }
 
-  // Ask HomeWork — text question -> POST /api/ask -> answer + live cards.
+  // Ask HomeWork AI — text question -> POST /api/ask -> answer + live cards.
   // Chat-style: the conversation stays in the session for follow-ups.
   $('#askBtn').addEventListener('click', () => askHomeWork());
   $('#askInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); askHomeWork(); } });

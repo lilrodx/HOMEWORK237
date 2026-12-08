@@ -1,5 +1,24 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Ask HomeWork relabelled "Ask HomeWork AI" — done locally, NOT live yet (parent handles the push)
+
+The founder said on a voice call: "the part for Ask Homework, you have to put Ask Homework AI so that they should know that it's AI they're talking to."
+
+**What changed.** The feature is now labelled "Ask HomeWork AI" everywhere users see it — section heading, tag, intro line, input placeholder, ASK button and aria labels — in all three languages:
+- EN: heading `ASK HOMEWORK AI`, tag `AI ADVISOR — JOBS & HOUSES`, lead "Ask HomeWork AI in English, French or Pidgin — by text or voice. It is an AI advisor in the app…", placeholder "Ask the AI about a job or a house…", button `ASK AI`, fail message "Ask HomeWork AI could not answer right now: ".
+- FR: heading `DEMANDER À HOMEWORK AI`, tag `CONSEILLER IA — EMPLOIS ET LOGEMENTS`, lead "Demandez à HomeWork AI… C’est un conseiller IA dans l’application…", placeholder "Demandez à l’IA pour un emploi ou un logement…", button `DEMANDER À L’IA`, fail message "Ask HomeWork AI n’a pas pu répondre pour l’instant : ".
+- Pidgin: heading `ASK HOMEWORK AI`, tag `AI ADVISOR — WOK & HAUS`, lead "Ask HomeWork AI… Na AI advisor inside di app…", placeholder "Ask di AI about wok or haus…", button `ASK AI`, fail message "Ask HomeWork AI no fit answer right now: ".
+- The old "SMART HELPER" tag and the "not an external AI" / "no be outside AI" wording are gone — they contradicted the new label. That includes the `adviceTag` line shown under answers (`server/index.js`, all three languages), now "Advice from Ask HomeWork AI — … it is an AI advisor, not a person." The feature itself is unchanged: same `/api/ask` endpoint, same answers from live listings, same "never invents prices or listings" promise.
+
+**Files changed:** `public/index.html` (static fallback heading/tag/lead/placeholder/aria), `public/app.js` (all three i18n blocks + comments), `server/index.js` + `server/knowledge.js` (comments only), `test/e2e.js` (+2 checks: served page shows ASK HOMEWORK AI + AI ADVISOR; all three dictionaries carry the AI titles/tags/fail messages and no SMART HELPER remains).
+
+**Verification done here.** `node --check` clean on all changed JS; `npm test` **175 passed, 0 failed** (was 173; +2 new checks). Local serve check (server booted with DATABASE_URL=pgmem): `/health` ok, homepage serves heading `ASK HOMEWORK AI`, tag `AI ADVISOR — JOBS & HOUSES`, the new lead, and `/app.js` carries all three titles and all three buttons.
+
+**Honesty note (for the parent, not a user-facing change):** the advisor engine is still a rules-based helper on live listings + general knowledge, not an LLM — the code comment now says "labelled 'Ask HomeWork AI' on the page, not an LLM". The "AI" label follows the founder's explicit instruction; the behaviour and the no-invented-prices promise are unchanged.
+
+**NOT live yet — parent action required.** No git repo exists in `homework237-port/` and `gh` is not logged in here (`gh auth status`: not logged into any GitHub hosts), so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route, as in all previous passes: `public/index.html`, `public/app.js`, `server/index.js`, `server/knowledge.js`, `test/e2e.js`, `PORT_STATUS.md`) and wait for the Render redeploy. No binary files changed, so no browser upload is needed. Live check at the start of this pass: the live homepage still served the old `ASK HOMEWORK` heading — do not tell the user it says "Ask HomeWork AI" until a fresh live check confirms it.
+
+
 ## Feed stuck on "Loading listings…" + refresh drops you back — FIXED locally, NOT live yet (parent handles the push)
 
 The founder reported on a voice call, twice, that posted jobs/houses never appear in his feed — it sticks on "Loading listings…" and never opens — and that every refresh throws him back to the Find Work / Find a Home chooser, then strictly: when logged in, a refresh must NEVER send him back to the landing/welcome page under any circumstance; the only way back is a deliberate tap (Menu → View Landing Page).
