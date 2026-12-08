@@ -48,6 +48,8 @@ The founder asked on a voice call about the line under FIND WORK / FIND A HOME â
 
 **Files changed:** `public/app.js`, `public/styles.css`, `test/e2e.js` (+1 check: subtitle strings absent, `#dashSub` emptied, `#dashSub:empty` rule present, Near Me still wired). `npm test` is **162 passed, 0 failed** (was 161).
 
+**Live verification (2026-12-08 ~20:23 WAT, phone UA):** Render redeployed from commit `ceacb994` after ~4.5 min. Live `/app.js` no longer contains `dashSubSeeker` or the "Near {city} and across Cameroon" string, contains `$('#dashSub').textContent = ''`, live `/styles.css` contains `#dashSub:empty`, `/health` 200, and the Near Me button is still served on the page. Row is gone live; no visual check of a logged-in dashboard was possible from here (subtitle only renders after login).
+
 ## Loose ID-card validation (2026-12-08, local â€” not pushed; parent handles the push)
 
 The founder corrected the strict CNI format on a voice call: "For the format of the ID card, just leave it like that. Any number that they put there just let's approve it if it looks like an ID card number because it's not actually a format for it." So there is now NO enforced CNI format.
