@@ -480,6 +480,26 @@ async function main() {
     check('employer marks the thread as read', markRead.json.read >= 1, JSON.stringify(markRead.json));
     const seekInbox = await req('GET', '/api/messages', { token: seekToken });
     check('seeker sees the message marked as read', seekInbox.json.items.some(m => m.id === msgId && m.read_at), JSON.stringify(seekInbox.json.items.map(m => [m.id, m.read_at])));
+    // ENDLESS CHAT (2026-12-08): the founder could only send one message —
+    // the thread composer broke after the first send and replies never
+    // arrived. The server must let both sides send many messages in a
+    // row in the same thread, and both must see all of them in order.
+    const chatBackAndForth = [
+      [empToken, seekId, 'Yes, it is still available. When can you start?'],
+      [seekToken, empId, 'I can start on Monday morning.'],
+      [empToken, seekId, 'Perfect, see you Monday at 8am in Bonaberi.'],
+      [seekToken, empId, 'Great, thank you! I will bring my tools.'],
+      [empToken, seekId, 'You are welcome. See you then!'],
+    ];
+    for (const [tok, rid, body] of chatBackAndForth) {
+      const r = await req('POST', '/api/messages', { token: tok, body: { receiverId: rid, body } });
+      check(`chat message sends (201): "${body.slice(0, 30)}…"`, r.status === 201, JSON.stringify(r.json));
+    }
+    const seekThread = await req('GET', '/api/messages', { token: seekToken });
+    const empThread = await req('GET', '/api/messages', { token: empToken });
+    const threadBodies = seekThread.json.items.map(m => m.body || '');
+    check('endless chat: seeker sees all 6 messages in order, both directions', seekThread.json.items.length >= 6 && threadBodies[0].includes('plumbing job') && threadBodies[threadBodies.length - 1].includes('See you then'), JSON.stringify(threadBodies));
+    check('endless chat: employer sees the same 6 messages in order', empThread.json.items.length >= 6 && empThread.json.items.map(m => m.body || '').join(' | ') === threadBodies.join(' | '), JSON.stringify(empThread.json.items.map(m => m.body)));
     const notifs = await req('GET', '/api/notifications', { token: empToken });
     check('employer has notifications (message + application + payment)', notifs.json.unread >= 2 && notifs.json.items.length >= 2, JSON.stringify(notifs.json));
     const notifRead = await req('POST', '/api/notifications/read-all', { token: empToken });
@@ -640,6 +660,19 @@ async function main() {
     check('top bar is compact (slim padding, small logo, small language picker EN/FR/Pidgin, small top-bar buttons)', page.text.includes('<option value="en">EN</option>') && page.text.includes('<option value="fr">FR</option>') && page.text.includes('<option value="pidgin">Pidgin</option>') && stylesCss.text.includes('min-height: 48px') && stylesCss.text.includes('.topbar .btn { padding: 0.35rem 0.7rem; font-size: 0.8rem;') && stylesCss.text.includes('max-width: 5.4rem') && stylesCss.text.includes('.brand-logo { width: 32px; height: 32px;'));
     check('language picker reads EN not IN (wide picker with room for the arrow, no IN option anywhere) + way back to your account both ways (logo + Hi-name chip go to the dashboard when logged in, Menu has a VIEW LANDING PAGE link)', page.text.includes('<option value="en">EN</option>') && !page.text.includes('<option value="en">IN</option>') && !page.text.includes('>IN</option>') && stylesCss.text.includes('min-width: 4.4rem') && stylesCss.text.includes('max-width: 5.4rem') && stylesCss.text.includes('padding: 0.2rem 1.15rem 0.2rem 0.35rem') && page.text.includes('id="brandLink"') && !page.text.includes('class="brand" href="#" data-nav="landing"') && page.text.includes('<button class="user-chip hidden" type="button" id="userChip"') && page.text.includes('data-i18n="viewLandingPage"') && page.text.includes('data-nav="landing" data-i18n="viewLandingPage"') && appJs.text.includes("brandLink.addEventListener('click'") && appJs.text.includes("userChip.addEventListener('click'") && appJs.text.includes("if (state.user) goTo('app')") && appJs.text.includes('backToDashboard') && appJs.text.includes("viewLandingPage: 'VIEW LANDING PAGE'") && appJs.text.includes("viewLandingPage: 'VOIR LA PAGE D’ACCUEIL'") && appJs.text.includes("viewLandingPage: 'SEE LANDING PAGE'"));
     check('feed can never stick on "Loading listings…" (api() 30 s timeout, stale feedLoading lock cleared, render crash shows plain error + TRY AGAIN)', appJs.text.includes('AbortController') && appJs.text.includes('30000') && appJs.text.includes("t('apiTimeout')") && appJs.text.includes('feedLoadingSince') && appJs.text.includes('feedRetryBtn') && appJs.text.includes("t('tryAgain')") && appJs.text.includes('feedLoadedOnce'));
+    // ENDLESS CHAT (2026-12-08): two client bugs made a chat stop after
+    // one message. (1) openThread() set state.threadPartner, then
+    // showTab('messages') called loadConversations(), whose
+    // showConversationsList() nulled the partner — so the thread
+    // composer always hit "Pick a conversation first" and could never
+    // send again, and the thread showed ALL messages unfiltered.
+    // (2) Nothing ever re-fetched the thread, so a reply sat invisible
+    // until the thread was closed and reopened. Fixed: showTab and
+    // loadConversations never touch an open thread; the thread polls
+    // every 5 s and the list every 10 s (stopped on leave/logout,
+    // skipped while hidden); the send button locks while sending and a
+    // failed send re-fetches instead of losing the message.
+    check('chat is endless in the client (open thread survives showTab, thread polls every 5 s, list polls every 10 s, send locks while sending, failed send re-fetches)', appJs.text.includes("if (tab === 'messages' && !state.threadPartner) loadConversations();") && appJs.text.includes('if (state.threadPartner) return;') && appJs.text.includes('startThreadPolling') && appJs.text.includes('setInterval(() => {') && appJs.text.includes('}, 5000)') && appJs.text.includes('}, 10000)') && appJs.text.includes('stopAllMsgPolling') && appJs.text.includes('sendBtn.disabled = true') && appJs.text.includes('msgLoadInFlight') && appJs.text.includes('visibilitychange'));
     // REGRESSION (2026-12-08): timeAgo() had a local `const t = <timestamp>`
     // shadowing the translator `t()`, so every listing newer than 7 days
     // threw "t is not a function" inside listingCard, renderFeed caught it

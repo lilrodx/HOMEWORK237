@@ -1661,7 +1661,13 @@ function showTab(tab) {
   saveUiState();
   if (tab === 'home') { renderHome(); loadSavedSearches(); }
   if (tab === 'profile') loadProfileTab();
-  if (tab === 'messages') loadConversations();
+  // Messages: only reload the conversation list when no thread is
+  // open. openThread() sets state.threadPartner first and then calls
+  // showTab('messages') — without this guard, loadConversations()
+  // would wipe the partner (showConversationsList nulls it) and the
+  // thread composer could never send again ("Pick a conversation
+  // first"), which is exactly how a chat got stuck after one message.
+  if (tab === 'messages' && !state.threadPartner) loadConversations();
   if (tab === 'menu') { loadNotifications(); fillMenuProfile(); loadTwoFaStatus(); }
 }
 
@@ -1871,6 +1877,7 @@ function updateAuthUI() {
 }
 
 function logout() {
+  stopAllMsgPolling(); // no live chat refresh after signing out
   state.token = null;
   state.user = null;
   state.twoFactorTemp = null;
@@ -3394,11 +3401,55 @@ function renderMapView() {
 
 /* ---------- messages ---------- */
 
+/* Live chat: a thread refreshes itself while it is open.
+   The founder was chatting with his friend and the reply never
+   arrived: loadMessages() only ran when the thread was opened or
+   after your own send, so a reply sat invisible until you left the
+   thread and came back. An open thread now re-fetches every 5 s
+   (the conversation list every 10 s while it is open), so messages
+   keep arriving in both directions — a real endless chat. Polling
+   stops the moment you leave the thread, switch tabs or log out,
+   and it never runs while the page is hidden, so it costs nothing
+   in the background. Overlapping fetches are skipped, so a slow
+   connection cannot stack requests. */
+let threadPollTimer = null;
+let convoPollTimer = null;
+let msgLoadInFlight = false;
+
+function startThreadPolling() {
+  stopThreadPolling();
+  threadPollTimer = setInterval(() => {
+    if (!state.threadPartner || document.hidden) return;
+    loadMessages();
+  }, 5000);
+}
+function stopThreadPolling() {
+  if (threadPollTimer) { clearInterval(threadPollTimer); threadPollTimer = null; }
+}
+function startConvoPolling() {
+  stopConvoPolling();
+  convoPollTimer = setInterval(() => {
+    if (state.threadPartner || document.hidden) return; // a thread is open — its own poll runs
+    if ($('#conversationsView') && $('#conversationsView').classList.contains('hidden')) return;
+    loadConversations();
+  }, 10000);
+}
+function stopConvoPolling() {
+  if (convoPollTimer) { clearInterval(convoPollTimer); convoPollTimer = null; }
+}
+function stopAllMsgPolling() { stopThreadPolling(); stopConvoPolling(); }
+
 /** Conversation list — like the prototype: one row per partner, grouped
     by partner, sorted by latest message; avatar (photo or initial),
     bold name, truncated last message, time-ago on the right. */
 async function loadConversations() {
+  // Never render the list over an open thread: openThread() calls
+  // showTab('messages'), and the list would wipe the thread partner.
+  if (state.threadPartner) return;
   showConversationsList();
+  // The list keeps itself fresh too, so a new reply shows up as an
+  // unread badge without leaving Messages.
+  startConvoPolling();
   // ALL / UNREAD filter chips keep the state they were left in.
   $$('.msg-filter').forEach(b => b.classList.toggle('active', b.dataset.msgFilter === (state.msgFilter || 'all')));
   const list = $('#conversationsList');
@@ -3460,6 +3511,7 @@ async function loadConversations() {
 
 function showConversationsList() {
   state.threadPartner = null;
+  stopThreadPolling(); // leaving the thread stops its live refresh
   $('#conversationsView').classList.remove('hidden');
   $('#threadView').classList.add('hidden');
 }
@@ -3495,18 +3547,35 @@ async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified
   $('#conversationsView').classList.add('hidden');
   $('#threadView').classList.remove('hidden');
   await loadMessages();
+  // The thread now refreshes itself while it stays open, so the other
+  // person's replies arrive without leaving and coming back.
+  startThreadPolling();
 }
 
 async function loadMessages() {
-  if (!state.user) return;
+  if (!state.user || msgLoadInFlight) return; // a poll already fetching — do not stack
   const box = $('#threadMessages');
+  // Remember whether the user was already at the bottom (and how many
+  // messages were in this thread) so a poll refresh never yanks them
+  // away from the history they are reading.
+  const wasNearBottom = box ? (box.scrollHeight - box.scrollTop - box.clientHeight < 120) : true;
+  const partnerId = state.threadPartner && state.threadPartner.id;
+  const prevThreadCount = partnerId
+    ? (state.messages || []).filter(m => String(m.sender_id || m.senderId) === String(partnerId) || String(m.receiver_id || m.receiverId) === String(partnerId)).length
+    : (state.messages || []).length;
+  msgLoadInFlight = true;
+  let failed = null;
   try {
     state.messages = itemsOf(await api('/api/messages')); // GET /api/messages
   } catch (e) {
-    box.innerHTML = '<p class="dim">' + esc(t('msgLoadFail')) + esc(e.message) + '</p>';
+    failed = e;
+  } finally {
+    msgLoadInFlight = false;
+  }
+  if (failed) {
+    box.innerHTML = '<p class="dim">' + esc(t('msgLoadFail')) + esc(failed.message) + '</p>';
     return;
   }
-  const partnerId = state.threadPartner && state.threadPartner.id;
   const thread = partnerId
     ? state.messages.filter(m => String(m.sender_id || m.senderId) === String(partnerId) || String(m.receiver_id || m.receiverId) === String(partnerId))
     : state.messages;
@@ -3537,7 +3606,9 @@ async function loadMessages() {
     }
     box.appendChild(bubble);
   });
-  box.scrollTop = box.scrollHeight;
+  // Only jump to the bottom when the user was already there or new
+  // messages arrived — a poll must not drag them out of old history.
+  if (wasNearBottom || thread.length > prevThreadCount) box.scrollTop = box.scrollHeight;
   // Opening a thread marks the partner's messages to me as read, so they
   // see ✓✓ Seen. The list behind refreshes the next time it is opened.
   if (partnerId) {
@@ -4109,18 +4180,38 @@ function init() {
     ev.preventDefault();
     const msg = $('#threadMsg');
     const input = $('#threadInput');
+    const sendBtn = ev.currentTarget.querySelector('button[type="submit"]');
     const partner = state.threadPartner;
     if (!partner) { msg.textContent = t('pickConvo'); return; }
     if (!input.value.trim()) return;
+    // One send at a time: the button stays disabled until the server
+    // answers, so a slow connection cannot double-send the same text.
+    if (sendBtn) sendBtn.disabled = true;
+    const text = input.value.trim();
     try {
-      await api('/api/messages', { method: 'POST', body: { receiverId: partner.id, body: input.value.trim() } });
+      await api('/api/messages', { method: 'POST', body: { receiverId: partner.id, body: text } });
       input.value = '';
       msg.textContent = '';
       await loadMessages();
     } catch (e) {
       msg.textContent = t('msgSendFail') + e.message;
       msg.className = 'form-msg error';
+      // The message may still have been saved on the server even when
+      // the request timed out (Render waking up): re-fetch so the user
+      // sees whether it landed, instead of sending it twice.
+      try { await loadMessages(); } catch (_) { /* error already shown */ }
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
+      input.focus();
     }
+  });
+
+  // Coming back to the tab refreshes the chat once, so a reply that
+  // arrived while the page was hidden shows up immediately.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !state.user || !state.token) return;
+    if (state.threadPartner) loadMessages();
+    else if (!$('#tab-messages').classList.contains('hidden') && !$('#conversationsView').classList.contains('hidden')) loadConversations();
   });
 
   // Voice note in Messages: MediaRecorder -> POST /api/messages/voice.

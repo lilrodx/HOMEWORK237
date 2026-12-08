@@ -1,5 +1,27 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## MESSAGING FIXED — endless chat (was: "I can only send a message once") — done locally, NOT live yet (parent handles the push)
+
+The founder was chatting with his friend live and it did not work: "When I send a message I cannot receive, the person sending it back cannot send me a message back. And I cannot send another message. So that means I can only send a message once."
+
+**Root causes found — two client bugs; the server was never broken.**
+1. **The thread composer could never send.** `openThread()` set `state.threadPartner`, then called `showTab('messages')`, which unconditionally called `loadConversations()`, whose `showConversationsList()` sets `state.threadPartner = null`. So every opened thread lost its partner: the thread showed ALL of the user's messages unfiltered, and the reply composer always hit "Pick a conversation first." The first message works because it is sent from the listing page, not the thread — after that, no more sending was possible. That is the "only one message" bug.
+2. **Replies never arrived.** Nothing ever re-fetched the thread: `loadMessages()` only ran when the thread was opened or after your own send. A reply sat invisible until you left the thread and came back. That is the "cannot receive" bug.
+
+**Fix (`public/app.js` only + cache-buster in `public/index.html`).**
+- `showTab('messages')` now only reloads the conversation list when no thread is open (`!state.threadPartner`), and `loadConversations()` returns early if a thread is open — an open thread can no longer be wiped.
+- Live refresh: an open thread re-fetches every 5 s, the conversation list every 10 s while it is open (unread badges update too). Polling stops on leaving the thread, switching tabs or logging out, never runs while the page is hidden, and skips overlapping fetches so a slow connection cannot stack requests. Returning to a visible tab refreshes once.
+- `loadMessages()` keeps the user's scroll place: it only jumps to the bottom if they were already near it or new messages arrived, so a poll never drags them out of old history.
+- Sending is safe on a slow connection: the send button locks while a send is in flight (no double-send), and a failed send re-fetches — the message may have been saved even when the request timed out (Render waking up), so the user sees whether it landed instead of sending it twice.
+- Cache-buster bumped `v=20261208e` → `v=20261208f` (app.js + styles.css) so a phone cannot keep serving the one-message build.
+
+**Proof, not theory.**
+- Live API (real site, two fresh accounts): 6 messages back and forth, seeker ↔ employer, all 201; both inboxes return all 6 in order.
+- Behavioural proof (real client code in jsdom against the real local server, logged in as the seeker): thread opens showing only that conversation (1 bubble); 2nd and 3rd messages send from the thread composer with the input clearing and no "Pick a conversation" error; two employer replies arrive by themselves via the 5 s poll with no click or refresh (4, then 5 bubbles); the seeker sends again after receiving (6 bubbles) — endless chat, both directions.
+- `npm test` **248 passed, 0 failed** (was 240; +5 new endless-chat server checks and +1 client marker check).
+
+**NOT live yet — parent action required.** No git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route, as in all previous passes: `public/app.js`, `public/index.html`, `test/e2e.js`, `PORT_STATUS.md`) and wait for the Render redeploy. No binary files changed, so no browser upload is needed. **Live verification still needed after the deploy, in a real browser at phone width:** log in as the test seeker, open the thread with the test employer, send two messages in a row, have the employer reply, and confirm the reply appears within seconds without leaving the thread — then reply back again. Do not tell the user it works until that live phone check passes. Note: the payment-removal pass is also awaiting its push — push the latest combined files, not an older snapshot.
+
 ## ALL PAYMENT / MOBILE-MONEY REMOVED — done locally, NOT live yet (parent handles the push)
 
 The founder said on a voice call, twice: "And remove this for mobile money I told you. Anything concerning payment." Then, clarified: "Remove everything concerning payment. In the app, just leave apply. Apply and send message. That's all."
