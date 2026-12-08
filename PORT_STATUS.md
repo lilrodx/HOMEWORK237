@@ -1,5 +1,21 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Hero rebuilt horizontal, text no longer squeezed (2026-12-08)
+
+The user asked for the first page to be horizontal — text and picture side
+by side, text not squeezed — and for more pictures on the landing page.
+Root cause: the whole page was capped at `main { max-width: 768px }`, so
+at desktop widths the hero's 1.2fr/0.8fr split left the text column only
+~400px wide. Fixed: main is now 1120px wide; the hero splits 1fr/1fr with
+a 2.5rem gap (3.5rem at ≥960px), photo 420px tall, H1 3rem at ≥960px.
+Mobile still stacks cleanly (text above, photo below, full width).
+Also added a wide photo banner before How it works — two builders
+studying plans (`builders-plans.jpg`, Pexels, Emmanuel Codden, free
+licence, no attribution needed) — and a "DOUALA · CAMEROON" chip on the
+hero photo. Founder / About section still left empty on purpose, waiting
+for the picture he will send himself. No credit line on the page; sources
+are recorded in `IMAGE_SOURCES.md` only.
+
 ## User's own photos replace the Wikimedia photos (2026-12-08)
 
 The user sent three of his own photos and said "Add these and more if

@@ -89,7 +89,7 @@ h2 { font-size: 1.4rem; border-left: 4px solid var(--accent); padding-left: 0.6r
 
 /* ---------- layout ---------- */
 /* Prototype: centred max-w-3xl column (768px). */
-main { max-width: 768px; margin: 0 auto; padding: 0 1rem 6rem; }
+main { max-width: 1120px; margin: 0 auto; padding: 0 1rem 6rem; }
 .view { padding-top: 1rem; }
 .section { padding: 2rem 0 0.5rem; }
 .section-lead { font-size: 1.1rem; max-width: 640px; }
@@ -161,7 +161,12 @@ label { display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.8
 .notice { background: var(--accent-soft); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.9rem; }
 
 /* ---------- landing ---------- */
+/* Hero: proper horizontal two-column layout — text on one side, photo on the
+   other, side by side, with generous room so the text is never squeezed.
+   The page used to be capped at 768px wide, which left the text column
+   only ~400px; the main container is now 1120px and the hero splits 1:1. */
 .hero { display: grid; gap: 1.5rem; padding: 2rem 0 1rem; align-items: center; }
+.hero-text, .hero-art { min-width: 0; }
 .hero-accent { color: var(--accent); }
 .hero-sub { font-size: 1.15rem; max-width: 560px; }
 .eyebrow { color: var(--accent); font-weight: 800; letter-spacing: 0.12em; font-size: 0.8rem; margin: 0; }
@@ -225,6 +230,10 @@ label { display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.8
 .photo-strip img { width: 100%; height: 150px; object-fit: cover; display: block; transition: transform .35s ease; }
 .photo-strip figure:hover img { transform: scale(1.05); }
 .photo-strip figcaption { font-size: 0.75rem; font-weight: 700; padding: 0.5rem 0.6rem; }
+/* wide photo banner — one more real picture on the landing page */
+.photo-banner { position: relative; margin: 2rem 0 0; border-radius: 20px; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.18); }
+.photo-banner img { width: 100%; height: 320px; object-fit: cover; display: block; }
+.photo-banner figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.2rem 1.4rem; background: linear-gradient(transparent, rgba(0,0,0,.75)); color: #fff; font-weight: 800; letter-spacing: 0.06em; font-size: 1rem; }
 .center { text-align: center; }
 .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-top: 1rem; }
 .stat { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; text-align: center; }
@@ -407,7 +416,9 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
 /* ---------- wider screens ---------- */
 @media (min-width: 640px) {
   h1 { font-size: 2.6rem; }
-  .hero { grid-template-columns: 1.2fr 0.8fr; }
+  /* side by side, equal halves, wide gap — text gets ~500px, never squeezed */
+  .hero { grid-template-columns: 1fr 1fr; gap: 2.5rem; padding: 3rem 0 1.5rem; }
+  .hero-photo { height: 420px; }
   .stats { grid-template-columns: repeat(4, 1fr); }
   .cards-3 { grid-template-columns: repeat(3, 1fr); }
   .feed { grid-template-columns: repeat(2, 1fr); }
@@ -415,6 +426,8 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
   .role-cards { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 960px) {
+  h1 { font-size: 3rem; }
+  .hero { gap: 3.5rem; }
   .feed { grid-template-columns: repeat(3, 1fr); }
   .tabbar { max-width: 560px; left: 50%; transform: translateX(-50%); border: 1px solid var(--border); border-bottom: none; border-radius: 16px 16px 0 0; }
 }
