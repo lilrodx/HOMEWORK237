@@ -164,16 +164,17 @@ async function main() {
     check('Ask advisor judges a fair price in French', askFairFr.json.intent === 'fair-price' && askFairFr.json.answer.includes('25,000'), JSON.stringify(askFairFr.json));
 
     // --- ID-card number: hashed, last-4 only, never in plain text --------
-    // Cameroon CNI: no single format exists across generations, so the
-    // field accepts every documented form (8/9/10 digits, 17-digit 2025
-    // unique ID, region code + digits) and rejects anything else.
+    // LOOSE check, by the founder's decision (2026-12-08): there is no
+    // single CNI format, so any number that looks plausibly like an ID
+    // card number is approved (6–20 chars, at least 6 digits); only
+    // too-short, digit-free or gibberish values are rejected.
     const idBad = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('idCardNumber', 'abc'); return fd; })() });
     check('too-short ID number is rejected (400)', idBad.status === 400);
     const idBad2 = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('idCardNumber', '12345'); return fd; })() });
     check('5-digit ID number is rejected (400)', idBad2.status === 400);
     const idBad3 = await req('PATCH', '/api/profile', { token: seekToken, form: (() => { const fd = new FormData(); fd.append('idCardNumber', 'CE123'); return fd; })() });
     check('region code with too few digits is rejected (400)', idBad3.status === 400);
-    for (const [label, num, last4] of [['8-digit CNI', '12345678', '5678'], ['9-digit CNI', '123456789', '6789'], ['10-digit CNI', '1234567890', '7890'], ['17-digit 2025 CNI', '12345678901234567', '4567'], ['lowercase + spaces', 'ce 123 456 789', '6789']]) {
+    for (const [label, num, last4] of [['8-digit CNI', '12345678', '5678'], ['9-digit CNI', '123456789', '6789'], ['10-digit CNI', '1234567890', '7890'], ['17-digit 2025 CNI', '12345678901234567', '4567'], ['lowercase + spaces', 'ce 123 456 789', '6789'], ['7-digit (loose: any plausible length)', '1234567', '4567'], ['11-digit (loose)', '12345678901', '8901'], ['12-digit (loose)', '123456789012', '9012'], ['letters + digits (loose)', 'AB1234567', '4567'], ['dashes (loose)', '1234-5678-90', '7890']]) {
       const f = new FormData(); f.append('idCardNumber', num);
       const r = await req('PATCH', '/api/profile', { token: seekToken, form: f });
       check('CNI form accepted: ' + label, r.status === 200 && r.json.has_id_card === true && r.json.id_card_last4 === last4, JSON.stringify(r.json));
@@ -468,7 +469,7 @@ async function main() {
     check('social feed markers are on the page (featured row, reel, profile grid, ticks)', page.text.includes('featuredRow') && page.text.includes('reelFeed') && page.text.includes('feedModeReel') && appJs.text.includes('profileGridHtml') && appJs.text.includes('toggleLike') && appJs.text.includes('/api/likes/toggle') && appJs.text.includes('/api/featured') && appJs.text.includes('/api/messages/read') && appJs.text.includes('convo-unread'));
     check('language setting is on the page (top-bar select + menu buttons + dictionary)', page.text.includes('langSelectTop') && page.text.includes('data-lang-btn="fr"') && page.text.includes('data-lang-btn="pidgin"') && page.text.includes('data-i18n="languageSetting"') && appJs.text.includes('const I18N') && appJs.text.includes('setLanguage') && appJs.text.includes("localStorage.getItem('hw237_lang')") && appJs.text.includes("lang: currentLang"));
     check('language dictionaries cover French and Pidgin (hero + menu + save)', appJs.text.includes('TROUVER DU TRAVAIL') && appJs.text.includes('FIND WOK') && appJs.text.includes('FIND HAUS') && appJs.text.includes('MESSAGE DEM') && appJs.text.includes('MA PROFILE') && appJs.text.includes('LANGUE'));
-    check('CNI form hint is on the page (example + accepted forms, translated)', page.text.includes('data-i18n="idCardHint"') && page.text.includes('CE123456789') && page.text.includes('data-i18n-ph="idCardExample"') && appJs.text.includes('idCardFormatError') && appJs.text.includes('translateServerError') && appJs.text.includes('17-digit number on the back of the new card') && appJs.text.includes('numéro à 17 chiffres au dos de la nouvelle carte') && appJs.text.includes('17-digit number for back of di new card'));
+    check('loose ID hint is on the page (any plausible number, translated)', page.text.includes('data-i18n="idCardHint"') && page.text.includes('Any number printed on your ID card works') && page.text.includes('data-i18n-ph="idCardExample"') && appJs.text.includes('idCardFormatError') && appJs.text.includes('translateServerError') && appJs.text.includes('does not look like an ID card number') && appJs.text.includes('N’importe quel numéro imprimé sur votre carte') && appJs.text.includes('Any number wey dem print for your ID card'));
     const logo = await req('GET', '/logo.webp');
     check('logo file serves', logo.status === 200);
   } finally {

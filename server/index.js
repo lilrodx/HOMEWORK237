@@ -41,38 +41,28 @@ function validLang(v) {
     person gave an ID number" — it is NOT checked against any government
     register. Plausibility only: 6–20 letters/digits. */
 /**
- * Cameroon national ID card (CNI) number — verified formats, not invented.
- * There is NO single official CNI format: the number changed across
- * generations, so the field accepts every documented form and rejects
- * anything that matches none of them. Sources checked 2026-12-08:
- *  - dlocal Cameroon docs: CNI/ID document_id is 8 digits.
- *  - 2016 biometric CNI (Decree 2016/375): the card number is 9 digits;
- *    the MRZ line shows those 9 digits + 1 serial digit (10 digits).
- *  - 2025 redesigned CNI (Decree 2025/059): TWO identifiers — the card
- *    number on the front, and a 17-digit unique personal identifier on
- *    the reverse (DGSN, via the ART director-general).
- *  - KYC providers / DGSN receipt numbers: 2-letter region code
- *    (AD/CE/ES/EN/NO/SU/LT/OU) + digits, e.g. CE123456789, sometimes
- *    with trailing letters (variable 10-13 alphanumeric).
- * Normalise first (strip spaces/dashes, upper-case), then match one of:
- *  8 digits | 9 digits | 10 digits | 17 digits | region prefix + 9-11
- *  digits + optional 2 letters. The badge still only means "a number in
- *  a recognised CNI form was provided" — it is NOT checked against a
- *  government register. Full number is hashed (SHA-256); only last 4 kept.
+ * Cameroon national ID card (CNI) number — LOOSE check, by the founder's
+ * decision (2026-12-08): there is NO single official CNI format, so the
+ * field does NOT enforce one. Any number that looks plausibly like an ID
+ * card number is approved: 6–20 letters/digits after stripping spaces
+ * and dashes, with at least 6 digits, and not one character repeated.
+ * Anything shorter, digit-free, or obviously gibberish is rejected.
+ * The badge only means "a plausible ID number was provided" — it is NOT
+ * checked against a government register. Full number is hashed (SHA-256);
+ * only the last 4 characters are kept.
  */
 function hashIdCardNumber(value) {
   const v = String(value || '').trim().toUpperCase().replace(/[\s-]/g, '');
+  const digits = (v.match(/\d/g) || []).length;
   const ok =
-    /^\d{8}$/.test(v) ||
-    /^\d{9}$/.test(v) ||
-    /^\d{10}$/.test(v) ||
-    /^\d{17}$/.test(v) ||
-    /^[A-Z]{2}\d{9,11}[A-Z]{0,2}$/.test(v);
+    /^[A-Z0-9]{6,20}$/.test(v) &&
+    digits >= 6 &&
+    !/^(.)\1+$/.test(v);
   if (!ok) return null;
   return { hash: crypto.createHash('sha256').update(v).digest('hex'), last4: v.slice(-4) };
 }
 const ID_CARD_FORMAT_HINT =
-  'Enter your CNI number in the form printed on your card: 8, 9 or 10 digits, the 17-digit number on the back of the new card, or a region code + digits (e.g. CE123456789).';
+  'Enter the number printed on your ID card — at least 6 digits; letters, spaces and dashes are fine.';
 /** In-app notification (best-effort: a failed insert must never break
     the action that triggered it). */
 async function notify(userId, kind, title, body, linkType, linkId) {
@@ -615,7 +605,7 @@ app.post('/api/auth/register', async (req, res) => {
   if (String(password).length < 6) return sendError(res, 400, 'Password must be at least 6 characters.');
   if (language !== undefined && !validLang(language)) return sendError(res, 400, 'Language must be en, fr or pidgin.');
   const idCard = hashIdCardNumber(idCardNumber || id_card_number);
-  if ((idCardNumber || id_card_number) && !idCard) return sendError(res, 400, 'That ID card number is not in a recognised Cameroon CNI form. ' + ID_CARD_FORMAT_HINT);
+  if ((idCardNumber || id_card_number) && !idCard) return sendError(res, 400, 'That does not look like an ID card number. ' + ID_CARD_FORMAT_HINT);
   try {
     const hash = await bcrypt.hash(String(password), 10);
     const { rows } = await pool.query(
@@ -739,7 +729,7 @@ app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
     // Saving one marks the user ID-verified (badge = "ID number provided",
     // not a government-register check).
     const idNum = hashIdCardNumber(idCardNumber || id_card_number);
-    if ((idCardNumber || id_card_number) && !idNum) return sendError(res, 400, 'That ID card number is not in a recognised Cameroon CNI form. ' + ID_CARD_FORMAT_HINT);
+    if ((idCardNumber || id_card_number) && !idNum) return sendError(res, 400, 'That does not look like an ID card number. ' + ID_CARD_FORMAT_HINT);
     const verified = idNum ? true : (idCard === 'true' || idCard === true ? true : (idCard === 'false' || idCard === false ? false : null));
     // avatar_url = $9 directly (NOT COALESCE): $9 is null when the photo
     // was removed, and COALESCE would swallow that null and keep the old

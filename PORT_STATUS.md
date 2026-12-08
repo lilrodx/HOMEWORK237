@@ -1,5 +1,15 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Loose ID-card validation (2026-12-08, local — not pushed; parent handles the push)
+
+The founder corrected the strict CNI format on a voice call: "For the format of the ID card, just leave it like that. Any number that they put there just let's approve it if it looks like an ID card number because it's not actually a format for it." So there is now NO enforced CNI format.
+
+**Rule now (`hashIdCardNumber` in `server/index.js`).** After stripping spaces/dashes and upper-casing: 6–20 letters/digits, at least 6 digits, not one character repeated. That approves 7/11/12-digit numbers, letters + digits, and dashed numbers that the old strict rule (8/9/10/17 digits or region code + digits) rejected. Still rejected: too short (< 6 digits, e.g. `12345`, `CE123`), digit-free (`abc`), or one repeated character. Error message is now "That does not look like an ID card number. Enter the number printed on your ID card — at least 6 digits; letters, spaces and dashes are fine." (translated in `public/app.js` via `translateServerError` + `idCardFormatError` in EN/FR/Pidgin).
+
+**Unchanged privacy rules.** Full number is SHA-256 hashed server-side; only the last 4 characters are stored/returned; the number and hash are never returned by any API; the Verified ID badge only means "a plausible ID number was provided", never a government check. Hint text on the page (EN/FR/Pidgin) now reads "Any number printed on your ID card works — just enter it as it appears on the card."
+
+**Files changed:** `server/index.js`, `public/app.js`, `public/index.html`, `test/e2e.js`. `npm test` is **159 passed, 0 failed** (was 154; +5 new loose-acceptance checks). **Live verification still needed after push + Render redeploy:** a plausible ID number (e.g. 7 digits, or letters + digits) saves and gives the badge, and the full number is not exposed.
+
 ## Site-wide language setting: English / Français / Pidgin (2026-12-08, local — not pushed)
 
 The user asked for a language setting in Settings that switches the WHOLE

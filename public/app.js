@@ -207,13 +207,13 @@ function t(key, vars) {
 function langIs(v) { return LANGS.includes(v) ? v : 'en'; }
 
 /** Server error messages arrive in English. The ones a user can fix
-    themselves — a CNI number in the wrong form — are shown in the site
-    language instead (t('idCardFormatError')); anything else is returned
-    unchanged. The badge stays honest: it only means a number in a
-    recognised form was provided, never a government-register check. */
+    themselves — an ID card number that does not look like one — are shown
+    in the site language instead (t('idCardFormatError')); anything else
+    is returned unchanged. The badge stays honest: it only means a
+    plausible ID number was provided, never a government-register check. */
 function translateServerError(msg) {
   const m = String(msg || '');
-  if (/not in a recognised Cameroon CNI form/i.test(m)) return t('idCardFormatError');
+  if (/does not look like an ID card number/i.test(m)) return t('idCardFormatError');
   return m;
 }
 
@@ -368,8 +368,8 @@ Object.assign(I18N.en, {
   photoPreviewAlt: 'New profile photo preview',
   noTitle: '(No title)', likeAria: 'Like',
   idCardExample: 'e.g. 123456789',
-  idCardHint: 'Accepted: 8, 9 or 10 digits, the 17-digit number on the back of the new card, or a region code + digits (e.g. CE123456789).',
-  idCardFormatError: 'That ID card number is not in a recognised Cameroon CNI form. Enter your CNI number in the form printed on your card: 8, 9 or 10 digits, the 17-digit number on the back of the new card, or a region code + digits (e.g. CE123456789).',
+  idCardHint: 'Any number printed on your ID card works — just enter it as it appears on the card.',
+  idCardFormatError: 'That does not look like an ID card number. Enter the number printed on your card — at least 6 digits.',
   contactMsgPh: 'How can we help?',
   roleWork: 'FIND WORK', roleHome: 'FIND A HOME',
   notifAria: 'Notifications', searchAria: 'Search jobs or houses',
@@ -1011,8 +1011,8 @@ Object.assign(I18N.fr, {
   photoPreviewAlt: 'Aperçu de la nouvelle photo de profil',
   noTitle: '(Sans titre)', likeAria: 'Aimer',
   idCardExample: 'ex. 123456789',
-  idCardHint: 'Accepté : 8, 9 ou 10 chiffres, le numéro à 17 chiffres au dos de la nouvelle carte, ou un code de région + chiffres (ex. CE123456789).',
-  idCardFormatError: 'Ce numéro de carte d’identité n’est pas dans une forme reconnue de la CNI du Cameroun. Entrez votre numéro de CNI tel qu’il est imprimé sur votre carte : 8, 9 ou 10 chiffres, le numéro à 17 chiffres au dos de la nouvelle carte, ou un code de région + chiffres (ex. CE123456789).',
+  idCardHint: 'N’importe quel numéro imprimé sur votre carte d’identité fonctionne — entrez-le tel qu’il apparaît sur la carte.',
+  idCardFormatError: 'Ça ne ressemble pas à un numéro de carte d’identité. Entrez le numéro imprimé sur votre carte — au moins 6 chiffres.',
   contactMsgPh: 'Comment pouvons-nous vous aider ?',
   roleWork: 'TROUVER DU TRAVAIL', roleHome: 'TROUVER UN LOGEMENT',
   notifAria: 'Notifications', searchAria: 'Chercher des emplois ou des logements',
@@ -1367,8 +1367,8 @@ Object.assign(I18N.pidgin, {
   photoPreviewAlt: 'New profile photo preview',
   noTitle: '(No title)', likeAria: 'Like',
   idCardExample: 'e.g. 123456789',
-  idCardHint: 'Dem dey accept: 8, 9 or 10 digit, di 17-digit number for back of di new card, or region code + digit (e.g. CE123456789).',
-  idCardFormatError: 'Dis ID card number no be for recognised Cameroon CNI form. Enter your CNI number as e dey print for your card: 8, 9 or 10 digit, di 17-digit number for back of di new card, or region code + digit (e.g. CE123456789).',
+  idCardHint: 'Any number wey dem print for your ID card go work — just enter am as e dey for di card.',
+  idCardFormatError: 'Dis one no look like ID card number. Enter di number wey dem print for your card — at least 6 digit.',
   contactMsgPh: 'How we fit help you?',
   roleWork: 'FIND WOK', roleHome: 'FIND HAUS',
   notifAria: 'Notification dem', searchAria: 'Find wok or haus',
