@@ -269,9 +269,15 @@
             <input type="search" id="searchInput" placeholder="Search: driver, Akwa, studio, 50000…"
               aria-label="Search jobs or houses">
           </div>
-          <div class="ask-hint">
-            <strong>ASK HOMEWORK</strong>
-            <p>Type a job title, a quarter or a house type above and the feed filters instantly — in English, French or Pidgin.</p>
+          <div class="ask-box" id="askBox">
+            <h3>ASK HOMEWORK <span class="helper-tag">SMART HELPER — SEARCHES LIVE LISTINGS</span></h3>
+            <p class="dim">Ask in English, French or Pidgin — for example "plumber in Douala" or "plombier à Douala". It searches the real jobs and houses on HomeWork237 and answers from those listings only.</p>
+            <div class="ask-row">
+              <input type="text" id="askInput" placeholder="Ask about a job or a house…" aria-label="Ask HomeWork a question">
+              <button class="btn btn-primary" type="button" id="askBtn">ASK</button>
+            </div>
+            <div id="askAnswer" class="ask-answer hidden" role="status"></div>
+            <div id="askResults" class="feed" style="margin-top:0.75rem"></div>
           </div>
           <div class="feed-filter" role="tablist" aria-label="Jobs or houses">
             <button type="button" class="chip active" data-feed-filter="job" role="tab">JOBS</button>

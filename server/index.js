@@ -92,6 +92,86 @@ app.get('/api/stats', async (_req, res) => {
   } catch (e) { sendError(res, 500, e.message); }
 });
 
+// --- Ask HomeWork: a smart helper that searches LIVE listings -----------
+// No external AI, no API keys, no invented listings. It normalises the
+// question (English / French / Pidgin), translates common words to the
+// English terms used in listings, searches the real jobs + houses in the
+// database, and answers from those real amounts only. Authenticated, so
+// only a logged-in user can ask.
+const ASK_WORDS = {
+  // French -> English
+  plombier: 'plumber', plomberie: 'plumbing', chauffeur: 'driver', conducteur: 'driver',
+  maison: 'house', chambre: 'room', appartement: 'apartment', studio: 'studio',
+  cuisinier: 'cook', cuisine: 'cooking', macon: 'bricklayer', maçon: 'bricklayer',
+  peintre: 'painter', peinture: 'painting', electricien: 'electrician', électricien: 'electrician',
+  mecanicien: 'mechanic', mécanicien: 'mechanic', jardinier: 'gardener',
+  nounou: 'nanny', vendeur: 'seller', serveur: 'waiter', coiffeur: 'hairdresser',
+  tailleur: 'tailor', menuisier: 'carpenter', soudeur: 'welder', enseignant: 'teacher',
+  infirmier: 'nurse', infirmière: 'nurse', agent: 'agent', securite: 'security', sécurité: 'security',
+  salaire: 'pay', loyer: 'rent', travail: 'job', emploi: 'job', logement: 'house',
+  // Pidgin -> English
+  wok: 'job', haus: 'house', rum: 'room', moni: 'pay', plomba: 'plumber',
+  draiva: 'driver', kuk: 'cook', techa: 'teacher', kliner: 'cleaner', sekuriti: 'security',
+};
+const ASK_STOPWORDS = new Set(['a', 'an', 'the', 'i', 'me', 'my', 'please', 'svp', 'abeg', 'na', 'for', 'in', 'à', 'a', 'de', 'du', 'des', 'le', 'la', 'les', 'un', 'une', 'je', 'cherche', 'veux', 'need', 'want', 'looking', 'find', 'finds', 'finda', 'get', 'gimme', 'give', 'show', 'any', 'some', 'there', 'is', 'are', 'to', 'of', 'with', 'near', 'around', 'dans', 'sur', 'et', 'ou', 'qui', 'quoi', 'comment', 'where', 'when', 'how', 'much', 'combien']);
+function askTerms(raw) {
+  const norm = String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
+  return norm.split(/\s+/).filter(Boolean).map((w) => ASK_WORDS[w] || w).filter((w) => !ASK_STOPWORDS.has(w) && w.length > 1);
+}
+const ASK_LOCATIONS = new Set(['douala', 'yaounde', 'bafoussam', 'bamenda', 'kribi', 'garoua', 'buea', 'limbe', 'nkongsamba', 'akwa', 'bonaberi', 'deido', 'ndogbong', 'makepe', 'village', 'bonanjo', 'newbell']);
+function askScore(row, terms) {
+  const hay = { title: String(row.title || '').toLowerCase(), cat: String(row.category || row.house_type || '').toLowerCase(), desc: String(row.description || '').toLowerCase(), loc: String((row.location || '') + ' ' + (row.city || '')).toLowerCase() };
+  let score = 0, content = 0;
+  for (const t of terms) {
+    let s = 0;
+    if (hay.title.includes(t)) s += 3;
+    if (hay.cat.includes(t)) s += 2;
+    if (hay.desc.includes(t)) s += 1;
+    if (hay.loc.includes(t)) s += 2;
+    score += s;
+    if (!ASK_LOCATIONS.has(t)) content += s;
+  }
+  // A place name alone must not match everything in that town: if the
+  // question has a real job/house word, the listing must match that word.
+  const hasContentTerm = terms.some((t) => !ASK_LOCATIONS.has(t));
+  if (hasContentTerm && content === 0) return 0;
+  return score;
+}
+function askPriceSummary(rows, field) {
+  const nums = rows.map((r) => Number(r[field])).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (!nums.length) return null;
+  const fmt = (n) => n.toLocaleString('en-US') + ' FCFA';
+  const median = nums[Math.floor(nums.length / 2)];
+  return nums.length === 1 ? fmt(nums[0]) : 'between ' + fmt(nums[0]) + ' and ' + fmt(nums[nums.length - 1]) + ' (middle: ' + fmt(median) + ')';
+}
+const ASK_SCAM = 'Stay safe: never pay before you have seen the job or the house in person, and never pay an agent fee upfront. If someone asks for money first, stop and report them.';
+app.post('/api/ask', auth, async (req, res) => {
+  const q = String((req.body && (req.body.question || req.body.q)) || '').trim();
+  if (!q) return sendError(res, 400, 'Ask a question, for example "plumber in Douala".');
+  const terms = askTerms(q);
+  if (!terms.length) return sendError(res, 400, 'Ask a question, for example "plumber in Douala".');
+  try {
+    const [jobsRes, housesRes] = await Promise.all([
+      pool.query("SELECT j.*, u.name AS employer_name, u.city AS employer_city FROM jobs j JOIN users u ON u.id = j.employer_id WHERE j.status <> 'taken' ORDER BY j.created_at DESC LIMIT 100"),
+      pool.query("SELECT h.*, u.name AS landlord_name, u.city AS landlord_city FROM houses h JOIN users u ON u.id = h.landlord_id WHERE h.status <> 'taken' ORDER BY h.created_at DESC LIMIT 100"),
+    ]);
+    const jobs = jobsRes.rows.map((r) => ({ ...r, _s: askScore(r, terms) })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s).slice(0, 6).map(({ _s, ...r }) => r);
+    const houses = housesRes.rows.map((r) => ({ ...r, _s: askScore(r, terms) })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s).slice(0, 6).map(({ _s, ...r }) => r);
+    const total = jobs.length + houses.length;
+    let answer;
+    if (!total) {
+      answer = 'I searched the live listings and found no ' + (terms.some((t) => ['house', 'room', 'apartment', 'studio'].includes(t)) ? 'houses' : 'jobs or houses') + ' matching "' + q + '" right now. Try a wider search — for example just "plumber" or just "Douala" — or check back soon, because new posts appear as employers and landlords add them. ' + ASK_SCAM;
+    } else {
+      const parts = ['I found ' + jobs.length + ' job' + (jobs.length === 1 ? '' : 's') + ' and ' + houses.length + ' house' + (houses.length === 1 ? '' : 's') + ' matching "' + q + '" in the live listings.'];
+      if (jobs.length) { const p = askPriceSummary(jobs, 'pay_amount'); if (p) parts.push('The jobs here pay ' + p + ' — these are the real amounts on the listings below, not an estimate.'); }
+      if (houses.length) { const p = askPriceSummary(houses, 'price_amount'); if (p) parts.push('The houses here cost ' + p + ' — these are the real rents on the listings below.'); }
+      parts.push('Tap a card below to see photos, requirements and the poster\'s ratings, then message them from there. ' + ASK_SCAM);
+      answer = parts.join(' ');
+    }
+    res.json({ answer, query: q, terms, jobs, houses });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
 app.post('/api/contact', async (req, res) => {
   const { name, email, message } = req.body || {};
   if (!name || !email || !message) return sendError(res, 400, 'Name, email and message are all required.');

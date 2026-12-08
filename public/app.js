@@ -469,6 +469,38 @@ function renderFeed() {
   }
 }
 
+/** Ask HomeWork: send the typed question to /api/ask and show the answer
+    plus the matching live listings as clickable cards (tap one to open it).
+    Labelled honestly on the page as a smart helper that searches live
+    listings — not a large language model. */
+async function askHomeWork() {
+  const input = $('#askInput');
+  const ansEl = $('#askAnswer');
+  const resEl = $('#askResults');
+  const q = input.value.trim();
+  if (!q) {
+    ansEl.classList.remove('hidden');
+    ansEl.textContent = 'Ask something first — for example "plumber in Douala" or "plombier à Douala".';
+    return;
+  }
+  ansEl.classList.remove('hidden');
+  ansEl.textContent = 'Searching the live listings…';
+  resEl.innerHTML = '';
+  try {
+    const data = await api('/api/ask', { method: 'POST', body: { question: q } });
+    ansEl.textContent = data.answer || 'No answer came back — please try again.';
+    const jobs = data.jobs || [];
+    const houses = data.houses || [];
+    jobs.forEach((item) => resEl.appendChild(listingCard(item, 'job')));
+    houses.forEach((item) => resEl.appendChild(listingCard(item, 'house')));
+    if (!jobs.length && !houses.length) {
+      resEl.innerHTML = '<div class="empty-state"><p><strong>NO MATCHING LISTINGS</strong></p><p>Try a wider search — for example just "plumber" or just "Douala".</p></div>';
+    }
+  } catch (e) {
+    ansEl.textContent = 'Ask HomeWork could not answer right now: ' + e.message + ' Please try again.';
+  }
+}
+
 /** Home tab, role-specific like the prototype. */
 function renderHome() {
   const role = state.user && state.user.role ? state.user.role : 'seeker';
@@ -1491,6 +1523,10 @@ function init() {
     ev.preventDefault();
     const msg = $('#registerMsg');
     msg.textContent = 'Creating your account…'; msg.className = 'form-msg';
+    // Open the dashboard tab NOW, on the submit click, so the browser
+    // does not block it as a popup — the API call comes after.
+    let dashTab = null;
+    try { dashTab = window.open('about:blank', '_blank'); } catch (_) { dashTab = null; }
     try {
       const f = ev.target;
       const data = await api('/api/auth/register', {
@@ -1505,9 +1541,19 @@ function init() {
         },
       });
       await afterAuth(data, 'Account created — welcome to HomeWork237!');
-      $('#roleWelcome').textContent = 'WELCOME, ' + (state.user.name || '').toUpperCase() + '!';
-      showView('role'); // role choice: Find Work or Find a Home first
+      if (dashTab && !dashTab.closed) {
+        // Dashboard lives in the new tab; this tab stays on the landing page.
+        try { dashTab.location.href = '/?dashboard=1'; } catch (_) { /* same-origin, should not fail */ }
+        showView('landing'); loadStats(); loadLandingPreview();
+        toast('Your dashboard opened in a new tab — this page stays here.');
+      } else {
+        // Browser blocked the new tab: fall back to the old same-tab flow.
+        $('#roleWelcome').textContent = 'WELCOME, ' + (state.user.name || '').toUpperCase() + '!';
+        showView('role'); // role choice: Find Work or Find a Home first
+        if (dashTab === null) toast('Your browser blocked the new tab, so your dashboard opened here instead.');
+      }
     } catch (e) {
+      if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) { /* ignore */ } }
       msg.textContent = e.message; msg.className = 'form-msg error';
     }
   });
@@ -1683,9 +1729,26 @@ function init() {
   });
   if (state.token) {
     loadMe().then(() => {
-      if (state.user) { showView('app'); showTab('home'); loadFeed(); loadApplications(); }
+      if (!state.user) return;
+      // ?dashboard=1 — opened in a new tab after creating an account:
+      // seekers still pick Find Work / Find a Home first; employers and
+      // landlords go straight to their dashboard home.
+      if (new URLSearchParams(window.location.search).get('dashboard') === '1') {
+        if (state.user.role === 'seeker') {
+          $('#roleWelcome').textContent = 'WELCOME, ' + (state.user.name || '').toUpperCase() + '!';
+          showView('role');
+        } else {
+          showView('app'); showTab('home'); loadFeed(); loadApplications();
+        }
+        return;
+      }
+      showView('app'); showTab('home'); loadFeed(); loadApplications();
     });
   }
+
+  // Ask HomeWork — text question -> POST /api/ask -> answer + live cards.
+  $('#askBtn').addEventListener('click', askHomeWork);
+  $('#askInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); askHomeWork(); } });
 }
 
 document.addEventListener('DOMContentLoaded', init);

@@ -109,6 +109,21 @@ async function main() {
     const searchMiss = await req('GET', '/api/jobs?q=astronaut');
     check('search with no match is empty', searchMiss.json.items.length === 0);
 
+    // --- Ask HomeWork -------------------------------------------------------
+    const askNoAuth = await req('POST', '/api/ask', { body: { question: 'plumber in Douala' } });
+    check('Ask HomeWork needs a login (401)', askNoAuth.status === 401);
+    const askEmpty = await req('POST', '/api/ask', { token: seekToken, body: { question: '' } });
+    check('Ask HomeWork rejects an empty question (400)', askEmpty.status === 400);
+    const ask = await req('POST', '/api/ask', { token: seekToken, body: { question: 'plumber in Douala' } });
+    check('Ask HomeWork finds the live plumber job', ask.status === 200 && ask.json.jobs.length === 1 && ask.json.jobs[0].title.includes('Plumber'), JSON.stringify(ask.json));
+    check('Ask HomeWork answer quotes the real listed pay, not an invented one', ask.json.answer.includes('25,000'), ask.json.answer);
+    const askFr = await req('POST', '/api/ask', { token: seekToken, body: { question: 'plombier à Douala' } });
+    check('Ask HomeWork understands French (plombier à Douala)', askFr.status === 200 && askFr.json.jobs.length === 1, JSON.stringify(askFr.json));
+    const askHouse = await req('POST', '/api/ask', { token: seekToken, body: { question: 'room in Bonabéri' } });
+    check('Ask HomeWork finds the live house', askHouse.status === 200 && askHouse.json.houses.length === 1, JSON.stringify(askHouse.json));
+    const askMiss = await req('POST', '/api/ask', { token: seekToken, body: { question: 'astronaut in Douala' } });
+    check('Ask HomeWork is honest when nothing matches', askMiss.status === 200 && askMiss.json.jobs.length === 0 && askMiss.json.houses.length === 0 && /no .* matching|found no/i.test(askMiss.json.answer), JSON.stringify(askMiss.json));
+
     const save = await req('POST', '/api/saved/toggle', { token: seekToken, body: { type: 'job', id: jobId } });
     check('seeker saves the job', save.json.saved === true);
     const saved = await req('GET', '/api/saved', { token: seekToken });
@@ -205,6 +220,9 @@ async function main() {
     // --- Frontend is served -------------------------------------------------
     const page = await req('GET', '/');
     check('landing page serves (HTML, mentions HomeWork237)', page.status === 200 && page.text.includes('HomeWork237'));
+    check('Ask HomeWork box is on the page (askInput + askBtn)', page.text.includes('askInput') && page.text.includes('askBtn') && page.text.includes('ASK HOMEWORK'));
+    const appJs = await req('GET', '/app.js');
+    check('app.js serves and handles ?dashboard=1 + new-tab register', appJs.status === 200 && appJs.text.includes('dashboard') && appJs.text.includes("window.open('about:blank'") && appJs.text.includes('/api/ask'));
     const logo = await req('GET', '/logo.webp');
     check('logo file serves', logo.status === 200);
   } finally {

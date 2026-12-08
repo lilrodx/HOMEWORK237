@@ -1,5 +1,59 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Dashboard in a new tab after sign-up + Ask HomeWork now works (2026-12-08)
+
+Two changes the user asked for on a voice call, after the messaging demo:
+
+**1. Dashboard in a new tab after creating an account.** Before, sign-up
+replaced the landing page in the same tab. Now the register handler opens
+the dashboard tab synchronously on submit (`window.open('about:blank',
+'_blank')`, before the API call, so the browser does not block it as a
+popup), then after `afterAuth()` succeeds it navigates that tab to
+`/?dashboard=1` and the original tab goes back to the landing view with
+the toast "Your dashboard opened in a new tab — this page stays here."
+If the browser blocks the new tab, it falls back to the old same-tab
+role-choice view and says so. On load, `init()` honours `?dashboard=1`:
+after the saved token restores the user, a seeker sees the role-choice
+view (Find Work / Find a Home) and an employer/landlord goes straight to
+their dashboard home. Login is unchanged — it still opens the dashboard
+in the same tab. The role-choice step is kept in the new tab.
+
+**2. Ask HomeWork actually works.** Before, "ASK HOMEWORK" was only a
+static hint box saying the search filters the feed — there was no input,
+no endpoint, no helper, which is why the user said it was not working.
+Now there is a real box on the seeker Home tab (input + ASK button +
+answer area + results), labelled honestly "SMART HELPER — SEARCHES LIVE
+LISTINGS", and a new server endpoint `POST /api/ask` (logged-in users
+only). It normalises the question, translates common French and Pidgin
+words to the English terms used in listings (plombier → plumber,
+chauffeur → driver, maison → house, chambre → room, cuisinier → cook,
+maçon → bricklayer, salaire → pay; Pidgin wok → job, haus → house,
+plomba → plumber, draiva → driver, kuk → cook), searches the live jobs
+and houses in the database, and answers in plain language from those
+real listings only: what was found, fair-price guidance from the actual
+listed pay/rent (range + middle amount, never invented numbers), and a
+scam warning on every answer (never pay before seeing the job/house,
+never pay an agent fee upfront). A place name alone cannot match
+everything in that town — if the question has a job/house word, a
+listing must match that word. If nothing matches it says so honestly
+and suggests widening the search. It never invents listings. The client
+renders the answer and the matching listings as clickable cards that
+open the listing detail, and shows a plain error message if the call
+fails. No external AI, no API keys, no paid services, no new
+dependencies. Founder / About section untouched (still text-only,
+waiting for his picture); logo, favicon/og tags, portfolio link, hero
+layout, animations, themes and all existing features intact.
+- Tests: `npm test` **58 passed, 0 failed** (was 49; +9 new checks:
+  Ask needs login, empty question rejected, English + French + house
+  matches, honest no-match, real pay quoted, Ask box + `?dashboard=1`
+  markers in the served page/JS). One scoring bug was caught by the
+  tests and fixed: "astronaut in Douala" first matched everything
+  because of "Douala" alone.
+- Local serve verified: Ask returned the live test job for "plumber in
+  Douala", "plombier à Douala" and Pidgin "I need plomba wok for
+  Douala", all quoting the real 50,000 FCFA pay, and honestly found
+  nothing for "astronaut in Douala".
+
 ## Hero rebuilt horizontal, text no longer squeezed (2026-12-08)
 
 The user asked for the first page to be horizontal — text and picture side
