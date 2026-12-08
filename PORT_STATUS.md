@@ -1,5 +1,11 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Dashboard subtitle removed (2026-12-08, pushed live — see report)
+
+The founder asked on a voice call about the line under FIND WORK / FIND A HOME — "Near Douala and across Cameroon. Newest first. Is that really necessary?" — then said "Yes, take it off. Take it off. Take it off." So the subtitle is gone completely in all three languages: `updateDashTitle()` in `public/app.js` now always sets `#dashSub` to `''`, the three `dashSubSeeker` dictionary entries (EN/FR/Pidgin) are deleted, and `#dashSub:empty { display: none; }` in `public/styles.css` hides the element so no blank gap is left under the HOME title. The feed stays simple — search + endless scroll. Untouched on purpose: location still shows on each listing card, the "Near me" button/sorting, the popular-job tabs, and the Featured row (which is still newest-first by design).
+
+**Files changed:** `public/app.js`, `public/styles.css`, `test/e2e.js` (+1 check: subtitle strings absent, `#dashSub` emptied, `#dashSub:empty` rule present, Near Me still wired). `npm test` is **162 passed, 0 failed** (was 161).
+
 ## Loose ID-card validation (2026-12-08, local — not pushed; parent handles the push)
 
 The founder corrected the strict CNI format on a voice call: "For the format of the ID card, just leave it like that. Any number that they put there just let's approve it if it looks like an ID card number because it's not actually a format for it." So there is now NO enforced CNI format.

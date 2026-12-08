@@ -286,6 +286,10 @@ html[data-theme="dark"] .auth-tab.active { color: #0d1512; }
 
 /* ---------- dashboard / feed ---------- */
 .dash-head { padding-top: 0.5rem; }
+/* Dashboard subtitle is always empty now (the "Near Douala / across
+   Cameroon / newest first" line was removed), so hide the element
+   outright instead of leaving a blank gap under the title. */
+#dashSub:empty { display: none; }
 .search-row { display: flex; gap: 0.5rem; align-items: center; }
 .search-row input { margin-top: 0; }
 .search-icon { font-size: 1.1rem; }

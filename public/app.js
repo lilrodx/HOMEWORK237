@@ -258,8 +258,11 @@ function updateDashTitle() {
     profile: t('dashProfile'), messages: t('dashMessages'), menu: t('dashMenu'),
   };
   $('#dashTitle').textContent = titles[active] || t('dashHomeSeeker');
-  $('#dashSub').textContent = active === 'home' && (!state.user || state.user.role === 'seeker')
-    ? t('dashSubSeeker', { city: state.user && state.user.city ? state.user.city : 'Douala' }) : '';
+  // No subtitle under the dashboard title: the founder asked for the
+  // "Near Douala / across Cameroon / newest first" line to be taken off.
+  // The feed stays simple — search + endless scroll. Location still shows
+  // on each listing and the "Near me" button is untouched.
+  $('#dashSub').textContent = '';
 }
 
 /** Apply the current language to every static label on the page, then
@@ -418,7 +421,6 @@ Object.assign(I18N.en, {
   dashHomeSeeker: 'FIND WORK OR FIND A HOME', dashHomeEmployer: 'YOUR JOBS & APPLICATIONS',
   dashHomeLandlord: 'YOUR HOUSES & AVAILABILITY',
   dashProfile: 'MY PROFILE', dashMessages: 'MESSAGES', dashMenu: 'MENU / SETTINGS',
-  dashSubSeeker: 'Near {city} and across Cameroon — newest first',
   tabHome: 'HOME', tabProfile: 'PROFILE', tabMessages: 'MESSAGES', tabMenu: 'MENU',
   // Seeker home
   featuredTitle: '✨ FEATURED — NEW TODAY',
@@ -756,7 +758,6 @@ Object.assign(I18N.fr, {
   dashHomeSeeker: 'TROUVER DU TRAVAIL OU UN LOGEMENT', dashHomeEmployer: 'VOS EMPLOIS ET CANDIDATURES',
   dashHomeLandlord: 'VOS LOGEMENTS ET DISPONIBILITÉS',
   dashProfile: 'MON PROFIL', dashMessages: 'MESSAGES', dashMenu: 'MENU / RÉGLAGES',
-  dashSubSeeker: 'Près de {city} et partout au Cameroun — les plus récents d’abord',
   tabHome: 'ACCUEIL', tabProfile: 'PROFIL', tabMessages: 'MESSAGES', tabMenu: 'MENU',
   featuredTitle: '✨ À LA UNE — NOUVEAU AUJOURD’HUI',
   featuredEmpty: 'Aucune annonce à la une pour l’instant.', featuredFail: 'Impossible de charger les annonces à la une.',
@@ -1112,7 +1113,6 @@ Object.assign(I18N.pidgin, {
   dashHomeSeeker: 'FIND WOK OR FIND HAUS', dashHomeEmployer: 'YOUR WOK DEM & APPLICATION DEM',
   dashHomeLandlord: 'YOUR HAUS DEM & WEN DEM FREE',
   dashProfile: 'MA PROFILE', dashMessages: 'MESSAGE DEM', dashMenu: 'MENU / SETTING DEM',
-  dashSubSeeker: 'Near {city} and for all Cameroon — new one dem first',
   tabHome: 'HAUS', tabProfile: 'PROFILE', tabMessages: 'MESSAGE DEM', tabMenu: 'MENU',
   featuredTitle: '✨ FEATURED — NEW TODAY',
   featuredEmpty: 'No featured listing yet.', featuredFail: 'E no fit load featured listing dem.',
