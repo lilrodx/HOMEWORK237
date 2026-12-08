@@ -1,5 +1,22 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Language picker "IN" → "EN" + way back to your account, both ways (2026-12-08, local — not pushed; parent handles the push)
+
+The user said yes to two fixes: (1) the language picker shows "IN" — it should be "EN" for English; (2) when already logged in there was no way back to the account/dashboard from the landing page — tapping his name / "Hi, [name]" or the logo did nothing, and Menu had no link back to the landing page.
+
+**1. "IN" — root cause found.** There is NO "IN" option anywhere in the code: live and local `index.html` already serve `<option value="en">EN</option>` and the language codes are only `en`/`fr`/`pidgin` (`LANGS` in `public/app.js`). What the user saw was almost certainly the E being clipped: the picker was only `max-width: 4.6rem` (4.2rem on phones) with almost no right padding, so on his phone the native dropdown arrow sat on top of the first letter and "EN" read as "IN". Fix: picker widened to `max-width: 5.4rem` (5rem on phones), `min-width: 4.4rem`, `padding: 0.2rem 1.15rem 0.2rem 0.35rem` (room for the arrow), `white-space: nowrap`. Option labels unchanged, exactly as asked: EN / FR / Pidgin — in the top-bar select and "English / Français / Pidgin" in Menu. The slim 48px/44px top bar is untouched.
+
+**2. Way back to your account — both directions, now wired.**
+- Landing page, logged in: the HomeWork237 logo (`#brandLink`, was `data-nav="landing"`) now goes to the dashboard when logged in, and to the landing page when logged out. The "Hi, [name]" chip (`#userChip`) is now a real `<button>` (was a plain `<span>` with no handler) and tapping it goes to the dashboard; its tooltip says "Back to your dashboard" (translated EN/FR/Pidgin via `backToDashboard`).
+- Dashboard → landing page: Menu / Settings has a new row — LANDING PAGE → VIEW LANDING PAGE (`data-nav="landing"`, same wiring as the other nav links), translated in all three languages (`landingPage` / `viewLandingPage`).
+- Both use the existing `goTo('app')` / `goTo('landing')`; `goTo('app')` falls back to the login screen if somehow logged out. Nothing else about navigation changed: HOME / ABOUT / CONTACT still go to the landing page sections, and the new-tab login flow is untouched — after log-in the landing tab stays open and, because the token is shared in localStorage, the "Hi, [name]" chip and logo are live there too.
+
+**Files changed:** `public/index.html` (brand id, userChip button, Menu landing row), `public/app.js` (i18n keys `landingPage`/`viewLandingPage`/`backToDashboard` in EN/FR/Pidgin, brand + chip click handlers, chip tooltip), `public/styles.css` (wider `.lang-select`, `.user-chip` button styling), `test/e2e.js` (+1 check, compact-bar check updated to 5.4rem). `npm test` is **168 passed, 0 failed** (was 167). `node --check` clean on app.js and the test file.
+
+**NOT live yet:** no git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route, as in all previous passes: `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`) and wait for the Render redeploy. No binary files changed in this pass, so no browser upload is needed.
+
+**NOT verified live, and why:** no live-browser check was possible from this subagent (no browser, no headless Chromium). Served-code markers + the full test suite only. The parent should verify live in a real browser after the deploy: (a) log in (dashboard opens in its new tab), switch to the landing tab, confirm the picker shows "EN" clearly and tapping "Hi, [name]" and the logo both return to the dashboard; (b) from the dashboard Menu, tap VIEW LANDING PAGE and confirm it goes back to the landing page. Also worth a glance that the picker still reads EN on the user's phone, since the "IN" was a clipping/misread issue, not a wrong value in the code.
+
 ## Find Work photo replaced + log-in now opens the dashboard in a new tab (2026-12-08, local — not pushed; parent handles the push)
 
 The user said the Find Work card photo "is just a workshop that is there" and asked if it could be replaced, and asked whether the separate-tab login feature was actually in place.

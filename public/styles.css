@@ -89,7 +89,8 @@ h2 { font-size: clamp(1.25rem, 3vw, 1.5rem); border-left: 4px solid var(--accent
    language picker and theme button, not full-size page buttons. */
 .topbar .btn { padding: 0.35rem 0.7rem; font-size: 0.8rem; border-radius: 8px; }
 .topbar .icon-btn { padding: 0.25rem 0.45rem; }
-.user-chip { font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+.user-chip { font-size: 0.85rem; font-weight: 700; color: var(--accent); background: transparent; border: 0; padding: 0.35rem 0.5rem; cursor: pointer; font: inherit; border-radius: 8px; }
+.user-chip:hover { background: var(--accent-soft); text-decoration: underline; }
 /* Role pill in the header (prototype: Job seeker / Employer / Landlord). */
 .role-pill { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--border); border-radius: 999px; padding: 0.3rem 0.7rem; }
 @media (max-width: 640px) { .role-pill { display: none; } }
@@ -691,14 +692,18 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 0.2rem 0.15rem;
+  /* Wide enough that "EN" can never clip to "IN": room for the text plus
+     the native dropdown arrow on the right. */
+  padding: 0.2rem 1.15rem 0.2rem 0.35rem;
   margin-top: 0;
   width: auto;
-  max-width: 4.6rem;
+  min-width: 4.4rem;
+  max-width: 5.4rem;
   font: inherit;
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 .lang-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .lang-btn.active {
@@ -707,7 +712,7 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
   color: #fff;
 }
 @media (max-width: 720px) {
-  .lang-select { padding: 0.2rem 0.1rem; font-size: 0.78rem; max-width: 4.2rem; }
+  .lang-select { padding: 0.2rem 1.15rem 0.2rem 0.35rem; font-size: 0.78rem; min-width: 4.2rem; max-width: 5rem; }
   /* Compact bar on phones too: no tall bar, tight padding. */
   .topbar { padding: 0.3rem 0.6rem; min-height: 44px; }
   .brand-logo { width: 30px; height: 30px; }

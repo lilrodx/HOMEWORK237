@@ -27,7 +27,7 @@
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
   <header class="topbar" id="topbar">
-    <a class="brand" href="#" data-nav="landing" aria-label="HomeWork237 home">
+    <a class="brand" href="#" id="brandLink" aria-label="HomeWork237 home — back to your dashboard when logged in">
       <img src="logo.webp" alt="HomeWork237 logo — two hands holding a house with a briefcase" class="brand-logo">
       <span class="brand-name">HOMEWORK<span class="brand-237">237</span></span>
     </a>
@@ -48,7 +48,7 @@
         <button class="btn btn-ghost" type="button" data-nav="login" data-i18n="login">LOG IN</button>
         <button class="btn btn-primary" type="button" data-nav="register" data-i18n="createAccount">CREATE ACCOUNT</button>
       </span>
-      <span id="userChip" class="user-chip hidden"></span>
+      <button class="user-chip hidden" type="button" id="userChip" title="Back to your dashboard"></button>
       <span id="rolePill" class="role-pill hidden"></span>
     </div>
   </header>
@@ -488,6 +488,7 @@
             <button class="btn btn-outline lang-btn" type="button" data-lang-btn="fr">Français</button>
             <button class="btn btn-outline lang-btn" type="button" data-lang-btn="pidgin">Pidgin</button>
           </div></div>
+          <div class="menu-row"><span data-i18n="landingPage">LANDING PAGE</span><button class="btn btn-outline" type="button" data-nav="landing" data-i18n="viewLandingPage">VIEW LANDING PAGE</button></div>
           <div class="menu-row"><span data-i18n="myRole">MY ROLE</span><strong id="menuRole">—</strong></div>
           <div class="menu-row"><span data-i18n="signedInAs">SIGNED IN AS</span><strong id="menuEmail">—</strong></div>
           <div class="menu-row hidden" id="adminRow"><span data-i18n="ownerAdmin">OWNER ADMIN</span><button class="btn btn-primary" type="button" data-nav="admin" data-i18n="openAdmin">OPEN ADMIN</button></div>

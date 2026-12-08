@@ -600,6 +600,8 @@ Object.assign(I18N.en, {
   // Menu / settings
   notifications: 'NOTIFICATIONS', markAllRead: 'MARK ALL READ',
   activityTitle: 'ACTIVITY', menuProfileView: 'VIEW PROFILE',
+  landingPage: 'LANDING PAGE', viewLandingPage: 'VIEW LANDING PAGE',
+  backToDashboard: 'Back to your dashboard',
   noNotifs: 'NO NOTIFICATIONS YET',
   noNotifsSub: 'New messages, applications and listings in your city will show here.',
   notifReadFail: 'Could not mark read: ',
@@ -934,6 +936,8 @@ Object.assign(I18N.fr, {
   qrOther3: 'Veuillez partager votre carte d’identité et votre expérience.',
   notifications: 'NOTIFICATIONS', markAllRead: 'TOUT MARQUER COMME LU',
   activityTitle: 'ACTIVITÉ', menuProfileView: 'VOIR LE PROFIL',
+  landingPage: 'PAGE D’ACCUEIL', viewLandingPage: 'VOIR LA PAGE D’ACCUEIL',
+  backToDashboard: 'Retour à votre tableau de bord',
   noNotifs: 'AUCUNE NOTIFICATION POUR L’INSTANT',
   noNotifsSub: 'Les nouveaux messages, candidatures et annonces de votre ville apparaîtront ici.',
   notifReadFail: 'Impossible de marquer comme lu : ',
@@ -1293,6 +1297,8 @@ Object.assign(I18N.pidgin, {
   qrOther3: 'Abeg share your ID card and experience.',
   notifications: 'NOTIFICATION DEM', markAllRead: 'MARK ALL READ',
   activityTitle: 'ACTIVITY', menuProfileView: 'SEE PROFILE',
+  landingPage: 'LANDING PAGE', viewLandingPage: 'SEE LANDING PAGE',
+  backToDashboard: 'Go back to your dashboard',
   noNotifs: 'NO NOTIFICATION YET',
   noNotifsSub: 'New message, application and listing for your town go show here.',
   notifReadFail: 'E no fit mark read: ',
@@ -1591,6 +1597,7 @@ function updateAuthUI() {
   chip.classList.toggle('hidden', !loggedIn);
   if (loggedIn) {
     chip.textContent = t('hiUser', { name: state.user.name || state.user.email });
+    chip.title = t('backToDashboard');
     const pill = $('#rolePill');
     const roleLabel = { seeker: t('roleSeekerPill'), employer: t('roleEmployerPill'), landlord: t('roleLandlordPill') }[(state.user.role || 'seeker')] || t('roleSeekerPill');
     pill.textContent = roleLabel;
@@ -3385,6 +3392,20 @@ function init() {
   // All [data-nav] links/buttons.
   $$('[data-nav]').forEach(el => {
     el.addEventListener('click', (ev) => { ev.preventDefault(); goTo(el.dataset.nav); });
+  });
+
+  // Way back to your account: when logged in, tapping the logo or your
+  // "Hi, [name]" chip in the top bar takes you back to your dashboard.
+  // When logged out the logo just shows the landing page, as before.
+  const brandLink = $('#brandLink');
+  if (brandLink) brandLink.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    if (state.user) goTo('app'); else goTo('landing');
+  });
+  const userChip = $('#userChip');
+  if (userChip) userChip.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    if (state.user) goTo('app');
   });
 
   // Auth tabs.
