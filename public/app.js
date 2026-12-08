@@ -125,6 +125,8 @@ const state = {
   mapMode: false,     // map view = listings grouped by place
   feedMode: 'list',   // 'list' (cards) or 'reel' (full-screen swipe, one by one)
   reelCount: 0,       // reel cards already rendered for the current filter
+  msgFilter: 'all',   // messages filter: 'all' | 'unread'
+  profileSegment: 'posts', // profile section shown below the header: posts | reviews | saved
   likes: new Set(),   // "job:12" / "house:7" ids the user liked
   featured: [],       // newest jobs + houses for the Featured row
 };
@@ -554,6 +556,8 @@ Object.assign(I18N.en, {
   photoFail: 'Your photo could not be saved — the site\u2019s photo storage needs fixing. Try again later.',
   voiceStorageFail: 'Your voice note could not be saved — the site\u2019s photo storage needs fixing. Try again later.',
   myRatings: 'MY RATINGS & REVIEWS', savedListings: 'SAVED LISTINGS',
+  editProfileBtn: '✏️ EDIT PROFILE', hideEditForm: 'HIDE EDIT FORM',
+  viewPublicBtn: '👀 VIEW AS OTHERS SEE IT', segSaved: 'SAVED',
   nothingSaved: 'NOTHING SAVED YET',
   nothingSavedSub: 'Tap ☆ SAVE on any job or house to keep it here.',
   removeSaved: 'REMOVE FROM SAVED',
@@ -571,6 +575,7 @@ Object.assign(I18N.en, {
   ratingsReviews: 'RATINGS & REVIEWS',
   // Messages
   messagesLead: 'Talk directly with employers, landlords and applicants — no agent in the middle.',
+  msgFilterAll: 'ALL', msgFilterUnread: 'UNREAD',
   noConvos: 'NO CONVERSATIONS YET',
   noConvosSub: 'Open any job or house and tap Message to start one.',
   convosLoadFail: 'Could not load messages: ',
@@ -594,6 +599,7 @@ Object.assign(I18N.en, {
   qrOther3: 'Please share your ID card and experience.',
   // Menu / settings
   notifications: 'NOTIFICATIONS', markAllRead: 'MARK ALL READ',
+  activityTitle: 'ACTIVITY', menuProfileView: 'VIEW PROFILE',
   noNotifs: 'NO NOTIFICATIONS YET',
   noNotifsSub: 'New messages, applications and listings in your city will show here.',
   notifReadFail: 'Could not mark read: ',
@@ -886,6 +892,8 @@ Object.assign(I18N.fr, {
   photoFail: 'Votre photo n’a pas pu être enregistrée — le stockage des photos du site doit être réparé. Réessayez plus tard.',
   voiceStorageFail: 'Votre note vocale n’a pas pu être enregistrée — le stockage des photos du site doit être réparé. Réessayez plus tard.',
   myRatings: 'MES NOTES ET AVIS', savedListings: 'ANNONCES ENREGISTRÉES',
+  editProfileBtn: '✏️ MODIFIER MON PROFIL', hideEditForm: 'MASQUER LE FORMULAIRE',
+  viewPublicBtn: '👀 VOIR COMME LES AUTRES LE VOIENT', segSaved: 'ENREGISTRÉES',
   nothingSaved: 'RIEN D’ENREGISTRÉ POUR L’INSTANT',
   nothingSavedSub: 'Touchez ☆ ENREGISTRER sur n’importe quel emploi ou logement pour le garder ici.',
   removeSaved: 'RETIRER DES ENREGISTRÉS',
@@ -902,6 +910,7 @@ Object.assign(I18N.fr, {
   loadingProfile: 'Chargement du profil…', profileLoadFail2: 'Impossible de charger ce profil : ',
   ratingsReviews: 'NOTES ET AVIS',
   messagesLead: 'Parlez directement avec les employeurs, les propriétaires et les candidats — aucun agent au milieu.',
+  msgFilterAll: 'TOUT', msgFilterUnread: 'NON LUS',
   noConvos: 'AUCUNE CONVERSATION POUR L’INSTANT',
   noConvosSub: 'Ouvrez n’importe quel emploi ou logement et touchez Message pour en commencer une.',
   convosLoadFail: 'Impossible de charger les messages : ',
@@ -924,6 +933,7 @@ Object.assign(I18N.fr, {
   qrOther1: 'Merci pour votre message.', qrOther2: 'Pouvez-vous venir demain matin ?',
   qrOther3: 'Veuillez partager votre carte d’identité et votre expérience.',
   notifications: 'NOTIFICATIONS', markAllRead: 'TOUT MARQUER COMME LU',
+  activityTitle: 'ACTIVITÉ', menuProfileView: 'VOIR LE PROFIL',
   noNotifs: 'AUCUNE NOTIFICATION POUR L’INSTANT',
   noNotifsSub: 'Les nouveaux messages, candidatures et annonces de votre ville apparaîtront ici.',
   notifReadFail: 'Impossible de marquer comme lu : ',
@@ -1241,6 +1251,8 @@ Object.assign(I18N.pidgin, {
   photoFail: 'Your photo no fit save — di photo storage for site need fix. Try again later.',
   voiceStorageFail: 'Your voice note no fit save — di photo storage for site need fix. Try again later.',
   myRatings: 'MA RATING & REVIEW DEM', savedListings: 'SAVED LISTING DEM',
+  editProfileBtn: '✏️ CHANGE MA PROFILE', hideEditForm: 'HIDE DIS FORM',
+  viewPublicBtn: '👀 SEE AM LIKE ODA PEOPLE', segSaved: 'SAVE AM',
   nothingSaved: 'NOTIN SAVE YET',
   nothingSavedSub: 'Tap ☆ SAVE for any wok or haus to keep am here.',
   removeSaved: 'COMOT FOR SAVED',
@@ -1257,6 +1269,7 @@ Object.assign(I18N.pidgin, {
   loadingProfile: 'E dey load profile…', profileLoadFail2: 'E no fit load dis profile: ',
   ratingsReviews: 'RATING & REVIEW DEM',
   messagesLead: 'Talk direct with employer, landlord and applicant dem — no agent for middle.',
+  msgFilterAll: 'ALL', msgFilterUnread: 'UNREAD',
   noConvos: 'NO CHAT YET',
   noConvosSub: 'Open any wok or haus and tap Message to start one.',
   convosLoadFail: 'E no fit load message dem: ',
@@ -1279,6 +1292,7 @@ Object.assign(I18N.pidgin, {
   qrOther1: 'Tank you for your message.', qrOther2: 'You fit come tomorrow morning?',
   qrOther3: 'Abeg share your ID card and experience.',
   notifications: 'NOTIFICATION DEM', markAllRead: 'MARK ALL READ',
+  activityTitle: 'ACTIVITY', menuProfileView: 'SEE PROFILE',
   noNotifs: 'NO NOTIFICATION YET',
   noNotifsSub: 'New message, application and listing for your town go show here.',
   notifReadFail: 'E no fit mark read: ',
@@ -1406,7 +1420,7 @@ function showTab(tab) {
   if (tab === 'home') { renderHome(); loadSavedSearches(); }
   if (tab === 'profile') loadProfileTab();
   if (tab === 'messages') loadConversations();
-  if (tab === 'menu') { loadNotifications(); loadPayments(); }
+  if (tab === 'menu') { loadNotifications(); loadPayments(); fillMenuProfile(); }
 }
 
 /* ---------- landing: health + live stats ---------- */
@@ -2758,15 +2772,70 @@ async function loadProfileTab() {
       created_at: profile.created_at || p.created_at || state.user.created_at,
     });
     card.innerHTML = profileHeaderHtml(full, { showContact: true }) +
-      '<p class="dim">' + esc(t('phonePrivate')) + '</p>' +
-      profileGridHtml(profile.listings);
-    wireProfileGrid(card, full);
+      '<p class="dim">' + esc(t('phonePrivate')) + '</p>';
+    // The listings grid lives in its own wrap below the header, so the
+    // POSTS / REVIEWS / SAVED segments can switch what shows under it.
+    const postsWrap = $('#profilePostsWrap');
+    if (postsWrap) {
+      postsWrap.innerHTML = profileGridHtml(profile.listings);
+      wireProfileGrid(postsWrap, full);
+    }
     $('#profileRatings').innerHTML = ratingsHtml(profile);
+    applyProfileSegment();
+    updateProfileEditToggle();
   } catch (e) {
     card.innerHTML = profileHeaderHtml(state.user, { showContact: true }) +
       '<p class="dim">' + esc(t('ratingsLoadFail')) + esc(e.message) + '</p>';
+    const postsWrap = $('#profilePostsWrap');
+    if (postsWrap) postsWrap.innerHTML = '';
     $('#profileRatings').innerHTML = '<p class="dim">' + esc(t('ratingsFail')) + '</p>';
+    applyProfileSegment();
+    updateProfileEditToggle();
   }
+}
+
+/** Profile segments — POSTS / REVIEWS / SAVED switch what shows below
+    the profile header (the header itself always stays visible). */
+function applyProfileSegment() {
+  const seg = state.profileSegment || 'posts';
+  $$('.profile-seg').forEach(b => b.classList.toggle('active', b.dataset.profileSeg === seg));
+  const posts = $('#profilePostsWrap'), rev = $('#profileRatingsWrap'), sav = $('#profileSavedWrap');
+  if (posts) posts.classList.toggle('hidden', seg !== 'posts');
+  if (rev) rev.classList.toggle('hidden', seg !== 'reviews');
+  if (sav) sav.classList.toggle('hidden', seg !== 'saved');
+}
+
+/** The EDIT PROFILE button reads EDIT when the form is folded away and
+    HIDE when it is open. (It has no data-i18n, so applyI18n cannot
+    fight it — this helper is the single place that sets its label.) */
+function updateProfileEditToggle() {
+  const btn = $('#profileEditToggle'), form = $('#profileForm');
+  if (!btn || !form) return;
+  btn.textContent = form.classList.contains('hidden') ? t('editProfileBtn') : t('hideEditForm');
+}
+
+/** Menu tab mini-profile: your photo, name and role, with a shortcut
+    back to the full Profile tab. */
+function fillMenuProfile() {
+  if (!state.user) return;
+  const av = $('#menuProfileAvatar');
+  if (av) av.innerHTML = avatarHtml(state.user.name, state.user.avatar_url, 'avatar-md');
+  const n = $('#menuProfileName');
+  if (n) n.textContent = (state.user.name || '').toUpperCase();
+  const r = $('#menuProfileRole');
+  if (r) r.textContent = (state.user.role || 'seeker').toUpperCase() + ' · ' + (state.user.city || 'Douala');
+}
+
+/** Unread-message badge on the bottom tab bar (the same count shown in
+    the Messages list). Hidden when there is nothing unread. */
+function updateTabMsgBadge() {
+  const badge = $('#tabMsgBadge');
+  if (!badge || !state.user) return;
+  const unread = (state.messages || []).filter(m =>
+    String(m.receiver_id || m.receiverId) === String(state.user.id) &&
+    String(m.sender_id || m.senderId) !== String(state.user.id) && !m.read_at).length;
+  badge.textContent = unread > 9 ? '9+' : String(unread);
+  badge.classList.toggle('hidden', !unread);
 }
 
 /** Public profile overlay — opened from a listing or an application. */
@@ -2909,6 +2978,8 @@ function renderMapView() {
     bold name, truncated last message, time-ago on the right. */
 async function loadConversations() {
   showConversationsList();
+  // ALL / UNREAD filter chips keep the state they were left in.
+  $$('.msg-filter').forEach(b => b.classList.toggle('active', b.dataset.msgFilter === (state.msgFilter || 'all')));
   const list = $('#conversationsList');
   try {
     state.messages = itemsOf(await api('/api/messages')); // GET /api/messages
@@ -2917,6 +2988,7 @@ async function loadConversations() {
     return;
   }
   if (!state.messages.length) {
+    updateTabMsgBadge();
     list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p><p>' + esc(t('noConvosSub')) + '</p></div>';
     return;
   }
@@ -2933,12 +3005,22 @@ async function loadConversations() {
   });
   const convos = Array.from(byPartner.values())
     .sort((a, b) => new Date(b.last.created_at || 0) - new Date(a.last.created_at || 0));
-  list.innerHTML = '';
+  // Unread count per conversation, kept on the object so the UNREAD
+  // filter and the tab-bar badge use the same number.
   convos.forEach(c => {
-    // Unread = messages from this partner to me that I have not opened yet.
-    const unread = state.messages.filter(m =>
+    c.unread = state.messages.filter(m =>
       String(m.sender_id || m.senderId) === String(c.id) &&
       String(m.receiver_id || m.receiverId) === String(state.user.id) && !m.read_at).length;
+  });
+  updateTabMsgBadge();
+  const shown = state.msgFilter === 'unread' ? convos.filter(c => c.unread > 0) : convos;
+  list.innerHTML = '';
+  if (!shown.length) {
+    list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p><p>' + esc(t('noConvosSub')) + '</p></div>';
+    return;
+  }
+  shown.forEach(c => {
+    const unread = c.unread;
     const lastMine = String(c.last.sender_id || c.last.senderId) === String(state.user.id);
     const ticks = lastMine ? (c.last.read_at ? '✓✓' : '✓') : '';
     const row = document.createElement('button');
@@ -2966,7 +3048,13 @@ async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified
   state.threadPartner = { id: partnerId, name: partnerName || 'Someone', avatar_url: partnerAvatar || null, verified: !!partnerVerified };
   $('#conversationsView').classList.add('hidden');
   $('#threadView').classList.remove('hidden');
-  $('#threadPartnerName').textContent = state.threadPartner.name.toUpperCase() + (state.threadPartner.verified ? '  ✓ VERIFIED ID' : '');
+  // Thread header: the partner's photo, name and verification — the
+  // same social header as a profile, not a bare name line.
+  const avEl = $('#threadPartnerAvatar');
+  if (avEl) avEl.innerHTML = avatarHtml(state.threadPartner.name, state.threadPartner.avatar_url, 'avatar-md');
+  $('#threadPartnerName').textContent = state.threadPartner.name.toUpperCase();
+  const subEl = $('#threadPartnerSub');
+  if (subEl) subEl.textContent = state.threadPartner.verified ? t('verifiedId') : t('idNotVerified');
   const qr = $('#quickReplies');
   if (qr) {
     const templates = state.user && state.user.role === 'seeker'
@@ -3039,6 +3127,9 @@ async function loadMessages() {
       });
     } catch (_) { /* read marking is best-effort; the chat still works */ }
   }
+  // The tab-bar badge drops once the messages are marked read, so it
+  // never lies about unread mail.
+  updateTabMsgBadge();
 }
 
 /* ---------- owner admin ---------- */
@@ -3508,6 +3599,26 @@ function init() {
     const url = URL.createObjectURL(file);
     $('#avatarPreviewWrap').innerHTML = '<img class="avatar avatar-lg" src="' + url + '" alt="' + esc(t('photoPreviewAlt')) + '">';
   });
+
+  // Profile: the edit form folds away so the profile itself is easy to
+  // view; POSTS / REVIEWS / SAVED switch what shows below the header.
+  const editToggle = $('#profileEditToggle');
+  if (editToggle) editToggle.addEventListener('click', () => {
+    const form = $('#profileForm');
+    form.classList.toggle('hidden');
+    updateProfileEditToggle();
+    if (!form.classList.contains('hidden')) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  const viewPublicBtn = $('#profileViewPublicBtn');
+  if (viewPublicBtn) viewPublicBtn.addEventListener('click', () => { if (state.user) openUserProfile(state.user.id, 'app'); });
+  $$('.profile-seg').forEach(b => b.addEventListener('click', () => { state.profileSegment = b.dataset.profileSeg; applyProfileSegment(); }));
+
+  // Messages: ALL / UNREAD filter chips.
+  $$('.msg-filter').forEach(b => b.addEventListener('click', () => { state.msgFilter = b.dataset.msgFilter; loadConversations(); }));
+
+  // Menu: the mini-profile card jumps to the full Profile tab.
+  const menuViewProfile = $('#menuViewProfileBtn');
+  if (menuViewProfile) menuViewProfile.addEventListener('click', () => showTab('profile'));
 
   // Listing photo preview as soon as a picture is picked (new post or
   // replacing the photo on edit) — same idea as the profile preview.
