@@ -1,7 +1,7 @@
 # HomeWork237 — portable build (Render + Supabase)
 
 Find work and find a home in Cameroon, in one place, at a fair price, without
-being cheated. Founder: Marc Rodney, first-year software student at
+being cheated. Founder: NJODZEKA MARC-RODNEY, first-year software student at
 Saint Louis University Institute. Pilot city: Douala.
 
 This is the portable port of the HomeWork237 app that lived in Muse. It is a

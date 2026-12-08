@@ -1,5 +1,15 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## FULL NAME — NJODZEKA MARC-RODNEY everywhere (supersedes the short "Marc-Rodney" correction) — done locally, NOT live yet (parent handles the push)
+
+The founder said on a voice call: "In fact, use my full name from my portfolio." His full name from his live portfolio is **NJODZEKA MARC-RODNEY**. Every founder naming on the site now uses it, with the hyphen in MARC-RODNEY kept: founder caption "FOUNDER — NJODZEKA MARC-RODNEY", quote "I'm NJODZEKA MARC-RODNEY, a first-year software student…", bio, "Built by NJODZEKA MARC-RODNEY", "see NJODZEKA MARC-RODNEY's portfolio", footer, reset-password lead, and the Ask HomeWork AI identity lines — in EN, FR and Pidgin. Artist name LIL ROD X and email marcrodneyxx@gmail.com unchanged. Grep proof locally: zero "Marc Rodney", zero standalone "Marc-Rodney", 41 occurrences of "NJODZEKA MARC-RODNEY" across `public/`, `server/`, `README.md`, `test/e2e.js`.
+
+**Founder photo in the same pass:** the approved passport crop is now the local `public/images/founder.jpg` (1000×1250, 175,495 bytes, md5 768b1a7fdb3d42bc0ed9df8e14b0ed17 — copied from `founder-passport.jpg`, which is kept as well). It replaces the old tight crop (135,495 bytes, md5 fbc764c51ab7ce9ec54874d8b3440110) that was still live at the last check. The parent's browser task to upload it was already running; the binary must reach GitHub `public/images/founder.jpg` via the browser route (binaries cannot go via text snapshot push). The founder-figure CSS keeps the same 4:5 proportions and centres him on phone width (object-fit / object-position centre, no squishing). Portfolio photo untouched.
+
+**Files changed:** `public/index.html`, `public/app.js`, `server/index.js`, `README.md`, `test/e2e.js`, `PORT_STATUS.md`, `IMAGE_SOURCES.md`, `public/images/founder.jpg` (binary — passport crop). `npm test` **264 passed, 0 failed**.
+
+**NOT live yet — parent action required.** No git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route, as in all previous passes) and wait for the Render redeploy, and make sure the founder.jpg binary lands via the browser route. Push the latest combined files, not an older snapshot — the payment-removal, endless-chat and notifications passes are also awaiting their push in the same local tree. **Live verification still needed after the deploy:** open https://homework237.onrender.com, confirm the homepage contains "NJODZEKA MARC-RODNEY" and zero "Marc Rodney" (except the email address), and confirm `/images/founder.jpg` returns 175,495 bytes with md5 768b1a7fdb3d42bc0ed9df8e14b0ed17 and renders centred. Do not tell the user it is live until that fresh live check passes.
+
 ## NOTIFICATIONS — website version (bell + live poll + browser alerts + per-type settings) — done locally, NOT live yet (parent handles the push)
 
 The founder asked on a voice call: "Can you make it to have notifications like on your phone — like if they send you a message or if you see a job listed the notification comes to your phone. Or that works only on the app?"
@@ -192,11 +202,11 @@ The founder reported on a voice call, twice, that posted jobs/houses never appea
 
 The founder finally sent his picture, so the empty About space is filled. Source: `workspace/user/media_library/image/meee.jpeg` (1440×2560, black leather jacket, white shirt and tie, by a wooden door). Cropped to focus on him — crop box (260,1020)–(1180,2380), 920×1360 — ceiling and light switch cut out, same crop style as the portfolio photo; verified by viewing the crop. Saved as `public/images/founder.jpg` (132 KB, real JPEG).
 
-**Page change (`public/index.html`):** the founder/About section (`#about`) no longer has the `founder--no-photo` class; a `<figure class="founder-figure">` with `<img class="founder-photo" src="/images/founder.jpg" alt="Marc Rodney, founder of HomeWork237">` and a `<figcaption>FOUNDER — MARC RODNEY</figcaption>` sits beside the text. Quote, founder text, chips (MARC RODNEY / SAINT LOUIS UNIVERSITY INSTITUTE / YEAR ONE · SOFTWARE ENGINEERING) and all other sections are untouched. At ≥700px the section is two columns (photo 0.9fr, text 1.1fr, photo 384px tall); on phones it stacks, photo above text. New CSS: `.founder-figure` margin 0, figcaption small caps, centred. No AI, no credit line on the page; source recorded in `IMAGE_SOURCES.md` only.
+**Page change (`public/index.html`):** the founder/About section (`#about`) no longer has the `founder--no-photo` class; a `<figure class="founder-figure">` with `<img class="founder-photo" src="/images/founder.jpg" alt="NJODZEKA MARC-RODNEY, founder of HomeWork237">` and a `<figcaption>FOUNDER — NJODZEKA MARC-RODNEY</figcaption>` sits beside the text. Quote, founder text, chips (NJODZEKA MARC-RODNEY / SAINT LOUIS UNIVERSITY INSTITUTE / YEAR ONE · SOFTWARE ENGINEERING) and all other sections are untouched. At ≥700px the section is two columns (photo 0.9fr, text 1.1fr, photo 384px tall); on phones it stacks, photo above text. New CSS: `.founder-figure` margin 0, figcaption small caps, centred. No AI, no credit line on the page; source recorded in `IMAGE_SOURCES.md` only.
 
 **Files changed:** `public/index.html`, `public/styles.css`, `public/images/founder.jpg` (new binary), `test/e2e.js` (+2 checks), `IMAGE_SOURCES.md`. `npm test` is **170 passed, 0 failed** (was 168).
 
-**NOT live yet:** no git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route: `public/index.html`, `public/styles.css`, `test/e2e.js`, `IMAGE_SOURCES.md`), upload the binary `public/images/founder.jpg` to `public/images/` via the browser, and wait for the Render redeploy. **Binary file for browser upload: `~/workspace/homework237-port/public/images/founder.jpg` (135,495 bytes, 920×1360 JPEG).** No live-browser check was possible from this subagent; the parent should verify live after the deploy: open https://homework237.onrender.com at phone and desktop width, confirm the founder photo displays as a real JPEG next to the quote with the FOUNDER — MARC RODNEY caption and no blank space.
+**NOT live yet:** no git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route: `public/index.html`, `public/styles.css`, `test/e2e.js`, `IMAGE_SOURCES.md`), upload the binary `public/images/founder.jpg` to `public/images/` via the browser, and wait for the Render redeploy. **Binary file for browser upload: `~/workspace/homework237-port/public/images/founder.jpg` (135,495 bytes, 920×1360 JPEG).** No live-browser check was possible from this subagent; the parent should verify live after the deploy: open https://homework237.onrender.com at phone and desktop width, confirm the founder photo displays as a real JPEG next to the quote with the FOUNDER — NJODZEKA MARC-RODNEY caption and no blank space.
 
 ## Language picker "IN" → "EN" + way back to your account, both ways (2026-12-08, local — not pushed; parent handles the push)
 
@@ -853,20 +863,20 @@ follows the prototype's exact section order and copy:
   HomeWork237 answers" panel (3 bullets).
 - **Founder:** photo left, "Built by a student who lives this
   problem", the exact quote ("…so no young person gets cheated out of
-  a job or a home."), bio and the three chips (Marc Rodney / Saint
+  a job or a home."), bio and the three chips (NJODZEKA MARC-RODNEY / Saint
   Louis University Institute / Year One · Software Engineering). The
   photo is a real captured photo of a worker at work (Wikimedia
   Commons); the prototype's shopkeeper photo could not be copied out
-  of the artifact. No portrait of Marc Rodney appears, as in the
+  of the artifact. No portrait of NJODZEKA MARC-RODNEY appears, as in the
   prototype, and "LIL ROD X" is not used in the founder copy.
 - **How it works:** the prototype's 3 numbered steps (yellow circles)
   plus the centred "Create your free account" button.
 - **Contact us:** the prototype's intro and field placeholders
   ("e.g. Acha Divine", "you@example.com", "How can we help?"). The
-  "Built by Marc Rodney — see Marc Rodney's portfolio" link the user
+  "Built by NJODZEKA MARC-RODNEY — see NJODZEKA MARC-RODNEY's portfolio" link the user
   asked for on the live site is kept (it is not in the prototype).
 - **Footer:** the prototype tagline ("Find work · Find home ·
-  Cameroon. Built by Marc Rodney at Saint Louis University
+  Cameroon. Built by NJODZEKA MARC-RODNEY at Saint Louis University
   Institute.") plus the flag stripe. No photo-credit line on the page
   (removed 2026-12-08 at the user's request — sources and licences are
   recorded in `IMAGE_SOURCES.md` in the repo root instead).

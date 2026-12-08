@@ -98,7 +98,7 @@ async function main() {
     check('seeker registers', seek.status === 201);
     let seekToken = seek.json.token; const seekId = seek.json.user.id;
 
-    const owner = await req('POST', '/api/auth/register', { body: { name: 'Marc Rodney', email: 'marcrodneyxx@gmail.com', password: 'Secret123!', role: 'seeker', city: 'Douala' } });
+    const owner = await req('POST', '/api/auth/register', { body: { name: 'NJODZEKA MARC-RODNEY', email: 'marcrodneyxx@gmail.com', password: 'Secret123!', role: 'seeker', city: 'Douala' } });
     check('founder registers and is owner', owner.status === 201 && owner.json.user.is_owner === true, JSON.stringify(owner.json.user));
     const ownerToken = owner.json.token;
 
@@ -751,7 +751,7 @@ async function main() {
     check('Find Work card shows a builder at work in Cameroon, not the empty workshop (builder-at-work.jpg, carpenter-workshop gone)', page.text.includes('/images/builder-at-work.jpg') && page.text.includes('A builder laying bricks at work in Cameroon') && !page.text.includes('carpenter-workshop') && !page.text.includes("A carpenter's workshop"));
     const findWorkPhoto = await req('GET', '/images/builder-at-work.jpg');
     check('Find Work photo file serves as a real JPEG', findWorkPhoto.status === 200 && (findWorkPhoto.headers.get('content-type') || '').includes('image/jpeg'));
-    check('founder photo is in the About section next to the founder quote (founder.jpg, FOUNDER — MARC RODNEY badge, quote + chips intact, no empty-photo class)', page.text.includes('/images/founder.jpg') && page.text.includes('Marc Rodney, founder of HomeWork237') && page.text.includes('FOUNDER — MARC RODNEY') && page.text.includes('founderQuote') && page.text.includes('Saint Louis University Institute') && !page.text.includes('founder--no-photo'));
+    check('founder photo is in the About section next to the founder quote (founder.jpg, FOUNDER — NJODZEKA MARC-RODNEY badge, quote + chips intact, no empty-photo class)', page.text.includes('/images/founder.jpg') && page.text.includes('NJODZEKA MARC-RODNEY, founder of HomeWork237') && page.text.includes('FOUNDER — NJODZEKA MARC-RODNEY') && page.text.includes('founderQuote') && page.text.includes('Saint Louis University Institute') && !page.text.includes('founder--no-photo'));
     const founderPhoto = await req('GET', '/images/founder.jpg');
     check('founder photo file serves as a real JPEG', founderPhoto.status === 200 && (founderPhoto.headers.get('content-type') || '').includes('image/jpeg'));
     const logo = await req('GET', '/logo.webp');
