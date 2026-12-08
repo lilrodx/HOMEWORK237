@@ -1,5 +1,66 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Landing page rebuilt to match the prototype (2026-12-08)
+
+The user said the live site looked too empty — even the landing page was
+"just text, text, text", with no pictures and no visible animations. The
+prototype (Muse artifact `homework237`) was inspected twice (inspections
+`51256161-...` and `41089e15-...`, both confirmed). The landing page now
+follows the prototype's exact section order and copy:
+
+- **Hero:** eyebrow "Douala · Yaoundé · All of Cameroon", H1 "Find work.
+  Find a home. Without being cheated.", the prototype's scam/price
+  paragraph, "Find work" / "Find a home" buttons, and live stats
+  "Jobs open / Houses open / Members". Hero photo is a real Douala
+  street photograph (Wikimedia Commons, "Douala traffic") — the
+  prototype's own `douala.jpg` could not be copied out of the artifact,
+  so a different real Douala photo is used instead.
+- **"Fresh on HomeWork237":** Jobs/Houses pill tabs with the prototype's
+  honest empty states ("No jobs posted yet — be the first employer to
+  post one." / "No houses listed yet — …", with "Create an employer /
+  landlord account" buttons). When listings exist, the newest 6 render
+  as photo-first cards (title, status pill, company/type, location ·
+  time-ago, FCFA pill); tapping one asks the visitor to create an
+  account. Nothing is invented — with 0 jobs / 0 houses the empty
+  state shows, as in the prototype.
+- **Problem / Answer:** two columns, exact prototype copy — "The
+  problem we are solving" (3 bullets) vs the solid-green "How
+  HomeWork237 answers" panel (3 bullets).
+- **Founder:** photo left, "Built by a student who lives this
+  problem", the exact quote ("…so no young person gets cheated out of
+  a job or a home."), bio and the three chips (Marc Rodney / Saint
+  Louis University Institute / Year One · Software Engineering). The
+  photo is a real captured photo of a worker at work (Wikimedia
+  Commons); the prototype's shopkeeper photo could not be copied out
+  of the artifact. No portrait of Marc Rodney appears, as in the
+  prototype, and "LIL ROD X" is not used in the founder copy.
+- **How it works:** the prototype's 3 numbered steps (yellow circles)
+  plus the centred "Create your free account" button.
+- **Contact us:** the prototype's intro and field placeholders
+  ("e.g. Acha Divine", "you@example.com", "How can we help?"). The
+  "Built by Marc Rodney — see Marc Rodney's portfolio" link the user
+  asked for on the live site is kept (it is not in the prototype).
+- **Footer:** the prototype tagline ("Find work · Find home ·
+  Cameroon. Built by Marc Rodney at Saint Louis University
+  Institute.") plus the flag stripe; photo credit line for the
+  Wikimedia Commons photographs.
+
+**Deliberate additions (not in the prototype — the prototype has no
+bubbles, no scroll reveals and no hover motion; its only animation is a
+single 0.6s rise on the hero):** floating green/red/yellow bubbles in
+the hero, IntersectionObserver scroll reveals on every section (the
+old load-once animation had already finished for below-fold sections,
+which is why nothing looked like it moved), hover lift on the photo
+cards and How-it-works cards, a "What are you looking for?" photo-card
+pair (Find Work / Find a Home), and a "Douala, Cameroon" real-photo
+strip (Bonabéri, road worker, Yaoundé neighbourhoods). All photos are
+real captured photographs from Wikimedia Commons — no AI images. The
+five photos are also saved locally under `public/images/` (not pushed:
+the snapshot push is text-only; the live site hotlinks the Commons
+thumbnail URLs, which are stable and free-licence).
+- Tests: `npm test` still **49 checks, 0 failed**; local serve
+  verified (200, all prototype markers present, old landing copy gone).
+
 ## Home / Messages / Profile rebuilt to match the prototype (2026-12-08)
 
 The user said the live Home, Messages and Profile pages "didn't come out

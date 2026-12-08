@@ -55,82 +55,122 @@
     <section id="view-landing" class="view">
       <div class="hero reveal">
         <div class="hero-text">
-          <p class="eyebrow">DOUALA · CAMEROON · PILOT CITY</p>
+          <p class="eyebrow">DOUALA · YAOUNDÉ · ALL OF CAMEROON</p>
           <h1>FIND WORK.<br>FIND A HOME.<br><span class="hero-accent">WITHOUT BEING CHEATED.</span></h1>
-          <p class="hero-sub">A Cameroon where a young person can find work and find a home — in one place, at a fair price, without being cheated.</p>
+          <p class="hero-sub">Young people in Cameroon struggle to find real jobs, and families searching for a house get scammed by agents who only want their money. HomeWork237 puts verified employers, real jobs, landlords and real houses in one place — with the price written clearly, before you pay anything.</p>
           <div class="hero-cta">
-            <button class="btn btn-primary btn-lg" type="button" data-nav="register">GET STARTED — IT'S FREE</button>
-            <button class="btn btn-outline btn-lg" type="button" data-nav="login">LOG IN</button>
+            <button class="btn btn-primary btn-lg" type="button" data-nav="register">💼 FIND WORK</button>
+            <button class="btn btn-outline btn-lg" type="button" data-nav="register">🏠 FIND A HOME</button>
           </div>
-          <p class="hero-note">Jobs and houses, with real photos, real prices and real ratings. Payments by MTN / Orange Money are coming later.</p>
         </div>
         <div class="hero-art">
-          <img src="logo.webp" alt="HomeWork237 logo — two hands holding a house with a briefcase in the centre" class="hero-logo">
+          <span class="float-bubble bubble-green" aria-hidden="true"></span>
+          <span class="float-bubble bubble-red" aria-hidden="true"></span>
+          <span class="float-bubble bubble-yellow" aria-hidden="true"></span>
+          <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Douala_traffic.jpg/1280px-Douala_traffic.jpg" alt="A busy street in Douala, Cameroon, with taxis, motorbikes and people going to work" class="hero-photo" width="1200" height="900">
         </div>
       </div>
 
       <!-- live stats from GET /api/stats -->
       <div class="stats reveal" id="statsRow" aria-live="polite">
-        <div class="stat"><strong id="statJobs">—</strong><span>JOBS LISTED</span></div>
-        <div class="stat"><strong id="statHouses">—</strong><span>HOUSES LISTED</span></div>
-        <div class="stat"><strong id="statUsers">—</strong><span>USERS</span></div>
-        <div class="stat"><strong id="statApps">—</strong><span>APPLICATIONS</span></div>
+        <div class="stat"><strong id="statJobs">—</strong><span>JOBS OPEN</span></div>
+        <div class="stat"><strong id="statHouses">—</strong><span>HOUSES OPEN</span></div>
+        <div class="stat"><strong id="statUsers">—</strong><span>MEMBERS</span></div>
       </div>
       <p class="stats-note" id="statsNote">Live numbers from HomeWork237.</p>
 
-      <!-- the problem -->
-      <div class="section reveal" id="about">
-        <h2>THE PROBLEM</h2>
-        <p class="section-lead">Young people in Cameroon struggle to find jobs and houses — and too often get scammed by agents who just want their money.</p>
-        <div class="cards-3">
-          <article class="card"><h3>FAKE LISTINGS</h3><p>Photos that are not real, houses that do not exist, jobs that never pay.</p></article>
-          <article class="card"><h3>UNFAIR PRICES</h3><p>No clear price, no comparison — so the person who knows least pays most.</p></article>
-          <article class="card"><h3>NO ACCOUNTABILITY</h3><p>Once an agent takes your money, there is no rating, no record, no way back.</p></article>
+      <!-- what are you looking for: photo cards -->
+      <div class="section reveal">
+        <h2>WHAT ARE YOU LOOKING FOR?</h2>
+        <div class="choice-cards">
+          <button type="button" class="choice-card" data-nav="register">
+            <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Construction_workers_in_Lagos%2CNigeria_02.jpg/1280px-Construction_workers_in_Lagos%2CNigeria_02.jpg" alt="Construction workers on a building site in Africa" loading="lazy" width="1200" height="1600">
+            <span class="choice-label"><strong>💼 FIND WORK</strong><span>Browse jobs near you — plumbers, drivers, cleaners, builders and more.</span></span>
+          </button>
+          <button type="button" class="choice-card" data-nav="register">
+            <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Neighborhoods_in_Yaounde_Events3.jpg/1280px-Neighborhoods_in_Yaounde_Events3.jpg" alt="A residential neighbourhood in Yaoundé, Cameroon" loading="lazy" width="1200" height="798">
+            <span class="choice-label"><strong>🏠 FIND A HOME</strong><span>Rooms, studios and houses with real photos and prices in FCFA.</span></span>
+          </button>
         </div>
       </div>
 
-      <!-- how it answers -->
+      <!-- live feed preview: real listings from the site -->
       <div class="section reveal">
-        <h2>HOW HOMEWORK237 ANSWERS</h2>
-        <div class="cards-3">
-          <article class="card"><h3>REAL PHOTOS</h3><p>Every job and house shows its real photo first — before anything else.</p></article>
-          <article class="card"><h3>FAIR PRICES</h3><p>Pay and rent are shown in FCFA, upfront, so you can compare before you apply.</p></article>
-          <article class="card"><h3>RATINGS &amp; REVIEWS</h3><p>Workers, employers and landlords build a reputation from real jobs and tenancies.</p></article>
-          <article class="card"><h3>REAL-TIME AVAILABILITY</h3><p>Available → Reserved → Taken. Taken listings disappear from the feed.</p></article>
-          <article class="card"><h3>VERIFICATION</h3><p>Job posts include ID-card and clean-record checks, so everyone knows what is required.</p></article>
-          <article class="card"><h3>PAYMENTS COMING</h3><p>MTN / Orange Money payment is planned for a later step — we do not fake a payment flow today.</p></article>
+        <div class="feed-head">
+          <h2>FRESH ON HOMEWORK237</h2>
+          <div class="feed-tabs" role="tablist" aria-label="Listing type">
+            <button type="button" class="feed-tab active" data-landing-tab="jobs" role="tab" aria-selected="true">JOBS</button>
+            <button type="button" class="feed-tab" data-landing-tab="houses" role="tab" aria-selected="false">HOUSES</button>
+          </div>
+        </div>
+        <div id="landingPreview" class="feed"></div>
+        <p class="dim center" id="landingPreviewStatus">Loading live listings…</p>
+      </div>
+
+      <!-- the problem we are solving / how HomeWork237 answers -->
+      <div class="section reveal">
+        <div class="problem-answer">
+          <div class="problem-col">
+            <h2>THE PROBLEM WE ARE SOLVING</h2>
+            <ul class="pa-bullets">
+              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span>Youth leave school with skills but no trusted place to find paid work nearby.</li>
+              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span>House hunters pay “visiting fees” to agents for houses that do not exist, or are already taken.</li>
+              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span>Good employers and honest landlords have no simple way to reach people directly.</li>
+            </ul>
+          </div>
+          <div class="answer-panel">
+            <h2>HOW HOMEWORK237 ANSWERS</h2>
+            <ul class="pa-bullets">
+              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span>Every listing shows its real price and location, written by the employer or landlord themselves.</li>
+              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span>Listings move from Available → Reserved → Taken, so you never travel for something already gone.</li>
+              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span>You message the employer or landlord directly inside the app — no middleman taking your money.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Douala in real photos -->
+      <div class="section reveal">
+        <h2>DOUALA, CAMEROON</h2>
+        <p class="section-lead">Real streets, real neighbourhoods, real people — this is where HomeWork237 starts.</p>
+        <div class="photo-strip">
+          <figure><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Douala_Bonaberri.jpg/1280px-Douala_Bonaberri.jpg" alt="A street in Bonabéri, Douala" loading="lazy" width="1200" height="1600"><figcaption>BONABÉRI · DOUALA</figcaption></figure>
+          <figure><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/A_road_construction_worker_at_work.jpg/1280px-A_road_construction_worker_at_work.jpg" alt="A road construction worker at work" loading="lazy" width="1200" height="1039"><figcaption>WORK THAT PAYS</figcaption></figure>
+          <figure><img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Neighborhoods_in_Yaounde_Events3.jpg/1280px-Neighborhoods_in_Yaounde_Events3.jpg" alt="A residential neighbourhood in Yaoundé, Cameroon" loading="lazy" width="1200" height="798"><figcaption>NEIGHBOURHOODS · YAOUNDÉ</figcaption></figure>
         </div>
       </div>
 
       <!-- how it works -->
       <div class="section reveal">
         <h2>HOW IT WORKS</h2>
-        <ol class="steps">
-          <li><strong>1 · CREATE AN ACCOUNT</strong><span>Sign up with your email and password, then pick your role: seeker, employer or landlord.</span></li>
-          <li><strong>2 · FIND WORK OR FIND A HOME</strong><span>Browse the feed near you in Douala, search, save what you like, and ask the HomeWork helper.</span></li>
-          <li><strong>3 · APPLY &amp; MESSAGE</strong><span>Apply to a job or message the owner of a house. Your phone number stays private.</span></li>
-          <li><strong>4 · RATE EACH OTHER</strong><span>After a job or a tenancy, leave a rating — good reputations are how trust grows.</span></li>
-        </ol>
+        <div class="how-cards">
+          <article class="card how-card"><span class="step-num" aria-hidden="true">1</span><h3>CREATE YOUR ACCOUNT</h3><p>Choose your path: looking for work or a home, hiring, or renting out a house. Your account is saved — log in any time and everything is still there.</p></article>
+          <article class="card how-card"><span class="step-num" aria-hidden="true">2</span><h3>POST OR SEARCH, WITH PHOTOS</h3><p>Employers post jobs and landlords list houses with real photos from their phone. Seekers search by town, price and type.</p></article>
+          <article class="card how-card"><span class="step-num" aria-hidden="true">3</span><h3>TALK DIRECTLY, THEN MEET</h3><p>Apply inside the app, message the other side, and watch the listing's status change so nobody wastes a trip.</p></article>
+        </div>
+        <p class="center"><button class="btn btn-primary btn-lg" type="button" data-nav="register">CREATE YOUR FREE ACCOUNT</button></p>
       </div>
 
       <!-- founder story -->
-      <div class="section founder reveal">
-        <img src="logo.webp" alt="HomeWork237 logo" class="founder-logo">
+      <div class="section founder reveal" id="about">
+        <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/A_road_construction_worker_at_work.jpg/1280px-A_road_construction_worker_at_work.jpg" alt="A young worker at work on a construction site" class="founder-photo" loading="lazy" width="1200" height="1039">
         <div>
-          <h2>THE FOUNDER</h2>
-          <blockquote>“I'm Marc Rodney, a first-year software student at Saint Louis University Institute, and I built HomeWork237 so no young person should be cheated out of a job or a home.”</blockquote>
-          <p>Marc Rodney is a first-year software engineering student at Saint Louis University Institute. He built HomeWork237 because youth in Cameroon face difficulties finding jobs and houses and get scammed by agents who just want their money — while this app is reliable for finding a job and a house. The pilot city is Douala.</p>
+          <p class="eyebrow">THE FOUNDER</p>
+          <h2>BUILT BY A STUDENT WHO LIVES THIS PROBLEM</h2>
+          <blockquote>“I'm Marc Rodney, a first-year software student at Saint Louis University Institute, and I built HomeWork237 so no young person gets cheated out of a job or a home.”</blockquote>
+          <p>Marc Rodney is a first-year software engineering student from Yaoundé, Cameroon. He has watched friends lose money to fake agents and miss work because opportunities travel by word of mouth. HomeWork237 is his answer, built step by step: a working website first, then a mobile app with a real team behind it.</p>
+          <p class="chips"><span class="chip">MARC RODNEY</span> <span class="chip">SAINT LOUIS UNIVERSITY INSTITUTE</span> <span class="chip">YEAR ONE · SOFTWARE ENGINEERING</span></p>
         </div>
       </div>
 
       <!-- contact -->
       <div class="section reveal" id="contact">
         <h2>CONTACT US</h2>
-        <p class="section-lead">Questions, feedback, or want to help build HomeWork237? Send us a message.</p>
+        <p class="section-lead">Questions, partnerships, or sponsoring the project — write to us and your message is saved to the HomeWork237 team inbox.</p>
         <form id="contactForm" class="form narrow">
-          <label>YOUR NAME <input type="text" name="name" required autocomplete="name"></label>
-          <label>YOUR EMAIL <input type="email" name="email" required autocomplete="email"></label>
-          <label>YOUR MESSAGE <textarea name="message" rows="4" required></textarea></label>
+          <label>YOUR NAME <input type="text" name="name" required autocomplete="name" placeholder="e.g. Acha Divine"></label>
+          <label>YOUR EMAIL <input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label>
+          <label>YOUR MESSAGE <textarea name="message" rows="4" required placeholder="How can we help?"></textarea></label>
           <button class="btn btn-primary" type="submit">SEND MESSAGE</button>
           <p class="form-msg" id="contactMsg" role="status"></p>
         </form>
@@ -139,8 +179,9 @@
 
       <footer class="footer">
         <img src="logo.webp" alt="HomeWork237 logo" class="footer-logo">
-        <p><strong>HOMEWORK237</strong> — Find work. Find a home. Without being cheated.</p>
+        <p><strong>HOMEWORK237</strong> — Find work · Find home · Cameroon. Built by Marc Rodney at Saint Louis University Institute.</p>
         <p class="dim">Pilot city: Douala, Cameroon · Founded by Marc Rodney · Payments by MTN / Orange Money coming later.</p>
+        <p class="dim">Photos on this page are real photographs from Wikimedia Commons — Douala street, Bonabéri, Yaoundé neighbourhoods and construction workers.</p>
         <p class="dim" id="healthLine">Checking server status…</p>
       </footer>
     </section>

@@ -211,11 +211,100 @@ async function loadStats() {
     $('#statJobs').textContent = s.jobs ?? s.totalJobs ?? s.jobCount ?? '—';
     $('#statHouses').textContent = s.houses ?? s.totalHouses ?? s.houseCount ?? '—';
     $('#statUsers').textContent = s.users ?? s.totalUsers ?? s.userCount ?? '—';
-    $('#statApps').textContent = s.applications ?? s.totalApplications ?? s.applicationCount ?? '—';
     $('#statsNote').textContent = 'Live numbers from HomeWork237.';
   } catch (e) {
     $('#statsNote').textContent = 'Live stats are unavailable right now — please try again later.';
   }
+}
+
+/* Scroll reveals: sections fade/slide in when they scroll into view.
+   (The old CSS-only animation ran once at page load, so below-fold
+   sections had already finished by the time the user scrolled to them.) */
+function initScrollReveals() {
+  const els = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) { els.forEach(el => el.classList.add('in-view')); return; }
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add('in-view'); io.unobserve(entry.target); } });
+  }, { threshold: 0.12 });
+  els.forEach(el => io.observe(el));
+}
+
+/** Landing feed preview ("Fresh on HomeWork237", like the prototype):
+    Jobs/Houses pill tabs, newest 6 of the selected type, honest empty
+    states when there is nothing to show — listings are never invented.
+    Tapping a preview card asks the visitor to create a free account. */
+let landingTab = 'jobs';
+let landingData = { jobs: null, houses: null };
+
+function renderLandingPreview() {
+  const wrap = $('#landingPreview');
+  const status = $('#landingPreviewStatus');
+  if (!wrap) return;
+  const isJobs = landingTab === 'jobs';
+  const items = (isJobs ? landingData.jobs : landingData.houses) || [];
+  document.querySelectorAll('[data-landing-tab]').forEach(btn => {
+    const active = btn.getAttribute('data-landing-tab') === landingTab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  if (items === null) { status.textContent = 'Loading live listings…'; return; }
+  if (!items.length) {
+    status.textContent = '';
+    wrap.innerHTML =
+      '<div class="empty-state">' +
+        '<div class="empty-icon" aria-hidden="true">' + (isJobs ? '💼' : '🏠') + '</div>' +
+        '<p>' + (isJobs
+          ? 'No jobs posted yet — be the first employer to post one.'
+          : 'No houses listed yet — be the first landlord to list one.') + '</p>' +
+        '<button class="btn btn-primary" type="button" data-nav="register">' +
+          (isJobs ? 'CREATE AN EMPLOYER ACCOUNT' : 'CREATE A LANDLORD ACCOUNT') +
+        '</button>' +
+      '</div>';
+    return;
+  }
+  status.textContent = '';
+  wrap.innerHTML = '';
+  items.slice(0, 6).forEach(item => {
+    const isJob = landingTab === 'jobs';
+    const photo = item.photo_url || item.photoUrl || item.photo || '';
+    const price = isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount);
+    const period = isJob ? (item.pay_period || '') : (item.price_period || '');
+    const location = [item.location, item.city].filter(Boolean).join(', ');
+    const company = isJob ? (item.company || item.employer_name || '') : (item.house_type || item.landlord_name || '');
+    const statusTxt = (item.status || 'available').toLowerCase();
+    const card = document.createElement('article');
+    card.className = 'listing-card';
+    card.tabIndex = 0;
+    card.innerHTML =
+      (photo
+        ? '<img src="' + esc(photo) + '" alt="" loading="lazy">'
+        : '<div class="listing-photo-placeholder">' + (isJob ? '💼' : '🏠') + ' ' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</div>') +
+      '<div class="listing-body">' +
+        '<span class="badge badge-' + esc(landingTab === 'jobs' ? 'job' : 'house') + '">' + esc(isJob ? 'JOB' : 'HOUSE') + '</span> ' +
+        '<span class="badge badge-' + esc(statusTxt) + '">' + esc(statusTxt) + '</span>' +
+        '<h3>' + esc(item.title || '(No title)') + '</h3>' +
+        (company ? '<p class="listing-company">' + esc(company) + '</p>' : '') +
+        '<p class="listing-meta">' + esc(location || 'Douala') + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
+        '<p><span class="price-pill">' + esc(price) + (period ? ' / ' + esc(period) : '') + '</span></p>' +
+      '</div>';
+    const go = () => openAuth('register');
+    card.addEventListener('click', go);
+    card.addEventListener('keydown', ev => { if (ev.key === 'Enter') go(); });
+    wrap.appendChild(card);
+  });
+}
+
+async function loadLandingPreview() {
+  const wrap = $('#landingPreview');
+  if (!wrap) return;
+  try {
+    const [jobsData, housesData] = await Promise.all([api('/api/jobs'), api('/api/houses')]);
+    landingData = { jobs: itemsOf(jobsData), houses: itemsOf(housesData) };
+  } catch (e) {
+    landingData = { jobs: [], houses: [] };
+    $('#landingPreviewStatus').textContent = 'Live listings are unavailable right now — please try again later.';
+  }
+  renderLandingPreview();
 }
 
 /* ---------- auth: register / login / logout ---------- */
@@ -283,6 +372,7 @@ function logout() {
   updateAuthUI();
   showView('landing');
   loadStats();
+  loadLandingPreview();
   toast('Logged out. See you soon!');
 }
 
@@ -1267,7 +1357,7 @@ function downloadAdmin(format) {
 /* ---------- navigation (data-nav buttons/links) ---------- */
 
 function goTo(target) {
-  if (target === 'landing') { showView('landing'); loadStats(); }
+  if (target === 'landing') { showView('landing'); loadStats(); loadLandingPreview(); }
   else if (target === 'about') { showView('landing'); setTimeout(() => $('#about').scrollIntoView(), 50); }
   else if (target === 'contact') { showView('landing'); setTimeout(() => $('#contact').scrollIntoView(), 50); }
   else if (target === 'login') openAuth('login');
@@ -1581,9 +1671,16 @@ function init() {
   $('#dlJsonBtn').addEventListener('click', () => downloadAdmin('json'));
   $('#adminRefreshBtn').addEventListener('click', loadAdmin);
 
-  // First paint: health + stats, then restore a saved login if there is one.
+  // First paint: health + stats + live preview, then restore a saved login if there is one.
   loadHealth();
   loadStats();
+  loadLandingPreview();
+  initScrollReveals();
+
+  // Landing feed preview tabs (Jobs / Houses).
+  document.querySelectorAll('[data-landing-tab]').forEach(btn => {
+    btn.addEventListener('click', () => { landingTab = btn.getAttribute('data-landing-tab'); renderLandingPreview(); });
+  });
   if (state.token) {
     loadMe().then(() => {
       if (state.user) { showView('app'); showTab('home'); loadFeed(); loadApplications(); }
