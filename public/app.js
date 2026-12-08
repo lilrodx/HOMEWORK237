@@ -39,16 +39,23 @@ function fcfa(amount) {
   return n.toLocaleString('en-US') + ' FCFA';
 }
 
-/** "2 hours ago" style time — used on cards and in messages. */
+/** "2 hours ago" style time — used on cards and in messages.
+    NOTE: the timestamp local must NOT be called `t` — `t()` is the
+    translation function, and a local `const t = <timestamp>` shadowed
+    it, so every call below threw "t is not a function". That crash
+    killed every listing card newer than 7 days old (renderFeed catches
+    it and shows "Could not load listings"), so the feed went empty the
+    day the first real listings were posted, while Featured (which never
+    calls timeAgo) kept working. Regression test in test/e2e.js. */
 function timeAgo(value) {
-  const t = new Date(value || 0).getTime();
-  if (!t) return '';
-  const s = Math.floor((Date.now() - t) / 1000);
+  const ts = new Date(value || 0).getTime();
+  if (!ts) return '';
+  const s = Math.floor((Date.now() - ts) / 1000);
   if (s < 60) return t('justNow');
   if (s < 3600) return t('minAgo', { n: Math.floor(s / 60) });
   if (s < 86400) return t('hAgo', { n: Math.floor(s / 3600) });
   if (s < 86400 * 7) return t('dAgo', { n: Math.floor(s / 86400) });
-  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Status word in the current language (badges, application rows). */
@@ -1773,6 +1780,14 @@ function renderLandingPreview() {
     const price = isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount);
     const period = isJob ? (item.pay_period || '') : (item.price_period || '');
     const location = [item.location, item.city].filter(Boolean).join(', ');
+    // Same distance line as listingCard: without this, `distance` below
+    // is an undefined variable and the whole landing preview throws
+    // "distance is not defined" the moment any listing exists, so the
+    // "Fresh on HomeWork237" preview never renders. (Same class of bug
+    // as timeAgo's shadowed `t` — see there.)
+    const distance = item.distance_km != null
+      ? t('kmAway', { km: item.distance_km })
+      : (state.nearOn && state.user && item.city && state.user.city && String(item.city).toLowerCase() === String(state.user.city).toLowerCase() ? t('inYourCity') : '');
     const company = isJob ? (item.company || item.employer_name || '') : (item.house_type || item.landlord_name || '');
     const statusTxt = (item.status || 'available').toLowerCase();
     const card = document.createElement('article');

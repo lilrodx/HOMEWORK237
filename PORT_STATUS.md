@@ -1,5 +1,19 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## FEED REGRESSION FIXED — "Featured updates but the real feed shows nothing" (root cause found live)
+
+The founder said on a voice call: "Even on the web when I post. Update a featured new today but on the real place for the jobs and houses not showing. Meanwhile it was showing before. What happened?"
+
+**What happened — two latent bugs, both from the same cause, both invisible until the first real listings were posted today (2026-12-08).**
+1. `timeAgo()` in `public/app.js` had a local `const t = new Date(...).getTime()` — a NUMBER — shadowing the global translator `t()`. Every branch then called `t('justNow')` / `t('minAgo')` / `t('hAgo')` / `t('dAgo')` on that number, throwing `TypeError: t is not a function`. `timeAgo` is called by every listing card, reel card, message, notification and admin row, so any listing newer than 7 days old crashed its card; `renderFeed` caught it and showed "Could not load listings: t is not a function" with an empty feed. Featured never calls `timeAgo`, which is why the Featured row kept updating with the new posts while the feed stayed empty. The API was fine the whole time (`/api/jobs` 2 jobs, `/api/houses` 1 house, `/api/featured` all 3). The bug was in the code since at least commit 6933ab2 — it only bit once a listing less than 7 days old existed, i.e. the first real posts today. Before that the feed was empty, the empty state rendered without calling `timeAgo`, and nothing crashed — that is why "it was showing before".
+2. `renderLandingPreview()` (the "Fresh on HomeWork237" preview on the landing page) referenced `distance` without ever defining it (copied from `listingCard`, which computes it) — `ReferenceError: distance is not defined` every time the preview had listings to show, so the landing preview never rendered a card either.
+
+**Proof, not theory.** Ran the real live `app.js` + live `index.html` in jsdom against the live API, logged in as the test seeker: Featured rendered all 3 listings (House for rent, Spécial Delicacies, Plumber needed in Douala); the feed showed "Could not load listings: t is not a function" with 0 cards; the instrumented stack trace was `timeAgo → listingCard → renderFeed → loadFeedPage`; the landing preview threw `distance is not defined` twice at boot.
+
+**Fix (`public/app.js` only + cache-buster bump in `public/index.html`).** `timeAgo`: local renamed `t` → `ts` (timestamp), all uses updated; the translator `t()` is now called correctly. `renderLandingPreview`: added the same `distance` computation `listingCard` uses (`distance_km` → "X km away", else "in your city" when Near Me matches). Cache-buster bumped `app.js?v=20261208c` → `v=20261208d` (and `styles.css` likewise) so a phone cannot keep serving the broken build.
+
+**Verification done here.** `node --check` clean; `npm test` **219 passed, 0 failed** (was 217; +2 new regression checks: `timeAgo` evaluated from the served `app.js` against fresh timestamps — just now / 5 min / 2 h / 3 d / old date — and a check that `renderLandingPreview` defines `distance` before using it). **Live proof still needed after the Render redeploy (this subagent has no live browser):** log in as a seeker on a phone-sized screen and confirm the 2 jobs render under the JOBS pill and the 1 house under the HOUSES pill, and that the landing "Fresh on HomeWork237" preview shows cards — that is the proof to give the founder, not the test count.
+
 ## Delete/edit on PHONE width — done locally, NOT live yet (parent handles the push)
 
 The founder said on a voice call: "on the phone the delete feature is not there. The delete feature for deleting the job, deleting anything [I] did [that] was a mistake, is not there on the phone. So can you make it to be available on the phone? And delete and edit the job and see how the job is moving and stuff."
