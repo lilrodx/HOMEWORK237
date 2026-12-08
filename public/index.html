@@ -38,9 +38,9 @@
       <a href="#" data-nav="contact" data-i18n="navContact">CONTACT</a>
     </nav>
     <div class="topbar-actions">
-      <select id="langSelectTop" class="lang-select" aria-label="Language">
-        <option value="en">English</option>
-        <option value="fr">Français</option>
+      <select id="langSelectTop" class="lang-select" aria-label="Language" title="Language">
+        <option value="en">EN</option>
+        <option value="fr">FR</option>
         <option value="pidgin">Pidgin</option>
       </select>
       <button class="icon-btn" id="themeToggleTop" type="button" aria-label="Toggle light / dark theme">🌙</button>
@@ -387,7 +387,19 @@
            ratings & reviews, saved listings -->
       <div id="tab-profile" class="tab-panel hidden">
         <div class="profile-card" id="profileCard"></div>
-        <form id="profileForm" class="form" enctype="multipart/form-data">
+        <!-- Social-profile actions: the edit form folds away, so the
+             profile itself — photo, stats, posts — is what you see first. -->
+        <div class="profile-actions">
+          <button class="btn btn-primary" type="button" id="profileEditToggle">✏️ EDIT PROFILE</button>
+          <button class="btn btn-outline" type="button" id="profileViewPublicBtn">👀 VIEW AS OTHERS SEE IT</button>
+        </div>
+        <div class="profile-segments" role="tablist" aria-label="Profile sections">
+          <button type="button" class="profile-seg active" data-profile-seg="posts" role="tab" data-i18n="posts">POSTS</button>
+          <button type="button" class="profile-seg" data-profile-seg="reviews" role="tab" data-i18n="reviews">REVIEWS</button>
+          <button type="button" class="profile-seg" data-profile-seg="saved" role="tab" data-i18n="segSaved">SAVED</button>
+        </div>
+        <div id="profilePostsWrap"></div>
+        <form id="profileForm" class="form hidden" enctype="multipart/form-data">
           <h3 data-i18n="editProfile">EDIT MY PROFILE</h3>
           <div class="avatar-edit">
             <div id="avatarPreviewWrap"></div>
@@ -416,11 +428,11 @@
           <button class="btn btn-primary" type="submit" data-i18n="saveProfile">SAVE PROFILE</button>
           <p class="form-msg" id="profileMsg" role="status"></p>
         </form>
-        <div id="profileRatingsWrap">
+        <div id="profileRatingsWrap" class="hidden">
           <h3 data-i18n="myRatings">MY RATINGS &amp; REVIEWS</h3>
           <div id="profileRatings"></div>
         </div>
-        <div>
+        <div id="profileSavedWrap" class="hidden">
           <h3 data-i18n="savedListings">SAVED LISTINGS</h3>
           <div id="savedList" class="feed"></div>
         </div>
@@ -433,11 +445,15 @@
         <div id="conversationsView">
           <h3 data-i18n="dashMessages">MESSAGES</h3>
           <p class="dim" data-i18n="messagesLead">Talk directly with employers, landlords and applicants — no agent in the middle.</p>
+          <div class="msg-filters" role="group" aria-label="Filter conversations">
+            <button type="button" class="chip msg-filter active" data-msg-filter="all" data-i18n="msgFilterAll">ALL</button>
+            <button type="button" class="chip msg-filter" data-msg-filter="unread" data-i18n="msgFilterUnread">UNREAD</button>
+          </div>
           <div id="conversationsList"></div>
         </div>
         <div id="threadView" class="hidden">
           <button class="btn btn-ghost" type="button" id="threadBackBtn" data-i18n="allMessages">← ALL MESSAGES</button>
-          <h3 id="threadPartnerName"></h3>
+          <div class="thread-head"><span id="threadPartnerAvatar"></span><div class="thread-head-text"><h3 id="threadPartnerName"></h3><p class="dim" id="threadPartnerSub"></p></div></div>
           <p class="scam-banner" data-i18n="scamBannerShort">⚠️ Never pay before you have seen the job or house in person. Never pay an agent fee upfront.</p>
           <div id="threadMessages" class="thread"></div>
           <div class="quick-replies" id="quickReplies"></div>
@@ -453,6 +469,12 @@
 
       <!-- MENU / SETTINGS tab -->
       <div id="tab-menu" class="tab-panel hidden">
+        <div class="menu-profile" id="menuProfileCard">
+          <span id="menuProfileAvatar"></span>
+          <div class="menu-profile-text"><strong id="menuProfileName">—</strong><span class="dim" id="menuProfileRole">—</span></div>
+          <button class="btn btn-outline" type="button" id="menuViewProfileBtn" data-i18n="menuProfileView">VIEW PROFILE</button>
+        </div>
+        <h3 data-i18n="activityTitle">ACTIVITY</h3>
         <h3><span data-i18n="notifications">NOTIFICATIONS</span> <button class="btn btn-outline" type="button" id="markAllReadBtn" data-i18n="markAllRead">MARK ALL READ</button></h3>
         <div id="notifList"></div>
         <h3><span data-i18n="myPayments">MY PAYMENTS</span> <span class="helper-tag" data-i18n="paymentsTag">TEST FLOW — NO REAL MONEY MOVES YET</span></h3>
@@ -478,7 +500,7 @@
       <nav class="tabbar" aria-label="Dashboard tabs">
         <button type="button" class="tab-btn active" data-tab="home">🏠<span data-i18n="tabHome">HOME</span></button>
         <button type="button" class="tab-btn" data-tab="profile">👤<span data-i18n="tabProfile">PROFILE</span></button>
-        <button type="button" class="tab-btn" data-tab="messages">💬<span data-i18n="tabMessages">MESSAGES</span></button>
+        <button type="button" class="tab-btn" data-tab="messages">💬<span data-i18n="tabMessages">MESSAGES</span><span class="tab-badge hidden" id="tabMsgBadge">0</span></button>
         <button type="button" class="tab-btn" data-tab="menu">☰<span data-i18n="tabMenu">MENU</span></button>
       </nav>
     </section>

@@ -1,5 +1,47 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## Social feel on EVERY tab + responsive Profile (2026-12-08, local — not pushed; parent handles the push)
+
+The user asked on a voice call whether the social updates had even reached Profile and Messages: "the social media updates should touch the messaging tab the profile tab and all of that." They had only partly done so — Home had Featured + Reel, Messages had ticks/badges, Profile had a creator header + grid, but the Profile tab was dominated by the always-open edit form, Messages had no way to filter unread, the tab bar showed no unread count, the thread header was a bare name, and Menu had no profile shortcut. All of that is now fixed in this pass; Home/Featured/Reel needed no change.
+
+**Profile tab — responsive and easy to view/use.**
+- The edit form now folds away behind a prominent "✏️ EDIT PROFILE" button (label switches to "HIDE EDIT FORM" when open); the profile itself — big photo, verified badge, POSTS · RATING · REVIEWS stats, bio, skills chips — is what you see first. Photo upload/remove, skills, bio, saved listings and the ID badge are unchanged underneath.
+- New POSTS / REVIEWS / SAVED segments below the header (same creator-profile idea as Instagram, HomeWork237's own styling): the header always stays visible; only the section below it switches. The listings grid now lives in its own `#profilePostsWrap` so the segments can switch it.
+- Phone-width CSS: the profile header wraps instead of squeezing (`.profile-head.creator { flex-wrap: wrap }`, text column `flex: 1 1 220px; min-width: 0`, email `overflow-wrap: anywhere`), avatar 80px (72px on ≤480px), stats gap tightened, grid captions smaller on phones, action buttons full-width on phones.
+- "👀 VIEW AS OTHERS SEE IT" button opens the public profile view for your own account.
+- New i18n keys in EN/FR/Pidgin: `editProfileBtn`, `hideEditForm`, `viewPublicBtn`, `segSaved`.
+
+**Messages tab — WhatsApp-style throughout.**
+- ALL / UNREAD filter chips above the conversation list (`state.msgFilter`, same unread count as the badges).
+- Unread badge on the bottom tab bar (`#tabMsgBadge`, 9+ cap) driven by the same unread count; it drops the moment a thread is opened and its messages are marked read (`updateTabMsgBadge()`).
+- Thread header is now the partner's photo + name + verification line (verified badge or "ID card not yet verified"), instead of a bare name. Ticks, bold unread, unread badges, quick replies and voice notes are unchanged.
+- New i18n keys in EN/FR/Pidgin: `msgFilterAll`, `msgFilterUnread`.
+
+**Menu / Settings — same social feel.**
+- Profile mini-card at the top: your photo, name, role · city, and a VIEW PROFILE button that jumps to the Profile tab (`fillMenuProfile()`, refreshed every time Menu opens).
+- New "ACTIVITY" heading above Notifications/Payments (`activityTitle` in EN/FR/Pidgin). Language buttons, theme toggle, role, sign-in and log out are unchanged.
+
+**Files changed:** `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`. `npm test` is **163 passed, 0 failed** (was 161; +1 new marker check for this pass + the landing-photo/filter checks it now includes). `node --check` clean on app.js and the test file. The test harness boots the real server and fetches the served files, so the markers were verified against served HTML/JS/CSS, not just the files on disk.
+
+**NOT live yet:** no git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route, as in all previous passes) and wait for the Render redeploy. The live site (checked 2026-12-08 ~20:15 WAT: homepage 200, `/health` ok, `storageConfigured: true`) still runs the previous build and has none of these markers yet.
+
+**NOT verified live, and why:** no live-browser check was possible from this subagent (no browser, no headless Chromium, no jsdom/playwright on this machine). Phone-width rendering is verified by CSS rules + served markers only — the parent should have the user open Profile, Messages, Home and Menu on a phone-sized screen and confirm each looks social, responsive and easy to use, with no squeezing or empty gaps, before telling him it is done. Founder/About photo space still left empty on purpose, waiting for his picture.
+
+## Compact top bar (2026-12-08, local — not pushed; parent handles the push)
+
+The founder said on a voice call that the top bar looked too big with too much space after the language box was added: the Create Account button too big, the bar too tall. So the header is now slim:
+
+- `.topbar`: padding `0.6rem 1rem` → `0.35rem 0.9rem`, `min-height: 48px` (44px on phones), gap `0.75rem` → `0.5rem`.
+- Logo `42px` → `32px` (30px on phones), brand name `1.05rem` → `0.95rem`.
+- Nav links `0.85rem` → `0.82rem`, gap `1rem` → `0.75rem`.
+- Language picker is now a small inline select: padding `0.45rem` → `0.2rem`, font `0.85rem` → `0.78rem`, max-width `4.6rem`, and the option labels are short codes — **EN / FR / Pidgin** instead of English / Français / Pidgin. Values unchanged (`en`/`fr`/`pidgin`), so `setLanguage()` and the Menu / Settings buttons are untouched.
+- Top-bar auth buttons are compact: `.topbar .btn` padding `0.35rem 0.7rem`, font `0.8rem` (was the full-size `0.55rem 1rem` button), so Create Account sits in proportion with Log In, the picker and the theme button.
+- Phone: same slim bar, collapses behind the ☰ menu as before; brand name already hidden under 480px.
+
+**Files changed:** `public/index.html` (option labels), `public/styles.css` (topbar + lang-select + ≤720px rules), `test/e2e.js` (+1 check: short option labels, 48px min-height, compact top-bar button rule, 4.6rem picker, 32px logo). `npm test` is **164 passed, 0 failed** (was 162; +1 new check, +1 from a parallel pass). One run mid-work crashed with "email already exists" — a parallel test run colliding on the same port 18081, not a code fault; a clean re-run passed 164/164.
+
+**Live verification still needed after push + Render redeploy:** open https://homework237.onrender.com at desktop and phone width and confirm the bar is slim with tight spacing, all of logo / Home / About / Contact / language picker / Log In / Create Account on one bar, and that switching EN → FR → Pidgin still switches the whole page.
+
 ## Dashboard subtitle removed (2026-12-08, pushed live — see report)
 
 The founder asked on a voice call about the line under FIND WORK / FIND A HOME — "Near Douala and across Cameroon. Newest first. Is that really necessary?" — then said "Yes, take it off. Take it off. Take it off." So the subtitle is gone completely in all three languages: `updateDashTitle()` in `public/app.js` now always sets `#dashSub` to `''`, the three `dashSubSeeker` dictionary entries (EN/FR/Pidgin) are deleted, and `#dashSub:empty { display: none; }` in `public/styles.css` hides the element so no blank gap is left under the HOME title. The feed stays simple — search + endless scroll. Untouched on purpose: location still shows on each listing card, the "Near me" button/sorting, the popular-job tabs, and the Featured row (which is still newest-first by design).
