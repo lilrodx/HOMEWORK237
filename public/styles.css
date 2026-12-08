@@ -314,7 +314,23 @@ html[data-theme="dark"] .auth-tab.active { color: #0d1512; }
 .listing-company { font-weight: 700; margin: 0.2rem 0; }
 .price-pill { display: inline-block; background: #fff8e1; color: #7a5b00; border: 1px solid var(--yellow); font-weight: 800; border-radius: 999px; padding: 0.25rem 0.8rem; }
 html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
-.owner-controls { border-top: 1px dashed var(--border); margin-top: 0.5rem; padding-top: 0.75rem; }
+.owner-controls { border-top: 1px dashed var(--border); margin-top: 0.5rem; padding: 0.75rem 1rem 1rem; }
+.owner-controls .card-actions { padding: 0; }
+/* "YOUR POST" label + progress strip on the owner's own cards: the
+   buttons are full-width and at least 44px tall on a phone, so they
+   are always visible and tappable — never hidden or cut off. */
+.owner-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; color: var(--accent); }
+.progress-strip { display: flex; gap: 0.35rem; flex-wrap: wrap; margin: 0.45rem 0 0.5rem; }
+.progress-step { font-size: 0.72rem; font-weight: 800; padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid var(--border); color: var(--dim); }
+.progress-step.done { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.progress-step.current { border-color: var(--yellow); color: #7a5b00; background: #fff8e1; }
+.progress-note { font-size: 0.85rem; color: var(--dim); margin: 0 0 0.6rem; }
+.owner-controls .btn, .manage-box .btn { min-height: 44px; }
+/* Manage-your-post box at the top of the detail view (owner only). */
+.manage-box { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; padding: 0.9rem 1rem; margin: 0.9rem 0; }
+.manage-box h3 { margin-top: 0; }
+.manage-box .card-actions { padding: 0; margin: 0.6rem 0 0; }
+.manage-box select { min-height: 44px; }
 .feed-filter { display: flex; gap: 0.5rem; margin: 0.9rem 0; flex-wrap: wrap; }
 .ask-box { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; }
 .ask-box h3 { margin-top: 0; }
@@ -420,7 +436,9 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
 .bubble.mine { background: var(--accent-soft); align-self: flex-end; }
 .bubble p { margin: 0; }
 .bubble-time { font-size: 0.75rem; color: var(--dim); margin-top: 0.25rem !important; }
-.bubble-delete { background: none; border: none; padding: 0; font: inherit; font-size: 0.8rem; color: var(--red); cursor: pointer; margin-top: 0.25rem; }
+/* Message delete: a real tappable button on a phone (at least 36px
+   tall, with a border), not a tiny plain-text link you can miss. */
+.bubble-delete { display: inline-block; background: var(--surface); border: 1px solid var(--red); border-radius: 999px; padding: 0.4rem 0.7rem; min-height: 36px; font: inherit; font-size: 0.8rem; font-weight: 700; color: var(--red); cursor: pointer; margin-top: 0.4rem; }
 .thread-composer { display: flex; gap: 0.5rem; align-items: center; }
 .thread-composer input { margin-top: 0; }
 .thread-send { width: 48px; height: 48px; flex-shrink: 0; border-radius: 50% !important; padding: 0 !important; font-size: 1.2rem; }
@@ -484,6 +502,11 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
   .search-row, .ask-row { flex-direction: column; }
   .search-row .btn, .ask-row .btn { width: 100%; }
   .card-actions .btn { flex: 1 1 auto; }
+  /* Owner controls on a phone: big tap targets, two per row, nothing
+     squeezed off the edge — Edit / Delete are always reachable. */
+  .owner-controls .btn { flex: 1 1 40%; min-height: 44px; }
+  .manage-box .btn { flex: 1 1 40%; min-height: 44px; }
+  .manage-box select { flex: 1 1 100%; }
   .menu-row { flex-wrap: wrap; }
   .menu-row .btn { width: 100%; }
   .admin-actions .btn { flex: 1 1 100%; }

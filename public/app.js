@@ -2362,6 +2362,19 @@ function reelCard(item, type) {
   });
   card.querySelector('.reel-apply').addEventListener('click', (ev) => { ev.stopPropagation(); openDetail(type, item); });
   card.querySelector('.reel-open').addEventListener('click', (ev) => { ev.stopPropagation(); openDetail(type, item); });
+  // Your own post in the Reel gets Edit / Delete on the card too —
+  // same buttons, same confirmation, no need to open the detail first.
+  if (isMineListing(item)) {
+    const cta = card.querySelector('.reel-cta');
+    const eb = document.createElement('button');
+    eb.type = 'button'; eb.className = 'btn btn-outline'; eb.textContent = t('editBtn');
+    eb.addEventListener('click', (ev) => { ev.stopPropagation(); openPostForm(type, item); });
+    const db = document.createElement('button');
+    db.type = 'button'; db.className = 'btn btn-danger'; db.textContent = t('deleteBtn');
+    db.addEventListener('click', (ev) => { ev.stopPropagation(); deleteListing(type, id); });
+    cta.appendChild(eb);
+    cta.appendChild(db);
+  }
   return card;
 }
 
@@ -2550,6 +2563,9 @@ function renderHome() {
     renderSeekerApplicationsHome();
   } else if (role === 'employer') {
     loadMyJobs();
+    // Fresh application counts, so the progress strip on each of your
+    // job cards ("N application(s) received") is never stale.
+    loadApplications();
     renderEmployerApplications();
     // Employers get the public jobs feed too (below their own posts) —
     // without it they could never see other people's listings.
@@ -2700,6 +2716,7 @@ async function openDetail(type, item) {
       '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? t('badgeJob') : t('badgeHouse')) + '</span> ' +
       '<span class="badge badge-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' +
       '<h2>' + esc(item.title || t('noTitle')) + '</h2>' +
+      '<div id="manageBox"></div>' +
       '<p><span class="price-pill">' + esc(isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount)) +
         ' <span class="dim">/ ' + esc(isJob ? (item.pay_period || '') : (item.price_period || '')) + '</span></span></p>' +
       '<p><strong>' + esc(t('locationL')) + '</strong> ' + esc([item.location, item.city].filter(Boolean).join(', ') || 'Douala') + '</p>' +
@@ -2769,12 +2786,23 @@ async function openDetail(type, item) {
   };
 
   if (isMine) {
-    // Owner: "Manage your post" — edit, delete, change status.
-    const h = document.createElement('h3');
-    h.textContent = t('managePost');
-    actions.before(h);
-    addBtn(t('editBtn'), 'btn-outline', () => openPostForm(type, item));
-    addBtn(t('deleteBtn'), 'btn-danger', () => deleteListing(type, item.id));
+    // Owner: "Manage your post" sits at the TOP of the detail — right
+    // under the title — so on a phone you see Edit / Delete and how the
+    // post is moving without scrolling past the requirements and the
+    // poster box. Same confirmation before deleting as everywhere else.
+    const box = $('#manageBox');
+    box.className = 'manage-box';
+    box.innerHTML = '<h3>' + esc(t('managePost')) + '</h3>' + progressStripHtml(item, type);
+    const row = document.createElement('div');
+    row.className = 'card-actions';
+    const addManageBtn = (label, cls, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label;
+      b.addEventListener('click', fn);
+      row.appendChild(b);
+    };
+    addManageBtn(t('editBtn'), 'btn-outline', () => openPostForm(type, item));
+    addManageBtn(t('deleteBtn'), 'btn-danger', () => deleteListing(type, item.id));
     const sel = document.createElement('select');
     sel.setAttribute('aria-label', 'Change listing status');
     ['available', 'reserved', 'taken'].forEach(s => {
@@ -2783,8 +2811,8 @@ async function openDetail(type, item) {
       if (s === status) o.selected = true;
       sel.appendChild(o);
     });
-    actions.appendChild(sel);
-    addBtn(t('updateStatus'), 'btn-primary', async () => {
+    row.appendChild(sel);
+    addManageBtn(t('updateStatus'), 'btn-primary', async () => {
       try {
         const path = type === 'job' ? '/api/jobs/' + item.id + '/status' : '/api/houses/' + item.id + '/status';
         await api(path, { method: 'PATCH', body: { status: sel.value } });
@@ -2793,6 +2821,7 @@ async function openDetail(type, item) {
         openDetail(type, Object.assign({}, item, { status: sel.value }));
       } catch (e) { toast(t('statusFail') + e.message); }
     });
+    box.appendChild(row);
   } else if (state.user) {
     addBtn(saved ? t('savedBtn') : t('saveBtn'), 'btn-outline', () => toggleSave(type, item.id).then(() => openDetail(type, item)));
     // Apply — seeker only, with a message box (prototype: textarea + Send).
