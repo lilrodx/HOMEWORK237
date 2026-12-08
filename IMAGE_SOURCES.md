@@ -5,41 +5,39 @@ project keeps a record of where its photos came from. It is NOT linked
 from, and does NOT appear on, the live website — the user asked for no
 photo-credit line on the page.
 
-All five landing-page photos are real captured photographs (no AI
-images). They were first used as Wikimedia Commons hotlinks and are now
-hosted locally in `public/images/` (1200px compressed copies of the
-originals), so the site no longer fetches images from the web at load
-time.
+All landing-page photos are real captured photographs (no AI images).
+They are hosted locally in `public/images/`, so the site no longer
+fetches images from the web at load time.
 
-## The five photos
+## Photos supplied by the user (his own pictures — use freely on the site)
 
-| Local file | Original Wikimedia Commons file | What it shows | Licence / author (as verified) |
-|---|---|---|---|
-| `public/images/douala-traffic.jpg` (1200×900, 200 KB) | `Douala traffic.jpg` | A busy street in Douala, Cameroon — hero photo | Wikimedia Commons freely licensed file. Exact licence version not re-verified in this pass — check the file page on Commons before any new use. |
-| `public/images/construction-workers-lagos.jpg` (1200×1600, 223 KB) | `Construction workers in Lagos,Nigeria 02.jpg` | Construction workers on a building site | **CC BY-SA 4.0**, author **OLUWATOBILOBA** (via Wikimedia Commons). File page: https://commons.wikimedia.org/wiki/File:Construction_workers_in_Lagos,Nigeria_02.jpg |
-| `public/images/douala-bonaberi.jpg` (1200×1600, 151 KB) | `Douala Bonaberri.jpg` | A street in Bonabéri, Douala | Wikimedia Commons freely licensed file. Exact licence version not re-verified in this pass — check the file page on Commons before any new use. |
-| `public/images/yaounde-neighbourhoods.jpg` (1200×798, 143 KB) | `Neighborhoods in Yaounde Events3.jpg` | A residential neighbourhood in Yaoundé, Cameroon | Wikimedia Commons freely licensed file. Exact licence version not re-verified in this pass — check the file page on Commons before any new use. |
-| `public/images/road-worker.jpg` (1200×1039, 127 KB) | `A road construction worker at work.jpg` | A road construction worker at work (also used in the founder section) | Wikimedia Commons freely licensed file (Wiki Loves Africa 2017, author EbenCoded). Exact licence version not re-verified in this pass — check the file page on Commons before any new use. |
+| Local file | What it shows | Source |
+|---|---|---|
+| `public/images/cameroon-city-aerial.jpg` (612×344, 62 KB) | Aerial view of a town in Cameroon — hero photo | Sent by the user (LIL ROD X / Marc Rodney) |
+| `public/images/cameroon-market.jpg` (612×407, 55 KB) | A busy Cameroon market — onions, red bucket, blue sky — photo strip and founder section | Sent by the user |
+| `public/images/real-estate-cameroon.jpg` (612×345, 24 KB) | Keyboard with a red "real estate" key and a Cameroon flag key — Find a Home card | Sent by the user |
 
-## Important licence note — read before reusing these photos
+## Extra photos added for the site (CC0 — no attribution needed anywhere)
 
-Wikimedia Commons only hosts freely licensed media, but "free licence"
-does not mean "no conditions". Files under **CC BY** or **CC BY-SA**
-(including the Lagos construction-workers photo, CC BY-SA 4.0) legally
-require **appropriate credit** to the author, a link to the licence, and
-a note if the image was changed. The user asked for no credit line on
-the live page, so attribution for these photos currently exists only in
-this repo file — that may not satisfy the licence's attribution
-requirement for people who only ever see the website.
+| Local file | What it shows | Source / licence |
+|---|---|---|
+| `public/images/carpenter-workshop.jpg` (960×640, 85 KB) | A carpenter's workshop, warm light, tools — Find Work card | StockSnap, photographer James Frid — **CC0 1.0** (public domain). Source: https://cdn.stocksnap.io/img-thumbs/960w/YPM6VH3FCW.jpg via Openverse |
+| `public/images/apartment-building.jpg` (1024×768, 224 KB) | A modern apartment building with balconies — photo strip | Flickr, photographer DennisM2 — **CC0 1.0**. Source: https://live.staticflickr.com/3902/14996764996_39a7914b96_b.jpg via Openverse |
+| `public/images/living-room.jpg` (1024×727, 108 KB) | A bright modern living room — photo strip | Rawpixel — **CC0 1.0**. Source: https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHUyMzM1MTgwLWltYWdlLWt3dndpYmE1LmpwZw.jpg via Openverse |
 
-Safest options, in order:
-1. Swap these photos for **CC0 / public-domain** photos (e.g. from
-   Pexels, Unsplash, or public-domain archives), which require no
-   attribution at all — then no credit line is needed anywhere.
-2. Or restore a small, discreet credit line on the site (for example in
-   the footer) naming the photographers and the CC BY-SA licence.
-3. Or keep the record in this file only, accepting the residual
-   licence risk.
+Two other CC0 candidates were downloaded and vetted but NOT used: a
+bricklayer photo (dull, grey, with a branded cap visible) and a
+construction-workers photo — both were judged not eye-catching enough
+for the landing page.
 
-Do not claim these photos are the project's own work, and do not use
-them to imply the photographers endorse HomeWork237.
+## Photos removed in this change
+
+The five Wikimedia Commons photos used before (douala-traffic,
+construction-workers-lagos, douala-bonaberi, yaounde-neighbourhoods,
+road-worker) were removed from the site at the user's request — he did
+not want those pictures. They were deleted from `public/images/` in
+the port; if they still exist in the GitHub repo, delete them there too
+so the old CC BY-SA photo (construction workers, Lagos) is no longer
+shipped at all. With the current set, no photo on the site requires a
+credit line: the user's own photos are his, and the three extra photos
+are CC0.

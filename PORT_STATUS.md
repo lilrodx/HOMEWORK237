@@ -1,5 +1,31 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## User's own photos replace the Wikimedia photos (2026-12-08)
+
+The user sent three of his own photos and said "Add these and more if
+possible that really captivate the eye", and that he did not want the
+previous Wikimedia photos. The landing page now uses his three photos
+plus three CC0 extras (no attribution needed anywhere, no credit line
+on the page):
+
+- **Hero:** his aerial photo of a Cameroon town
+  (`cameroon-city-aerial.jpg`).
+- **Find Work card:** a carpenter's workshop (CC0, StockSnap / James
+  Frid, `carpenter-workshop.jpg`).
+- **Find a Home card:** his keyboard photo — red "real estate" key
+  and Cameroon flag key (`real-estate-cameroon.jpg`).
+- **Photo strip:** his Cameroon market photo, a modern apartment
+  building (CC0, Flickr / DennisM2) and a bright modern living room
+  (CC0, Rawpixel).
+- **Founder / About section:** his market photo fills the empty space
+  there (it was showing the road-worker photo before).
+- The five old Wikimedia photos were removed from `public/images/`
+  locally; they still exist in the GitHub repo history and should be
+  deleted from the repo HEAD too (browser delete). Sources and licences
+  are recorded in `IMAGE_SOURCES.md` (repo only, not on the page).
+  Local tests: 49 passed, 0 failed; all six new images serve 200
+  locally; zero Wikimedia references in the served HTML.
+
 ## Landing page rebuilt to match the prototype (2026-12-08)
 
 The user said the live site looked too empty — even the landing page was
