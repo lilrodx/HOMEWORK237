@@ -42,7 +42,7 @@ function validLang(v) {
     person gave an ID number" — it is NOT checked against any government
     register. Plausibility only: 6–20 letters/digits. */
 /**
- * Cameroon national ID card (CNI) number — LOOSE check, by the founder's
+ * Cameroon national ID card (CNI) number — LOOSE check, by the a young developer's
  * decision (2026-12-08): there is NO single official CNI format, so the
  * field does NOT enforce one. Any number that looks plausibly like an ID
  * card number is approved: 6–20 letters/digits after stripping spaces
@@ -62,7 +62,7 @@ function hashIdCardNumber(value) {
   if (!ok) return null;
   return { hash: crypto.createHash('sha256').update(v).digest('hex'), last4: v.slice(-4) };
 }
-/** Strong password (2026-12-08, founder's request): at least 8
+/** Strong password (2026-12-08, a young developer's request): at least 8
     characters, with a letter, a number and a special character.
     Returns { ok, missing: [...] } so the client can tick the rules off
     one by one while the user types. */
@@ -236,7 +236,7 @@ async function maybeAuth(req, _res, next) {
   next();
 }
 function requireOwner(req, res, next) {
-  if (!isOwner(req.user)) return sendError(res, 403, 'Only the founder can do that.');
+  if (!isOwner(req.user)) return sendError(res, 403, 'Only the owner can do that.');
   next();
 }
 
@@ -549,7 +549,7 @@ function guidanceText(kind, lang) {
 }
 
 // --- Ask HomeWork AI: conversation, not just search -----------------------
-// The founder's complaint (2026-12-08): the advisor "just gives the same
+// The a young developer's complaint (2026-12-08): the advisor "just gives the same
 // response every time" and does not answer basic things like "how are you?".
 // Before this, any greeting fell through to the no-listings search answer.
 // Now it talks first: greetings and small talk get real, varied answers;
@@ -581,8 +581,8 @@ const CHAT = {
       "Good question! I'm Ask HomeWork AI. I live inside the HomeWork237 app and I help you find work and find a home — I search live listings, explain fair pay and rent, warn about scams, and help you write posts. I'm an AI, not a human.",
     ],
     creator: [
-      "I was built for HomeWork237 by NJODZEKA MARC-RODNEY, a first-year software student at Saint Louis University Institute. He built this app so no young person gets cheated out of a job or a home.",
-      "NJODZEKA MARC-RODNEY built me, as part of HomeWork237 — he is a first-year software student at Saint Louis University Institute, and he made this app so young people in Cameroon can find work and a home without being cheated.",
+      "I was built for HomeWork237 by a young developer. He built this app so no young person gets cheated out of a job or a home.",
+      "A young developer built me, as part of HomeWork237 — he made this app so young people in Cameroon can find work and a home without being cheated.",
     ],
     capabilities: [
       "Here's what I can do: find live jobs and houses for you — try 'plumber in Douala' or 'room in Bonabéri'. I can tell you if a price looks fair, using only real listings; warn you about scams; explain a job or a house type, with advantages and disadvantages; and help you write a job post, a house listing or an application message. Try one!",
@@ -653,7 +653,7 @@ const CHAT = {
       "Bonne question ! Je suis Ask HomeWork AI. Je vis dans l'application HomeWork237 et je vous aide à trouver un travail et un logement — je cherche les annonces en direct, j'explique les salaires et loyers justes, je vous avertis des arnaques, et je vous aide à rédiger des annonces. Je suis une IA, pas un humain.",
     ],
     creator: [
-      "J'ai été créé pour HomeWork237 par NJODZEKA MARC-RODNEY, étudiant en première année de génie logiciel à Saint Louis University Institute. Il a créé cette application pour qu'aucun jeune ne se fasse arnaquer pour un emploi ou un logement.",
+      "J'ai été créé pour HomeWork237 par un jeune développeur. Il a créé cette application pour qu'aucun jeune ne se fasse arnaquer pour un emploi ou un logement.",
     ],
     capabilities: [
       "Voici ce que je peux faire : trouver des emplois et des logements en direct — essayez « plombier à Douala » ou « chambre à Bonabéri ». Je peux vous dire si un prix semble juste, en utilisant uniquement les annonces réelles ; vous avertir des arnaques ; expliquer un métier ou un type de logement, avec avantages et inconvénients ; et vous aider à rédiger une annonce ou un message de candidature. Essayez !",
@@ -713,7 +713,7 @@ const CHAT = {
       "Good question! Na Ask HomeWork AI. I dey live inside HomeWork237 app and I dey help you find wok and find haus — I dey search live listing, explain fair pay and rent, warn about scam, and help you write post. I be AI, I no be human.",
     ],
     creator: [
-      "NJODZEKA MARC-RODNEY build me, for HomeWork237 — e be first-year software student for Saint Louis University Institute, and e build dis app so no young pesin go get cheat for wok or haus.",
+      "One young developer build me, for HomeWork237 — e build dis app so no young pesin go get cheat for wok or haus.",
     ],
     capabilities: [
       "Here na wetin I fit do: find live wok and haus for you — try 'plomba for Douala' or 'rum for Bonabéri'. I fit tell you if price fair, using only real listing; warn you about scam; explain wok or haus type, with good side and bad side; and help you write wok post, haus listing or application message. Try one!",
@@ -1181,7 +1181,7 @@ app.post('/api/auth/2fa/verify', async (req, res) => {
 });
 
 // Owner-only recovery: if a user loses their phone AND their backup
-// codes, the founder can turn 2FA off for them (after checking who they
+// codes, the a young developer can turn 2FA off for them (after checking who they
 // are, e.g. on WhatsApp) so they are not locked out for good.
 app.post('/api/admin/2fa-reset', auth, requireOwner, async (req, res) => {
   const { userId, email } = req.body || {};
@@ -1225,7 +1225,7 @@ app.post('/api/auth/logout-all', auth, async (req, res) => {
 app.delete('/api/auth/account', auth, async (req, res) => {
   const { password, confirmText } = req.body || {};
   try {
-    if (isOwner(req.user)) return sendError(res, 403, 'The founder account cannot be deleted.');
+    if (isOwner(req.user)) return sendError(res, 403, 'The owner account cannot be deleted.');
     if (!password || !(await bcrypt.compare(String(password), req.user.password_hash))) {
       return sendError(res, 401, 'Wrong password.');
     }
@@ -1274,7 +1274,7 @@ app.delete('/api/auth/account', auth, async (req, res) => {
 //     .../facebook/callback). Until a provider is configured, its start
 //     endpoint answers 400 "not set up yet" and the sign-up page says so.
 // Phone/SMS login is NOT built: it needs a paid SMS provider (Twilio or
-// similar) and the founder has not chosen one - see PORT_STATUS.md.
+// similar) and the a young developer has not chosen one - see PORT_STATUS.md.
 // How it works: the browser goes to /api/auth/google?role=seeker, Google
 // sends it back with a code, the server swaps the code for the profile,
 // finds or creates the account (linked by google_id, or by email), and
@@ -1391,7 +1391,7 @@ app.get('/api/auth/facebook/callback', async (req, res) => {
 // whether the email has an account — the same message either way.
 // EMAIL DELIVERY: Gmail SMTP via Nodemailer, free, no domain needed.
 // Env vars (Render -> Environment, never in chat or in git):
-//   GMAIL_USER - the Gmail address to send from (marcrodneyxx@gmail.com)
+//   GMAIL_USER - the Gmail address to send from (the owner email)
 //   GMAIL_APP_PASSWORD - a 16-character Gmail App Password (NOT the Gmail
 //     password; needs 2-Step Verification on first). The owner creates it
 //     in Google Account -> Security -> App passwords.
@@ -1435,7 +1435,7 @@ function resetTokenHash(token) {
 app.post('/api/auth/forgot-password', async (req, res) => {
   const email = String((req.body && req.body.email) || '').trim().toLowerCase();
   const neutralSent = 'If an account exists for that email, a reset link has been sent to that email.';
-  const neutralOwner = 'If an account exists for that email, a reset link has been created. No email sender is set up yet — ask the owner (NJODZEKA MARC-RODNEY) for your reset link.';
+  const neutralOwner = 'If an account exists for that email, a reset link has been created. No email sender is set up yet — ask the site owner for your reset link.';
   const neutral = emailConfigured() ? neutralSent : neutralOwner;
   if (!email) return res.json({ message: neutral });
   try {
@@ -1964,7 +1964,7 @@ app.patch('/api/houses/:id/status', auth, async (req, res) => {
   } catch (e) { sendError(res, 500, e.message); }
 });
 
-// --- Delete a listing (owner or founder admin) -----------------------------
+// --- Delete a listing (owner admin) -----------------------------
 // Deleting a post also removes its applications, ratings on those
 // applications, saved copies, listing messages and its photo.
 app.delete('/api/listings/:type/:id', auth, async (req, res) => {
@@ -2053,7 +2053,7 @@ app.patch('/api/applications/:id/status', auth, async (req, res) => {
 });
 
 // Edit the message you wrote in your own application — seeker only, and
-// only while the employer has not decided yet (founder: an application
+// only while the employer has not decided yet (a young developer: an application
 // opens like a chat where you can edit what you wrote). The employer
 // decides via /status; the message is the only thing the seeker edits.
 app.patch('/api/applications/:id', auth, async (req, res) => {
@@ -2297,7 +2297,7 @@ app.post('/api/reports', auth, async (req, res) => {
   } catch (e) { sendError(res, 500, e.message); }
 });
 
-// --- Founder admin ---------------------------------------------------------
+// --- Owner admin ---------------------------------------------------------
 app.get('/api/admin/overview', auth, requireOwner, async (_req, res) => {
   try {
     const [users, jobs, houses, applications, messages, ratings, contact, reports, resetRequests] = await Promise.all([

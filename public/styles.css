@@ -65,7 +65,7 @@ h2 { font-size: clamp(1.25rem, 3vw, 1.5rem); border-left: 4px solid var(--accent
 
 /* ---------- top bar ---------- */
 /* Compact on purpose: slim bar, tight gaps, small language picker and
-   small auth buttons — the founder said the bar looked too big with
+   small auth buttons — a young developer said the bar looked too big with
    too much space after the language box was added. */
 .topbar {
   position: sticky; top: 0; z-index: 50;
@@ -227,7 +227,7 @@ label { display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.8
 .pa-icon { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
 .pa-icon-red { background: var(--red); color: #fff; }
 .pa-icon-white { background: #fff; color: var(--green); }
-/* ---------- landing: founder + how it works (prototype) ---------- */
+/* ---------- landing: a young developer + how it works (prototype) ---------- */
 .founder-photo { width: 100%; height: 288px; object-fit: cover; border-radius: 24px; border: 1px solid var(--border); display: block; }
 .founder-figure { margin: 0; }
 .founder-figure figcaption { margin-top: 0.6rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; color: var(--dim); text-align: center; }
@@ -303,7 +303,7 @@ html[data-theme="dark"] .auth-tab.active { color: #0d1512; }
    Cameroon / newest first" line was removed), so hide the element
    outright instead of leaving a blank gap under the title. */
 #dashSub:empty { display: none; }
-/* Home search — slim, evident, STICKY (founder: "make the search bar
+/* Home search — slim, evident, STICKY (a young developer: "make the search bar
    more evident… suspend it at the top so you dont need to scroll back
    up to search… but it should not be too large"). The bar is a slim
    pill with a clear green border and shadow, pinned just under the
@@ -317,7 +317,7 @@ html[data-theme="dark"] .auth-tab.active { color: #0d1512; }
 #searchInput:focus { outline: none; }
 .search-row:focus-within { box-shadow: 0 0 0 3px var(--accent-soft), 0 4px 14px rgba(0,0,0,.10); }
 .search-icon { font-size: 1.1rem; }
-/* Small ASK AI button at the edge of the sticky search bar (founder:
+/* Small ASK AI button at the edge of the sticky search bar (a young developer:
    the Home AI box goes away — the AI lives in Messages, and this
    button opens that chat). A compact pill, one line, never full-width
    on a phone. */
@@ -353,7 +353,7 @@ html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
 .feed-filter { display: flex; gap: 0.5rem; margin: 0.9rem 0; flex-wrap: wrap; }
 .owner-bar { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
 .feed { display: grid; gap: 0.6rem; }
-/* Listing cards — compact, Instagram-clean (founder: "the posts too
+/* Listing cards — compact, Instagram-clean (a young developer: "the posts too
    should not be that big… make the homepage a little less crowded").
    Smaller photo, tighter body, smaller type, lighter shadow — the same
    HomeWork237 green/white cards, just neater. Photo still first, then
@@ -392,7 +392,7 @@ html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
 .app-row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 1rem; margin-bottom: 0.6rem; }
 .app-row .row-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
 /* APPLICATIONS section in the Messages tab — clear, one place. Compact
-   rows (founder: "the application box is too big"): each row is one
+   rows (a young developer: "the application box is too big"): each row is one
    short line — title, date, status pill — and taps open to show the
    details (message, withdraw / accept / reject / rate). */
 #appsSection { margin-top: 0.5rem; }
@@ -581,7 +581,7 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
   html { scroll-behavior: auto; }
 }
 
-/* Founder photo slot left empty on purpose: the founder is looking for
+/* A young developer photo slot left empty on purpose: the a young developer is looking for
    a picture for it himself — no placeholder photo goes here meanwhile. */
 .founder.founder--no-photo { grid-template-columns: 1fr; }
 
@@ -649,7 +649,7 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 .saved-search-row { border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 0.9rem; margin-bottom: 0.6rem; background: var(--surface); }
 .saved-search-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .search-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; margin: 0.5rem 0; }
-/* Filter buttons — small neat pills, not big chunky blocks (founder:
+/* Filter buttons — small neat pills, not big chunky blocks (a young developer:
    NEAR ME / SAVE THIS SEARCH / MAP VIEW looked big and crowded). */
 .search-actions .btn { padding: 0.3rem 0.65rem; font-size: 0.78rem; font-weight: 700; border-radius: 999px; min-height: 32px; }
 .map-view { border: 1px solid var(--border); border-radius: 14px; padding: 0.9rem; margin: 0.7rem 0; background: var(--surface-alt); }
@@ -839,7 +839,7 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 #securitySection .menu-row { flex-wrap: wrap; }
 
 /* ---------- search tab (Instagram-style Explore/Search, own branding) ---------- */
-/* A dedicated Search tab (founder: "the search tab can resemble that of
+/* A dedicated Search tab (a young developer: "the search tab can resemble that of
    instagram"): a prominent search bar at the top, recent searches and
    popular jobs/houses underneath, results as you type. HomeWork237's
    own green/white branding — not a copy of Instagram. The bar reuses

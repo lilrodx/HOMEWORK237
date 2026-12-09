@@ -1,4 +1,2 @@
 User-agent: *
-Allow: /
-
-Sitemap: https://homework237.onrender.com/sitemap.xml
+Disallow: /

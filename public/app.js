@@ -195,10 +195,9 @@ const state = {
   dashTab: null,      // dashboard tab opened on the login click (2FA may delay it)
 };
 
-const OWNER_EMAIL = 'marcrodneyxx@gmail.com';
 const AI_PARTNER_ID = '__ask_homework_ai__'; // Ask HomeWork AI as a Messages "partner" — not a real user, never sent to /api/messages
 const isAiThread = () => !!(state.threadPartner && state.threadPartner.id === AI_PARTNER_ID);
-const isOwner = () => state.user && state.user.email === OWNER_EMAIL;
+const isOwner = () => !!(state.user && state.user.is_owner); // server sends is_owner with the user; the owner email is never in client code
 
 /* ---------- API helper ---------- */
 
@@ -340,7 +339,7 @@ function updateDashTitle() {
     profile: t('dashProfile'), messages: t('dashMessages'), menu: t('dashMenu'),
   };
   $('#dashTitle').textContent = titles[active] || t('dashHomeSeeker');
-  // No subtitle under the dashboard title: the founder asked for the
+  // No subtitle under the dashboard title: the a young developer asked for the
   // "Near Douala / across Cameroon / newest first" line to be taken off.
   // The feed stays simple — search + endless scroll. Location still shows
   // on each listing and the "Near me" button is untouched.
@@ -426,17 +425,17 @@ Object.assign(I18N.en, {
   step3T: 'TALK DIRECTLY, THEN MEET',
   step3X: 'Apply inside the app, message the other side, and watch the listing\u2019s status change so nobody wastes a trip.',
   createFree: 'CREATE YOUR FREE ACCOUNT',
-  founderEyebrow: 'THE FOUNDER', founderTitle: 'BUILT BY A STUDENT WHO LIVES THIS PROBLEM',
-  founderQuote: '“I\u2019m NJODZEKA MARC-RODNEY, a first-year software student at Saint Louis University Institute, and I built HomeWork237 so no young person gets cheated out of a job or a home.”',
-  founderText: 'NJODZEKA MARC-RODNEY is a first-year software engineering student from Yaoundé, Cameroon. He has watched friends lose money to fake agents and miss work because opportunities travel by word of mouth. HomeWork237 is his answer, built step by step: a working website first, then a mobile app with a real team behind it.',
+  founderEyebrow: 'A YOUNG DEVELOPER', founderTitle: 'BUILT BY A YOUNG DEVELOPER WHO LIVES THIS PROBLEM',
+  founderQuote: '“I built HomeWork237 so no young person gets cheated out of a job or a home.” — A young developer',
+  founderText: 'A young developer has watched friends lose money to fake agents and miss work because opportunities travel by word of mouth. HomeWork237 is the answer, built step by step: a working website first, then a mobile app with a real team behind it.',
   contactTitle: 'CONTACT US',
   contactLead: 'Questions, partnerships, or sponsoring the project — write to us and your message is saved to the HomeWork237 team inbox.',
   contactName: 'YOUR NAME', contactEmail: 'YOUR EMAIL', contactMessage: 'YOUR MESSAGE', contactSend: 'SEND MESSAGE',
   contactThanks: 'Thank you — your message was sent.',
   contactFail: 'Could not send: ',
-  contactPortfolio: 'Built by NJODZEKA MARC-RODNEY — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">see NJODZEKA MARC-RODNEY\u2019s portfolio</a>.',
-  footerTag: '<strong>HOMEWORK237</strong> — Find work · Find home · Cameroon. Built by NJODZEKA MARC-RODNEY at Saint Louis University Institute.',
-  footerPilot: 'Pilot city: Douala, Cameroon · Founded by NJODZEKA MARC-RODNEY.',
+  contactPortfolio: 'Built by a young developer.',
+  footerTag: '<strong>HOMEWORK237</strong> — Find work · Find home · Cameroon.',
+  footerPilot: 'Pilot city: Douala, Cameroon.',
   askNoAnswer: 'No answer came back — please try again.',
   askTryAgain: ' Please try again.',
   hidden: 'HIDDEN', acceptBtn: 'ACCEPT', rejectBtn: 'REJECT',
@@ -471,7 +470,7 @@ Object.assign(I18N.en, {
   authLogin: 'LOG IN', authRegister: 'CREATE ACCOUNT',
   email: 'EMAIL', password: 'PASSWORD', forgot: 'Forgot password?',
   resetTitle: 'RESET YOUR PASSWORD',
-  resetLead: 'Enter the email of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the owner (NJODZEKA MARC-RODNEY) for your reset link.',
+  resetLead: 'Enter the email of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the site owner for your reset link.',
   resetSend: 'SEND RESET LINK', backLogin: '← BACK TO LOG IN',
   newPassTitle: 'CHOOSE A NEW PASSWORD',
   newPassLead: 'Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.',
@@ -542,7 +541,7 @@ Object.assign(I18N.en, {
   deleteAccountType: 'Type DELETE to confirm',
   deleteAccountDone: 'Your account has been deleted.',
   deleteAccountFail: 'Could not delete your account: ',
-  deleteAccountOwner: 'The founder account cannot be deleted.',
+  deleteAccountOwner: 'The owner account cannot be deleted.',
   twoFactorPending: 'Two-factor authentication: finish the setup in Menu → Security.',
   resetFail: 'Could not reset: ', forgotSendFail: 'Could not send: ',
   hiUser: 'Hi, {name}',
@@ -666,7 +665,7 @@ Object.assign(I18N.en, {
   msgPhHouse: 'Hello, I am interested in your house: {title}.',
   report: '🚩 REPORT THIS LISTING',
   reportPrompt: 'What is wrong with this listing? (scam, wrong information, offensive…)',
-  reported: 'Reported — the founder will review it.', reportFail: 'Could not report: ',
+  reported: 'Reported — the site owner will review it.', reportFail: 'Could not report: ',
   shareWhatsApp: '💬 SHARE ON WHATSAPP',
   rateEmployer: 'RATE THIS EMPLOYER',
   rateEmployerLead: 'You applied to this job — leave a rating for the employer.',
@@ -797,7 +796,7 @@ Object.assign(I18N.en, {
   locDeclined: 'Location not shared — please type your quarter and city.',
   // Admin
   adminTitle: 'OWNER ADMIN',
-  adminLead: 'Only the owner (marcrodneyxx@gmail.com) can see this. Data comes from GET /api/admin/overview.',
+  adminLead: 'Only the owner can see this. Data comes from GET /api/admin/overview.',
   downloadCsv: 'DOWNLOAD CSV', downloadJson: 'DOWNLOAD JSON', refresh: 'REFRESH',
   adminOnly: 'Admin is for the owner only.',
   adminLoading: 'Loading overview…', adminLoadFail: 'Could not load admin overview: ',
@@ -872,21 +871,21 @@ Object.assign(I18N.fr, {
   step3T: 'PARLEZ DIRECTEMENT, PUIS RENCONTREZ-VOUS',
   step3X: 'Postulez dans l’application, écrivez à l’autre partie, et suivez le changement de statut de l’annonce pour que personne ne perde un déplacement.',
   createFree: 'CRÉEZ VOTRE COMPTE GRATUIT',
-  founderEyebrow: 'LE FONDATEUR', founderTitle: 'CONSTRUIT PAR UN ÉTUDIANT QUI VIT CE PROBLÈME',
-  founderQuote: '« Je m’appelle NJODZEKA MARC-RODNEY, étudiant en première année de logiciel à Saint Louis University Institute, et j’ai créé HomeWork237 pour qu’aucun jeune ne se fasse arnaquer pour un emploi ou un logement. »',
-  founderText: 'NJODZEKA MARC-RODNEY est étudiant en première année de génie logiciel, originaire de Yaoundé, au Cameroun. Il a vu des amis perdre de l’argent à cause de faux agents et rater du travail parce que les opportunités ne circulent que par le bouche-à-oreille. HomeWork237 est sa réponse, construite étape par étape : d’abord un site web qui fonctionne, puis une application mobile avec une vraie équipe derrière.',
+  founderEyebrow: 'UN JEUNE DÉVELOPPEUR', founderTitle: 'CONSTRUIT PAR UN JEUNE DÉVELOPPEUR QUI VIT CE PROBLÈME',
+  founderQuote: '« J’ai créé HomeWork237 pour qu’aucun jeune ne se fasse arnaquer pour un emploi ou un logement. » — Un jeune développeur',
+  founderText: 'Un jeune développeur a vu des amis perdre de l’argent à cause de faux agents et rater du travail parce que les opportunités ne circulent que par le bouche-à-oreille. HomeWork237 est la réponse, construite étape par étape : d’abord un site web qui fonctionne, puis une application mobile avec une vraie équipe derrière.',
   contactTitle: 'CONTACTEZ-NOUS',
   contactLead: 'Questions, partenariats, ou parrainage du projet — écrivez-nous et votre message sera enregistré dans la boîte de réception de l’équipe HomeWork237.',
   contactName: 'VOTRE NOM', contactEmail: 'VOTRE E-MAIL', contactMessage: 'VOTRE MESSAGE', contactSend: 'ENVOYER LE MESSAGE',
   contactThanks: 'Merci — votre message a été envoyé.',
   contactFail: 'Impossible d’envoyer : ',
-  contactPortfolio: 'Créé par NJODZEKA MARC-RODNEY — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">voir le portfolio de NJODZEKA MARC-RODNEY</a>.',
-  footerTag: '<strong>HOMEWORK237</strong> — Trouver du travail · Trouver un logement · Cameroun. Créé par NJODZEKA MARC-RODNEY à Saint Louis University Institute.',
-  footerPilot: 'Ville pilote : Douala, Cameroun · Fondé par NJODZEKA MARC-RODNEY.',
+  contactPortfolio: 'Créé par un jeune développeur.',
+  footerTag: '<strong>HOMEWORK237</strong> — Trouver du travail · Trouver un logement · Cameroun.',
+  footerPilot: 'Ville pilote : Douala, Cameroun.',
   authLogin: 'SE CONNECTER', authRegister: 'CRÉER UN COMPTE',
   email: 'E-MAIL', password: 'MOT DE PASSE', forgot: 'Mot de passe oublié ?',
   resetTitle: 'RÉINITIALISER VOTRE MOT DE PASSE',
-  resetLead: 'Entrez l’e-mail de votre compte. Si un compte existe, un lien de réinitialisation sera envoyé à cet e-mail. Si vous ne le recevez pas, demandez votre lien au propriétaire (NJODZEKA MARC-RODNEY).',
+  resetLead: 'Entrez l’e-mail de votre compte. Si un compte existe, un lien de réinitialisation sera envoyé à cet e-mail. Si vous ne le recevez pas, demandez votre lien au propriétaire du site.',
   resetSend: 'ENVOYER LE LIEN', backLogin: '← RETOUR À LA CONNEXION',
   newPassTitle: 'CHOISISSEZ UN NOUVEAU MOT DE PASSE',
   newPassLead: 'Votre ancien mot de passe cessera de fonctionner dès que vous aurez défini le nouveau. Ce lien ne fonctionne qu’une fois et expire après 1 heure.',
@@ -957,7 +956,7 @@ Object.assign(I18N.fr, {
   deleteAccountType: 'Tapez SUPPRIMER pour confirmer',
   deleteAccountDone: 'Votre compte a été supprimé.',
   deleteAccountFail: 'Impossible de supprimer votre compte : ',
-  deleteAccountOwner: 'Le compte du fondateur ne peut pas être supprimé.',
+  deleteAccountOwner: 'Le compte du propriétaire ne peut pas être supprimé.',
   twoFactorPending: 'Authentification à deux facteurs : terminez la configuration dans Menu → Sécurité.',
   resetFail: 'Impossible de réinitialiser : ', forgotSendFail: 'Impossible d’envoyer : ',
   hiUser: 'Bonjour, {name}',
@@ -1076,7 +1075,7 @@ Object.assign(I18N.fr, {
   msgPhHouse: 'Bonjour, je suis intéressé(e) par votre logement : {title}.',
   report: '🚩 SIGNALER CETTE ANNONCE',
   reportPrompt: 'Qu’est-ce qui ne va pas avec cette annonce ? (arnaque, fausse information, offensant…)',
-  reported: 'Signalé — le fondateur va l’examiner.', reportFail: 'Impossible de signaler : ',
+  reported: 'Signalé — le propriétaire du site va l’examiner.', reportFail: 'Impossible de signaler : ',
   shareWhatsApp: '💬 PARTAGER SUR WHATSAPP',
   rateEmployer: 'NOTER CET EMPLOYEUR',
   rateEmployerLead: 'Vous avez postulé à cet emploi — laissez une note pour l’employeur.',
@@ -1202,7 +1201,7 @@ Object.assign(I18N.fr, {
   locSavedNoName: 'Position enregistrée, mais je n’ai pas trouvé le nom de votre quartier — veuillez le taper.',
   locDeclined: 'Position non partagée — veuillez taper votre quartier et votre ville.',
   adminTitle: 'ADMIN PROPRIÉTAIRE',
-  adminLead: 'Seul le propriétaire (marcrodneyxx@gmail.com) peut voir ceci. Les données viennent de GET /api/admin/overview.',
+  adminLead: 'Seul le propriétaire peut voir ceci. Les données viennent de GET /api/admin/overview.',
   downloadCsv: 'TÉLÉCHARGER CSV', downloadJson: 'TÉLÉCHARGER JSON', refresh: 'ACTUALISER',
   adminOnly: 'L’admin est réservé au propriétaire.',
   adminLoading: 'Chargement de l’aperçu…', adminLoadFail: 'Impossible de charger l’aperçu admin : ',
@@ -1303,21 +1302,21 @@ Object.assign(I18N.pidgin, {
   step3T: 'TALK DIRECT, DEN MEET',
   step3X: 'Apply inside di app, message di other side, and watch di listing status change so nobody waste trip.',
   createFree: 'MEK YOUR FREE ACCOUNT',
-  founderEyebrow: 'DI FOUNDER', founderTitle: 'ONE STUDENT WEY DEY LIVE DIS PROBLEM BUILD AM',
-  founderQuote: '“I be NJODZEKA MARC-RODNEY, first-year software student for Saint Louis University Institute, and I build HomeWork237 so no young pesin go lose wok or haus to cheat.”',
-  founderText: 'NJODZEKA MARC-RODNEY na first-year software engineering student from Yaoundé, Cameroon. E don see e friend dem lose moni to fake agent and miss wok because opportunity dey travel by mouth. HomeWork237 na e answer, e dey build am small small: working website first, den mobile app with real team behind am.',
+  founderEyebrow: 'ONE YOUNG DEVELOPER', founderTitle: 'ONE YOUNG DEVELOPER WEY DEY LIVE DIS PROBLEM BUILD AM',
+  founderQuote: '“I build HomeWork237 so no young pesin go lose wok or haus to cheat.” — One young developer',
+  founderText: 'One young developer don see e friend dem lose moni to fake agent and miss wok because opportunity dey travel by mouth. HomeWork237 na di answer, e dey build am small small: working website first, den mobile app with real team behind am.',
   contactTitle: 'CONTACT WE',
   contactLead: 'Question, partnership, or sponsor di project — write to we and your message go save for HomeWork237 team inbox.',
   contactName: 'YOUR NAME', contactEmail: 'YOUR EMAIL', contactMessage: 'YOUR MESSAGE', contactSend: 'SEND MESSAGE',
   contactThanks: 'Tank you — your message don go.',
   contactFail: 'E no fit send: ',
-  contactPortfolio: 'NJODZEKA MARC-RODNEY build am — <a href="https://lilrodx.github.io/Portfolio/" target="_blank" rel="noopener">see NJODZEKA MARC-RODNEY portfolio</a>.',
-  footerTag: '<strong>HOMEWORK237</strong> — Find wok · Find haus · Cameroon. NJODZEKA MARC-RODNEY build am for Saint Louis University Institute.',
-  footerPilot: 'Pilot town: Douala, Cameroon · NJODZEKA MARC-RODNEY na di founder.',
+  contactPortfolio: 'One young developer build am.',
+  footerTag: '<strong>HOMEWORK237</strong> — Find wok · Find haus · Cameroon.',
+  footerPilot: 'Pilot town: Douala, Cameroon.',
   authLogin: 'ENTER', authRegister: 'MEK ACCOUNT',
   email: 'EMAIL', password: 'PASSWORD', forgot: 'You forget password?',
   resetTitle: 'RESET YOUR PASSWORD',
-  resetLead: 'Enter di email of your account. If account exist, dem go send reset link to dat email. If you no get am, ask di owner (NJODZEKA MARC-RODNEY) for your reset link.',
+  resetLead: 'Enter di email of your account. If account exist, dem go send reset link to dat email. If you no get am, ask di site owner for your reset link.',
   resetSend: 'SEND RESET LINK', backLogin: '← BACK TO ENTER',
   newPassTitle: 'CHOOSE NEW PASSWORD',
   newPassLead: 'Your old password go stop to wok as soon as you set di new one. Dis link dey wok one time and e go expire after 1 hour.',
@@ -1388,7 +1387,7 @@ Object.assign(I18N.pidgin, {
   deleteAccountType: 'Type DELETE to confirm',
   deleteAccountDone: 'Your account don delete.',
   deleteAccountFail: 'E no fit delete your account: ',
-  deleteAccountOwner: 'Founder account no fit delete.',
+  deleteAccountOwner: 'Owner account no fit delete.',
   twoFactorPending: 'Two-factor authentication: finish di setup for Menu → Security.',
   resetFail: 'E no fit reset: ', forgotSendFail: 'E no fit send: ',
   hiUser: 'Hello, {name}',
@@ -1507,7 +1506,7 @@ Object.assign(I18N.pidgin, {
   msgPhHouse: 'Hello, dis haus interest me: {title}.',
   report: '🚩 REPORT DIS LISTING',
   reportPrompt: 'Wetin wrong with dis listing? (scam, wrong tori, bad tin…)',
-  reported: 'E don report — di founder go check am.', reportFail: 'E no fit report: ',
+  reported: 'E don report — di site owner go check am.', reportFail: 'E no fit report: ',
   shareWhatsApp: '💬 SHARE FOR WHATSAPP',
   rateEmployer: 'RATE DIS EMPLOYER',
   rateEmployerLead: 'You apply for dis wok — leave rating for di employer.',
@@ -1633,7 +1632,7 @@ Object.assign(I18N.pidgin, {
   locSavedNoName: 'Place don save, but I no fit find your quarter name — abeg type am.',
   locDeclined: 'Location no share — abeg type your quarter and town.',
   adminTitle: 'OWNER ADMIN',
-  adminLead: 'Na only di owner (marcrodneyxx@gmail.com) fit see dis. Data come from GET /api/admin/overview.',
+  adminLead: 'Na only di owner fit see dis. Data come from GET /api/admin/overview.',
   downloadCsv: 'DOWNLOAD CSV', downloadJson: 'DOWNLOAD JSON', refresh: 'REFRESH',
   adminOnly: 'Admin na for owner only.',
   adminLoading: 'E dey load overview…', adminLoadFail: 'E no fit load admin overview: ',
@@ -3108,7 +3107,7 @@ async function loadApplications() {
 }
 
 /** Seeker's applications — in the Messages tab, in a clear
-    APPLICATIONS section. Compact rows (founder: "the application box
+    APPLICATIONS section. Compact rows (a young developer: "the application box
     is too big… only shows what you applied for and the status of
     approval"): each row shows just the job title, when it was sent
     and a status pill (PENDING amber / ACCEPTED green / DENIED red).
@@ -3177,7 +3176,7 @@ function renderEmployerApplications() {
   });
 }
 
-/** An application opened like a chat (founder: "Application can be
+/** An application opened like a chat (a young developer: "Application can be
     like a chat… when you tap it like enters and shows what you wrote
     in your application where you can edit and delete and do stuffs
     inside"). The compact list stays one short line per application;
@@ -3710,7 +3709,7 @@ function renderMapView() {
 /* ---------- messages ---------- */
 
 /* Live chat: a thread refreshes itself while it is open.
-   The founder was chatting with his friend and the reply never
+   A young developer was chatting with his friend and the reply never
    arrived: loadMessages() only ran when the thread was opened or
    after your own send, so a reply sat invisible until you left the
    thread and came back. An open thread now re-fetches every 5 s

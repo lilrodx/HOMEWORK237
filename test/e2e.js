@@ -98,8 +98,8 @@ async function main() {
     check('seeker registers', seek.status === 201);
     let seekToken = seek.json.token; const seekId = seek.json.user.id;
 
-    const owner = await req('POST', '/api/auth/register', { body: { name: 'NJODZEKA MARC-RODNEY', email: 'marcrodneyxx@gmail.com', password: 'Secret123!', role: 'seeker', city: 'Douala' } });
-    check('founder registers and is owner', owner.status === 201 && owner.json.user.is_owner === true, JSON.stringify(owner.json.user));
+    const owner = await req('POST', '/api/auth/register', { body: { name: 'Site Owner', email: 'marcrodneyxx@gmail.com', password: 'Secret123!', role: 'seeker', city: 'Douala' } });
+    check('owner registers and is owner', owner.status === 201 && owner.json.user.is_owner === true, JSON.stringify(owner.json.user));
     const ownerToken = owner.json.token;
 
     const bad = await req('POST', '/api/auth/login', { body: { email: 'serge@test.cm', password: 'wrong' } });
@@ -566,11 +566,11 @@ async function main() {
     const notifManifest = await req('GET', '/manifest.webmanifest');
     check('PWA manifest serves (installable, for home-screen alerts later)', notifManifest.status === 200 && /HomeWork237/.test(notifManifest.text), notifManifest.text.slice(0, 120));
     const sitemap = await req('GET', '/sitemap.xml');
-    check('sitemap.xml serves as real XML, not the SPA homepage', sitemap.status === 200 && /<urlset/.test(sitemap.text) && /homework237\.onrender\.com\//.test(sitemap.text) && !/<!DOCTYPE html>/.test(sitemap.text), sitemap.text.slice(0, 200));
+    check('sitemap.xml is gone (no sitemap served)', !/<urlset/.test(sitemap.text), sitemap.text.slice(0, 200));
     const robots = await req('GET', '/robots.txt');
-    check('robots.txt allows Google to crawl and names the sitemap', robots.status === 200 && /User-agent: \*/.test(robots.text) && /Allow: \//.test(robots.text) && /sitemap\.xml/.test(robots.text) && !/<!DOCTYPE html>/.test(robots.text), robots.text.slice(0, 200));
-    check('homepage carries SEO meta (canonical, keywords, robots, OG/Twitter)',
-      notifPage.text.includes('rel="canonical" href="https://homework237.onrender.com/"') && notifPage.text.includes('name="keywords"') && notifPage.text.includes('name="robots" content="index, follow"') && notifPage.text.includes('property="og:title"') && notifPage.text.includes('name="twitter:card"'),
+    check('robots.txt disallows all crawling and names no sitemap', robots.status === 200 && /User-agent: \*/.test(robots.text) && /Disallow: \//.test(robots.text) && !/sitemap\.xml/i.test(robots.text) && !/<!DOCTYPE html>/.test(robots.text), robots.text.slice(0, 200));
+    check('homepage carries meta (canonical, keywords, robots noindex, OG/Twitter, no Search Console tag)',
+      notifPage.text.includes('rel="canonical" href="https://homework237.onrender.com/"') && notifPage.text.includes('name="keywords"') && notifPage.text.includes('name="robots" content="noindex, nofollow"') && !notifPage.text.includes('google-site-verification') && notifPage.text.includes('property="og:title"') && notifPage.text.includes('name="twitter:card"'),
       notifPage.text.slice(0, 200));
     check('message carries the sender avatar + name', empInbox.json.items[0].sender_name === 'Serge' && empInbox.json.items[0].sender_avatar_url === avatarUrl, JSON.stringify(empInbox.json.items[0]));
     const empApps = await req('GET', '/api/applications', { token: empToken });
@@ -845,7 +845,7 @@ async function main() {
     check('Find Work card shows a builder at work in Cameroon, not the empty workshop (builder-at-work.jpg, carpenter-workshop gone)', page.text.includes('/images/builder-at-work.jpg') && page.text.includes('A builder laying bricks at work in Cameroon') && !page.text.includes('carpenter-workshop') && !page.text.includes("A carpenter's workshop"));
     const findWorkPhoto = await req('GET', '/images/builder-at-work.jpg');
     check('Find Work photo file serves as a real JPEG', findWorkPhoto.status === 200 && (findWorkPhoto.headers.get('content-type') || '').includes('image/jpeg'));
-    check('founder photo is in the About section next to the founder quote (founder.jpg, FOUNDER — NJODZEKA MARC-RODNEY badge, quote + chips intact, no empty-photo class)', page.text.includes('/images/founder.jpg') && page.text.includes('NJODZEKA MARC-RODNEY, founder of HomeWork237') && page.text.includes('FOUNDER — NJODZEKA MARC-RODNEY') && page.text.includes('founderQuote') && page.text.includes('Saint Louis University Institute') && !page.text.includes('founder--no-photo'));
+    check('founder photo is in the About section next to the quote (founder.jpg, A YOUNG DEVELOPER badge, anonymous quote, no name/school, no empty-photo class)', page.text.includes('/images/founder.jpg') && page.text.includes('A young developer working on HomeWork237 at night') && page.text.includes('A YOUNG DEVELOPER') && page.text.includes('founderQuote') && !page.text.includes('NJODZEKA MARC-RODNEY') && !page.text.includes('Saint Louis University Institute') && !page.text.includes('marcrodneyxx') && !page.text.includes('founder--no-photo'));
     const founderPhoto = await req('GET', '/images/founder.jpg');
     check('founder photo file serves as a real JPEG', founderPhoto.status === 200 && (founderPhoto.headers.get('content-type') || '').includes('image/jpeg'));
     const logo = await req('GET', '/logo.webp');

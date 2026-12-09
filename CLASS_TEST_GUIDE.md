@@ -28,7 +28,7 @@ Share this with friends who want to test the site. Site: **https://homework237.o
 1. Profile tab: add a profile picture from your gallery, add your skills, and (optional) your ID card number for the Verified ID badge. Only the last 4 digits ever show — the full number stays private.
 2. Menu → language: switch **EN / FR / Pidgin** — the whole site should change language.
 3. Ask HomeWork AI: ask it something real, e.g. "How are you?", "Find me a plumber job in Douala", "Is 120,000 FCFA a fair rent in Yaoundé?" It should answer like a normal helper, in the language you asked, and only use prices from real listings on the site.
-4. Forgot your password? Tap **Forgot password?** on the login page. If no email arrives, ask the owner (NJODZEKA MARC-RODNEY) for your reset link.
+4. Forgot your password? Tap **Forgot password?** on the login page. If no email arrives, ask the owner (a young developer) for your reset link.
 
 ## 5. Refresh test (important)
 While logged in, refresh the page. You must stay on your dashboard, on the Home feed — never back on the landing/welcome page. The only way back to the landing page is Menu → View landing page.

@@ -1,8 +1,7 @@
 # HomeWork237 — portable build (Render + Supabase)
 
 Find work and find a home in Cameroon, in one place, at a fair price, without
-being cheated. Founder: NJODZEKA MARC-RODNEY, first-year software student at
-Saint Louis University Institute. Pilot city: Douala.
+being cheated. Built by a young developer. Pilot city: Douala.
 
 This is the portable port of the HomeWork237 app that lived in Muse. It is a
 single Node service: an Express JSON API + a static single-page frontend.
@@ -11,7 +10,7 @@ and photo storage.
 
 ## What it does
 
-- Landing page (Home / About / Contact) with the founder story and live stats
+- Landing page (Home / About / Contact) with the story of a young developer and live stats
 - Sign-up / login with email + password, three roles: seeker, employer, landlord
   (Google and Facebook sign-in are not available yet — the sign-up screen says so)
 - Three dashboards, each with Home / Profile / Messages / Menu tabs
@@ -22,7 +21,7 @@ and photo storage.
 - Requirements & Conditions on every listing (ID card and clean-record checks)
 - Applications, ratings/reviews, saved listings, messages
 - Delete anything posted or sent by mistake (with confirmation first)
-- Founder admin for marcrodneyxx@gmail.com, with CSV/JSON download
+- Owner admin (owner email is set in the server config, never shown on the site), with CSV/JSON download
 - Light and dark themes, Cameroon colours used sparingly
 
 ## Run it locally
@@ -47,10 +46,10 @@ npm start              # serves the app on http://localhost:10000
    `DATABASE_URL` (Supabase pooled connection string, port 6543),
    `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
    `SUPABASE_STORAGE_BUCKET=listing-photos`, `JWT_SECRET` (Render can
-   generate one), `OWNER_EMAIL=marcrodneyxx@gmail.com`, `APP_URL` (the
+   generate one), `OWNER_EMAIL` (the owner email, set in Render — never shown on the site), `APP_URL` (the
    Render URL, e.g. `https://homework237.onrender.com`).
 4. Open the Render URL and smoke-test: register → post a job with a photo →
-   apply → message → delete the post → open the admin view as the founder.
+   apply → message → delete the post → open the admin view as the owner.
 
 **Free-tier notes:** Render free sleeps after 15 minutes idle (first visit
 takes about a minute to wake). Supabase Free pauses after 1 week of
@@ -61,9 +60,9 @@ so set the Supabase keys before sharing the link.
 ## What is NOT in this build yet
 
 - Google/Facebook sign-in (needs a Google Cloud OAuth client — free, but it
-  needs the founder's Google account)
-- In-app payments: removed by the founder's decision (2026-12-08) — listings only offer Apply and Send Message.
-- A custom domain (about $10–15/year, only with the founder's say-so)
+  needs the owner's Google account)
+- In-app payments: removed by the owner's decision (2026-12-08) — listings only offer Apply and Send Message.
+- A custom domain (about $10–15/year, only with the owner's say-so)
 
 ## Files
 
