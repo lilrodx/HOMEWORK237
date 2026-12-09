@@ -1,6 +1,26 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
-## 2026-12-09 — Ask HomeWork AI box made small + AI adviser added to Messages — done locally, NOT live yet (parent handles the push)
+## 2026-12-09 — Ask HomeWork AI input + ASK AI button made MUCH smaller (founder screenshot) — NOT LIVE YET
+
+The founder sent a screenshot of the AI box after the compact pass: the text box was still a huge tall box and the ASK AI button was a huge tall green block, with a big scrollbar under the chips. He said: "see the size of the text box and the size of the ask AI box they don't have to be that big".
+
+**Root cause found.** The live CSS matched the local files, so it was not a stale cache. The row is a flex row with the default `align-items: stretch`, so the input stretched to the height of the tallest item — and the ASK button's text wrapped to two lines ("ASK" / "AI") in its narrow width, making the whole row tall. On phones (≤480px) the row also stacked vertically with a full-width button, which made it worse.
+
+**Fix (`public/styles.css` only + cache-buster in `public/index.html`).**
+- `#askInput`: pinned to exactly **38px** tall (`height` + `min-height` + `max-height: 38px`), single line, flexes to fill the row.
+- `#askBtn`: pinned to the same **38px**, `white-space: nowrap` so "ASK AI" can never wrap to two lines, centred with `inline-flex`.
+- `#askMicBtn`: same 38px square.
+- `.ask-row`: `align-items: center`, and the ≤480px rule that stacked it vertically with a full-width button is gone — the row stays one short horizontal row on every screen.
+- Chips row: scrollbar hidden (`scrollbar-width: none` + `::-webkit-scrollbar { display: none }`), chips smaller (0.75rem, 0.2rem 0.6rem).
+- Whole box shrunk further: padding 0.5rem 0.6rem, heading 0.9rem, chat area max-height 160px → **120px**, smaller bubbles.
+- Messages-tab AI thread composer, same treatment: input 40px, send button 48px → **40px** circle, voice button 40px square.
+- Label "ASK HOMEWORK AI" + AI ADVISOR badge, conversation, EN/FR/Pidgin, no long explanations — all unchanged. No server/schema change, no binaries, no payment wording touched (Apply + Send Message only, unchanged).
+
+**Verification done here.** `node --check` clean on app.js/test; `npm test` **274 passed, 0 failed** (was 273; +1 new check: 38px input/button, nowrap, row stays horizontal on phones, hidden chips scrollbar, 40px thread composer). No jsdom in this tree, so no simulated-browser tap-through was possible here — the marker checks prove the code is in the served files, but the parent must do the phone-width live check below.
+
+**NOT live yet — parent action required.** Same constraint as every pass: no git repo in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route) and wait for the Render redeploy. **Live verification still needed after the deploy:** (a) homepage serves `v=20261208k`; (b) live `styles.css` contains `height: 38px` for `#askInput`/`#askBtn` and `max-height: 120px` for `.ask-chat`; (c) a real phone-width browser screenshot shows the AI box as a small neat strip — single-line input, compact ASK AI button on one line, no big scrollbar under the chips; (d) the Messages AI thread composer is the same compact size. Do not tell the user the phone feel is confirmed until that screenshot check passes.
+
+## 2026-12-09 — Ask HomeWork AI box made small + AI adviser added to Messages — LIVE (commit `98a876c8`)
 
 The founder said: "I also think that AI box is too big. Can you decrease the size of the box and then add the AI adviser to the messages tab too?" Then, as a follow-up: the AI box should NOT have too many explanations — just visible enough that it is an AI assistant, no long "what I can do" paragraphs.
 
@@ -20,7 +40,7 @@ The founder said: "I also think that AI box is too big. Can you decrease the siz
 
 **Verification done here.** `node --check` clean on app.js/server/test; `npm test` **273 passed, 0 failed** (was 270; +3 new checks: compact minimal box, AI in Messages, chip-6 fallback). No jsdom in this tree, so no simulated-browser tap-through was possible here — the marker checks prove the code is in the served files, but the parent must do the phone-width live check below.
 
-**NOT live yet — parent action required.** No git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route, as in all previous passes: `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`) and wait for the Render redeploy. Push the latest combined files, not an older snapshot — the PWA install-icon pass (cache-buster `v=20261208i`) is also in this tree. **Live verification still needed after the deploy, in a real browser at phone width:** (a) the Home Ask HomeWork AI box is visibly smaller — label + badge, chips on one row, short input, short chat, no explanation paragraph; (b) Messages shows the ASK HOMEWORK AI chat pinned at the top; (c) tapping it opens the AI thread with the short hello, typing a question (e.g. "how are you?" and "plumber in Douala") gets a real AI reply in the thread, and the same conversation shows on Home. Do not tell the user it is live until that fresh live check passes.
+**LIVE — pushed and verified 2026-12-09.** Commit `98a876c894f463c4fd4fedd9d7652cd4c3f4f8b7` ("Make Ask HomeWork AI box compact and minimal, add the AI adviser to the Messages tab"), GitHub `lilrodx/HOMEWORK237` main, on top of `eeafa2b1` (PWA install fix); sync record updated (39 entries). Render auto-deployed. Fresh live checks after deploy: homepage 200 with `v=20261208j` (no `v=20261208i`), no `data-i18n="askLead"` paragraph, no "Before paying for a house"; live `app.js` contains `AI_PARTNER_ID` / `aiConvoRow` / `renderAiThread` / `isAiThread` / `aiChatHello`; live `styles.css` contains the 160px chat, compact padding, scrollable chips and `.convo-row.ai-convo`; `/health` ok, stats unchanged (jobs 2, houses 1, users 10). Live `/api/ask` as the test seeker answers "how are you?" conversationally (intent `chat`) and "plumber in Douala" with the real live job (50,000 FCFA) — so the Messages AI thread has a working adviser behind it. **Not verified by a live browser at phone width** (no browser access in this pass): the parent still needs the phone tap-through — (a) Home box visibly smaller, (b) Messages shows the pinned ASK HOMEWORK AI chat, (c) tapping it opens the AI thread and a typed question gets a real reply there. Do not tell the user the phone feel is confirmed until that tap check passes.
 
 
 ## 2026-12-09 — PWA install icon fix — "I can't see the install icon" — text pushed; 2 icon binaries need browser upload

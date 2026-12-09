@@ -334,19 +334,26 @@ html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
 .manage-box .card-actions { padding: 0; margin: 0.6rem 0 0; }
 .manage-box select { min-height: 44px; }
 .feed-filter { display: flex; gap: 0.5rem; margin: 0.9rem 0; flex-wrap: wrap; }
-/* Ask HomeWork AI — compact box (founder: the old box was too big).
-   Tight padding, a 2-line lead, chips on one scrollable row, and a
-   short chat area, so the box stays small on phone and laptop while
-   the feed stays visible below it. */
-.ask-box { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem 0.75rem; margin-bottom: 0.75rem; }
-.ask-box h3 { margin-top: 0; margin-bottom: 0.2rem; font-size: 1rem; }
-.ask-box .ask-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0.4rem 0 0.5rem; padding-bottom: 0.15rem; }
-.ask-box .ask-chip { white-space: nowrap; flex: 0 0 auto; }
-.ask-box .ask-row input { min-height: 40px; }
-.ask-box .ask-row .btn { min-height: 40px; padding: 0.45rem 0.8rem; }
-.helper-tag { font-size: 0.65rem; color: var(--dim); border: 1px solid var(--border); border-radius: 999px; padding: 0.15rem 0.5rem; vertical-align: middle; }
-.ask-row { display: flex; gap: 0.5rem; }
+/* Ask HomeWork AI — a small, neat strip (founder: the box was still too
+   big — the text box and the ASK AI button must not be tall blocks).
+   Root cause of the tall box: the flex row stretched its children to
+   the tallest item, and the ASK button wrapped to two lines ("ASK" /
+   "AI"), so the input stretched with it; on phones the row also
+   stacked vertically with a full-width button. Everything in the row
+   now has a pinned 38px height, the button never wraps, the row never
+   stacks, and the chips scrollbar is hidden. */
+.ask-box { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 0.5rem 0.6rem; margin-bottom: 0.5rem; }
+.ask-box h3 { margin-top: 0; margin-bottom: 0.15rem; font-size: 0.9rem; }
+.ask-box .ask-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0.3rem 0 0.4rem; padding-bottom: 0; }
+.ask-box .ask-chips::-webkit-scrollbar { display: none; }
+.ask-box .ask-chip { white-space: nowrap; flex: 0 0 auto; font-size: 0.75rem; padding: 0.2rem 0.6rem; }
+.ask-row { display: flex; gap: 0.4rem; align-items: center; }
 .ask-row input { margin-top: 0; }
+/* Single-line input, exactly 38px tall — never a tall empty box. */
+#askInput { flex: 1 1 auto; width: auto; min-width: 0; height: 38px; min-height: 38px; max-height: 38px; padding: 0.35rem 0.6rem; font-size: 0.9rem; }
+/* Compact ASK AI button: same 38px height as the input, one line only. */
+#askBtn { flex: 0 0 auto; height: 38px; min-height: 38px; max-height: 38px; padding: 0 0.8rem; font-size: 0.85rem; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; }
+#askMicBtn { flex: 0 0 auto; width: 38px; height: 38px; min-height: 38px; max-height: 38px; padding: 0; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; }
 .ask-answer { margin-top: 0.75rem; font-size: 0.95rem; white-space: pre-wrap; }
 .owner-bar { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
 .feed { display: grid; gap: 0.9rem; }
@@ -450,8 +457,9 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
    tall, with a border), not a tiny plain-text link you can miss. */
 .bubble-delete { display: inline-block; background: var(--surface); border: 1px solid var(--red); border-radius: 999px; padding: 0.4rem 0.7rem; min-height: 36px; font: inherit; font-size: 0.8rem; font-weight: 700; color: var(--red); cursor: pointer; margin-top: 0.4rem; }
 .thread-composer { display: flex; gap: 0.5rem; align-items: center; }
-.thread-composer input { margin-top: 0; }
-.thread-send { width: 48px; height: 48px; flex-shrink: 0; border-radius: 50% !important; padding: 0 !important; font-size: 1.2rem; }
+.thread-composer input { margin-top: 0; height: 40px; min-height: 40px; max-height: 40px; padding: 0.35rem 0.6rem; }
+.thread-send { width: 40px; height: 40px; min-height: 40px; flex-shrink: 0; border-radius: 50% !important; padding: 0 !important; font-size: 1.1rem; }
+#voiceBtn { flex: 0 0 auto; width: 40px; height: 40px; min-height: 40px; max-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
 /* ---------- detail: requirements box, poster row ---------- */
 .requirements-box { border: 2px solid var(--accent); border-radius: 14px; padding: 1rem 1.1rem; margin: 1rem 0; }
@@ -509,8 +517,12 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
   .topbar-actions .btn-ghost { display: none; }
   /* Full-width buttons so nothing is a tiny tap target on a phone. */
   .hero-cta .btn { flex: 1 1 100%; }
-  .search-row, .ask-row { flex-direction: column; }
-  .search-row .btn, .ask-row .btn { width: 100%; }
+  .search-row { flex-direction: column; }
+  .search-row .btn { width: 100%; }
+  /* The Ask row stays one short horizontal row on a phone too — it must
+     never stack into a full-width tall ASK AI button. */
+  .ask-row { flex-direction: row; }
+  .ask-row .btn { width: auto; }
   .card-actions .btn { flex: 1 1 auto; }
   /* Owner controls on a phone: big tap targets, two per row, nothing
      squeezed off the edge — Edit / Delete are always reachable. */
@@ -638,8 +650,8 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 }
 
 /* --- Ask HomeWork chat, popular tabs, Near me, endless scroll --- */
-.ask-chat { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.5rem 0; max-height: 160px; overflow-y: auto; }
-.ask-bubble { max-width: 92%; padding: 0.5rem 0.65rem; border-radius: 14px; font-size: 0.9rem; white-space: pre-wrap; line-height: 1.45; }
+.ask-chat { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.4rem 0; max-height: 120px; overflow-y: auto; }
+.ask-bubble { max-width: 92%; padding: 0.4rem 0.6rem; border-radius: 14px; font-size: 0.85rem; white-space: pre-wrap; line-height: 1.45; }
 .ask-user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
 .ask-helper { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
 .ask-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
@@ -648,7 +660,6 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 .ai-avatar { background: var(--accent-soft); font-size: 1.2rem; display: inline-flex; align-items: center; justify-content: center; }
 .convo-row.ai-convo { border-color: var(--accent); background: var(--accent-soft); }
 .ai-tag { font-size: 0.65rem; font-weight: 800; letter-spacing: 0.06em; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0.1rem 0.45rem; margin-left: 0.4rem; vertical-align: middle; }
-#askMicBtn { flex: 0 0 auto; font-size: 1.1rem; padding: 0.5rem 0.7rem; }
 .popular-row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
 .popular-row:empty { display: none; }
 .popular-chip { font-size: 0.8rem; }

@@ -692,9 +692,19 @@ async function main() {
     // big and it must not explain itself in long paragraphs. The Home
     // box is now just the ASK HOMEWORK AI label + AI badge, the short
     // input prompt and the chat — no askLead paragraph on the page, a
-    // 160px chat area (was 320px), chips on one scrollable row.
+    // 120px chat area (was 320px, then 160px), chips on one scrollable
+    // row with the scrollbar hidden.
     const stylesCssCompact = await req('GET', '/styles.css');
-    check('Ask HomeWork AI box is compact and minimal: no long explanation paragraph, short chat area, chips on one scrollable row', !page.text.includes('data-i18n="askLead"') && !page.text.includes('It is an AI advisor in the app') && stylesCssCompact.text.includes('max-height: 160px') && stylesCssCompact.text.includes('.ask-box .ask-chips { flex-wrap: nowrap; overflow-x: auto;') && stylesCssCompact.text.includes('padding: 0.6rem 0.75rem'));
+    check('Ask HomeWork AI box is compact and minimal: no long explanation paragraph, short chat area, chips on one scrollable row', !page.text.includes('data-i18n="askLead"') && !page.text.includes('It is an AI advisor in the app') && stylesCssCompact.text.includes('max-height: 120px') && stylesCssCompact.text.includes('.ask-box .ask-chips { flex-wrap: nowrap; overflow-x: auto;') && stylesCssCompact.text.includes('padding: 0.5rem 0.6rem'));
+    // AI BOX MUCH SMALLER (2026-12-09, founder screenshot): the text
+    // box and the ASK AI button were still tall blocks. Root cause: the
+    // flex row stretched its children and the ASK button wrapped to two
+    // lines ("ASK" / "AI"), so the input stretched with it; on phones
+    // the row also stacked vertically with a full-width button. Now the
+    // input and the button are pinned to 38px, the button never wraps,
+    // the row stays one short horizontal row on every screen, and the
+    // Messages thread composer is the same compact 40px.
+    check('Ask HomeWork AI input + ASK AI button are a small one-line row, not tall blocks', stylesCssCompact.text.includes('#askInput { flex: 1 1 auto; width: auto; min-width: 0; height: 38px; min-height: 38px; max-height: 38px;') && stylesCssCompact.text.includes('#askBtn { flex: 0 0 auto; height: 38px; min-height: 38px; max-height: 38px;') && stylesCssCompact.text.includes('white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; }') && stylesCssCompact.text.includes('.ask-row { display: flex; gap: 0.4rem; align-items: center; }') && stylesCssCompact.text.includes('.ask-box .ask-chips::-webkit-scrollbar { display: none; }') && stylesCssCompact.text.includes('.ask-row { flex-direction: row; }') && stylesCssCompact.text.includes('.thread-send { width: 40px; height: 40px; min-height: 40px;'));
     // AI ADVISER IN MESSAGES (2026-12-09): Ask HomeWork AI is pinned at
     // the top of the Messages list as a chat (not a person — it never
     // touches /api/messages) and opens a thread that shares the Home
