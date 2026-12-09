@@ -688,6 +688,20 @@ async function main() {
     const page = await req('GET', '/');
     check('landing page serves (HTML, mentions HomeWork237)', page.status === 200 && page.text.includes('HomeWork237'));
     check('Ask HomeWork box is on the page (askInput + askBtn)', page.text.includes('askInput') && page.text.includes('askBtn') && page.text.includes('ASK HOMEWORK'));
+    // AI BOX COMPACT (2026-12-09): the founder said the AI box was too
+    // big and it must not explain itself in long paragraphs. The Home
+    // box is now just the ASK HOMEWORK AI label + AI badge, the short
+    // input prompt and the chat — no askLead paragraph on the page, a
+    // 160px chat area (was 320px), chips on one scrollable row.
+    const stylesCssCompact = await req('GET', '/styles.css');
+    check('Ask HomeWork AI box is compact and minimal: no long explanation paragraph, short chat area, chips on one scrollable row', !page.text.includes('data-i18n="askLead"') && !page.text.includes('It is an AI advisor in the app') && stylesCssCompact.text.includes('max-height: 160px') && stylesCssCompact.text.includes('.ask-box .ask-chips { flex-wrap: nowrap; overflow-x: auto;') && stylesCssCompact.text.includes('padding: 0.6rem 0.75rem'));
+    // AI ADVISER IN MESSAGES (2026-12-09): Ask HomeWork AI is pinned at
+    // the top of the Messages list as a chat (not a person — it never
+    // touches /api/messages) and opens a thread that shares the Home
+    // box's conversation and /api/ask. The thread composer asks the AI.
+    const appJsAi = await req('GET', '/app.js');
+    check('Ask HomeWork AI is in the Messages tab too: pinned AI chat row, shared history thread, composer asks the AI', appJsAi.text.includes('AI_PARTNER_ID') && appJsAi.text.includes('aiConvoRow') && appJsAi.text.includes('renderAiThread') && appJsAi.text.includes('isAiThread') && appJsAi.text.includes("partner.id === AI_PARTNER_ID") && appJsAi.text.includes("aiChatSub: 'AI ADVISOR") && appJsAi.text.includes("aiChatHello: 'Hello!") && appJsAi.text.includes('askHistory.length !== state.aiRenderedCount'));
+    check('Ask chip 6 fallback no longer mentions paying for a house', !page.text.includes('Before paying for a house'));
     check('Ask is labelled Ask HomeWork AI in the served page (heading + tag)', page.text.includes('ASK HOMEWORK AI') && page.text.includes('AI ADVISOR'));
     check('Ask chat + mic + popular tabs + near me + endless scroll markers are on the page', page.text.includes('askChat') && page.text.includes('askMicBtn') && page.text.includes('popularJobs') && page.text.includes('nearMeBtn') && page.text.includes('feedSentinel') && page.text.includes('useMyLocationBtn'));
     check('forgot password + reset forms are on the page', page.text.includes('forgotForm') && page.text.includes('resetForm') && page.text.includes('Forgot password?'));

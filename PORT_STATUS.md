@@ -1,5 +1,28 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## 2026-12-09 — Ask HomeWork AI box made small + AI adviser added to Messages — done locally, NOT live yet (parent handles the push)
+
+The founder said: "I also think that AI box is too big. Can you decrease the size of the box and then add the AI adviser to the messages tab too?" Then, as a follow-up: the AI box should NOT have too many explanations — just visible enough that it is an AI assistant, no long "what I can do" paragraphs.
+
+**Home box — compact and minimal.**
+- The long explanatory lead paragraph is gone from the page entirely (`data-i18n="askLead"` removed from `public/index.html`; the `askLead` strings stay in the dictionaries, unused, so no language check breaks). What is left is just: the **ASK HOMEWORK AI** label + **AI ADVISOR — JOBS & HOUSES** badge, the suggestion chips, the short input prompt ("Ask the AI about a job or a house…") and the chat itself.
+- Size: padding 1rem → 0.6rem 0.75rem, heading 1rem, chat area max-height 320px → **160px**, bubbles 0.95rem → 0.9rem, input/buttons 40px tall, chips on one horizontally scrollable row instead of a 6-chip block. The box stays readable and usable on phone and laptop, and the feed is visible below it.
+- Bonus fix in the same pass: the static HTML fallback for Ask chip 6 still read "Before paying for a house" — now "How do I check a house before moving in?" (the live i18n strings already said that; only the pre-JS fallback was stale).
+
+**Ask HomeWork AI in the Messages tab.**
+- A pinned **ASK HOMEWORK AI** chat sits at the top of the Messages conversation list (🤖 avatar, AI tag, preview = the AI's last answer or "Ask about jobs, houses, fair prices and scams…"), in every filter (ALL and UNREAD) and even when there are no real conversations yet.
+- Tapping it opens a thread with the AI adviser: robot avatar, subtitle "AI ADVISOR — JOBS & HOUSES" (EN/FR/Pidgin), a short hello ("Hello! I'm Ask HomeWork AI. Ask me about a job or a house." — FR/Pidgin equivalents), Ask suggestion chips as quick replies, and the composer asks the AI instead of sending a message to a person. The voice-note button is hidden in the AI thread (it is not a person).
+- It shares the Home box's conversation (`state.askHistory`) and the same `/api/ask` endpoint, so a question asked on Home continues in Messages and vice versa. It never touches `/api/messages` — `AI_PARTNER_ID = '__ask_homework_ai__'` is a client-side marker only, never a user id, never sent to the server. Listing cards an answer finds are shown in the thread too.
+- Polling cannot wipe it: `loadMessages()` re-renders the AI thread only when the shared history grew (`aiRenderedCount`), never while an ask is in flight (`askInFlight`, so the "Thinking…" bubble survives), and the thread composer locks to one ask at a time. Leaving the thread restores the voice button and the "Write a message…" prompt.
+- Home box untouched as a place to ask: it is still there, just smaller.
+
+**Files changed:** `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`. Cache-buster bumped `v=20261208i` → `v=20261208j` (app.js + styles.css). No server/schema change, no binaries, no payment wording touched (Apply + Send Message only, unchanged).
+
+**Verification done here.** `node --check` clean on app.js/server/test; `npm test` **273 passed, 0 failed** (was 270; +3 new checks: compact minimal box, AI in Messages, chip-6 fallback). No jsdom in this tree, so no simulated-browser tap-through was possible here — the marker checks prove the code is in the served files, but the parent must do the phone-width live check below.
+
+**NOT live yet — parent action required.** No git repo exists in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route, as in all previous passes: `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`) and wait for the Render redeploy. Push the latest combined files, not an older snapshot — the PWA install-icon pass (cache-buster `v=20261208i`) is also in this tree. **Live verification still needed after the deploy, in a real browser at phone width:** (a) the Home Ask HomeWork AI box is visibly smaller — label + badge, chips on one row, short input, short chat, no explanation paragraph; (b) Messages shows the ASK HOMEWORK AI chat pinned at the top; (c) tapping it opens the AI thread with the short hello, typing a question (e.g. "how are you?" and "plumber in Douala") gets a real AI reply in the thread, and the same conversation shows on Home. Do not tell the user it is live until that fresh live check passes.
+
+
 ## 2026-12-09 — PWA install icon fix — "I can't see the install icon" — text pushed; 2 icon binaries need browser upload
 
 The founder could not see the install icon. Diagnosis (checked live 2026-12-09): the manifest itself was fine — `manifest.webmanifest` is served as `application/manifest+json` and the site links it — but four things blocked the install prompt: (1) `manifest.json` did not exist (returned the homepage HTML via the SPA fallback); (2) the manifest had no 192px icon (only 512 + 180), and Chrome requires a 192px icon; (3) no service worker was registered, which Chrome requires before it offers "Install app"; (4) there was no visible INSTALL APP button and no `beforeinstallprompt` handling.

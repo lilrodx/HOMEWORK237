@@ -334,8 +334,16 @@ html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
 .manage-box .card-actions { padding: 0; margin: 0.6rem 0 0; }
 .manage-box select { min-height: 44px; }
 .feed-filter { display: flex; gap: 0.5rem; margin: 0.9rem 0; flex-wrap: wrap; }
-.ask-box { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; }
-.ask-box h3 { margin-top: 0; }
+/* Ask HomeWork AI — compact box (founder: the old box was too big).
+   Tight padding, a 2-line lead, chips on one scrollable row, and a
+   short chat area, so the box stays small on phone and laptop while
+   the feed stays visible below it. */
+.ask-box { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem 0.75rem; margin-bottom: 0.75rem; }
+.ask-box h3 { margin-top: 0; margin-bottom: 0.2rem; font-size: 1rem; }
+.ask-box .ask-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0.4rem 0 0.5rem; padding-bottom: 0.15rem; }
+.ask-box .ask-chip { white-space: nowrap; flex: 0 0 auto; }
+.ask-box .ask-row input { min-height: 40px; }
+.ask-box .ask-row .btn { min-height: 40px; padding: 0.45rem 0.8rem; }
 .helper-tag { font-size: 0.65rem; color: var(--dim); border: 1px solid var(--border); border-radius: 999px; padding: 0.15rem 0.5rem; vertical-align: middle; }
 .ask-row { display: flex; gap: 0.5rem; }
 .ask-row input { margin-top: 0; }
@@ -630,12 +638,16 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 }
 
 /* --- Ask HomeWork chat, popular tabs, Near me, endless scroll --- */
-.ask-chat { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.75rem 0; max-height: 320px; overflow-y: auto; }
-.ask-bubble { max-width: 92%; padding: 0.6rem 0.8rem; border-radius: 14px; font-size: 0.95rem; white-space: pre-wrap; line-height: 1.5; }
+.ask-chat { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.5rem 0; max-height: 160px; overflow-y: auto; }
+.ask-bubble { max-width: 92%; padding: 0.5rem 0.65rem; border-radius: 14px; font-size: 0.9rem; white-space: pre-wrap; line-height: 1.45; }
 .ask-user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
 .ask-helper { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
 .ask-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
 .ask-chip { font-size: 0.8rem; text-transform: none; letter-spacing: 0; font-weight: 600; }
+/* Ask HomeWork AI as a pinned chat in Messages: robot avatar, AI tag. */
+.ai-avatar { background: var(--accent-soft); font-size: 1.2rem; display: inline-flex; align-items: center; justify-content: center; }
+.convo-row.ai-convo { border-color: var(--accent); background: var(--accent-soft); }
+.ai-tag { font-size: 0.65rem; font-weight: 800; letter-spacing: 0.06em; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0.1rem 0.45rem; margin-left: 0.4rem; vertical-align: middle; }
 #askMicBtn { flex: 0 0 auto; font-size: 1.1rem; padding: 0.5rem 0.7rem; }
 .popular-row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
 .popular-row:empty { display: none; }

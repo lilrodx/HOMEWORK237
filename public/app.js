@@ -196,6 +196,8 @@ const state = {
 };
 
 const OWNER_EMAIL = 'marcrodneyxx@gmail.com';
+const AI_PARTNER_ID = '__ask_homework_ai__'; // Ask HomeWork AI as a Messages "partner" — not a real user, never sent to /api/messages
+const isAiThread = () => !!(state.threadPartner && state.threadPartner.id === AI_PARTNER_ID);
 const isOwner = () => state.user && state.user.email === OWNER_EMAIL;
 
 /* ---------- API helper ---------- */
@@ -565,6 +567,7 @@ Object.assign(I18N.en, {
   askChip5: 'About plumbing jobs',
   askChip6: 'How do I check a house before moving in?',
   askPh: 'Ask the AI about a job or a house…', askBtn: 'ASK AI',
+  aiChatSub: 'AI ADVISOR — JOBS & HOUSES', aiChatPreview: 'Ask about jobs, houses, fair prices and scams…', aiChatHello: 'Hello! I\'m Ask HomeWork AI. Ask me about a job or a house.',
   askEmpty: 'Ask something first — for example "plumber in Douala", "plombier à Douala", or tap one of the suggestions above.',
   askThinking: 'Thinking…', askListening: 'Listening… speak now.',
   askNoVoice: 'Voice input is not supported in this browser — please type your question.',
@@ -974,6 +977,7 @@ Object.assign(I18N.fr, {
   askChip5: 'À propos des emplois de plomberie',
   askChip6: 'Comment vérifier un logement avant d’emménager ?',
   askPh: 'Demandez à l’IA pour un emploi ou un logement…', askBtn: 'DEMANDER À L’IA',
+  aiChatSub: 'CONSEILLER IA — EMPLOIS ET LOGEMENTS', aiChatPreview: 'Demandez pour un emploi, un logement, un prix juste ou les arnaques…', aiChatHello: 'Bonjour ! Je suis Ask HomeWork AI. Demandez-moi pour un emploi ou un logement.',
   askEmpty: 'Posez d’abord une question — par exemple « plombier à Douala », « plombier à Douala », ou touchez une des suggestions ci-dessus.',
   askThinking: 'Réflexion…', askListening: 'J’écoute… parlez maintenant.',
   askNoVoice: 'La saisie vocale n’est pas prise en charge par ce navigateur — veuillez taper votre question.',
@@ -1401,6 +1405,7 @@ Object.assign(I18N.pidgin, {
   askChip5: 'About plomba wok',
   askChip6: 'How I fit check haus before I move inside?',
   askPh: 'Ask di AI about wok or haus…', askBtn: 'ASK AI',
+  aiChatSub: 'AI ADVISOR — WOK & HAUS', aiChatPreview: 'Ask about wok, haus, fair price and scam…', aiChatHello: 'Hello! Na Ask HomeWork AI. Ask me about wok or haus.',
   askEmpty: 'Ask sometin first — for example "plumber in Douala", "plombier à Douala", or tap one of di suggestion dem above.',
   askThinking: 'E dey tink…', askListening: 'E dey listen… tok now.',
   askNoVoice: 'Voice input no dey wok for dis browser — abeg type your question.',
@@ -2493,7 +2498,11 @@ function renderReel() {
     in Yaoundé?"). The server is a rules-based helper on live listings +
     general knowledge — labelled "Ask HomeWork AI" on the page, not an LLM. */
 function askBubble(role, text) {
-  const chat = $('#askChat');
+  // The AI chat lives in two places that share one conversation
+  // (state.askHistory): the compact Home box (#askChat) and the
+  // Ask HomeWork AI thread in Messages (#threadMessages).
+  const chat = isAiThread() ? $('#threadMessages') : $('#askChat');
+  if (!chat) return null;
   const div = document.createElement('div');
   div.className = 'ask-bubble ask-' + role;
   div.textContent = text;
@@ -2501,33 +2510,66 @@ function askBubble(role, text) {
   chat.scrollTop = chat.scrollHeight;
   return div;
 }
+/** Render the shared Ask HomeWork AI history into the Messages thread. */
+function renderAiThread() {
+  const box = $('#threadMessages');
+  if (!box) return;
+  const wasNearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  box.innerHTML = '';
+  if (!state.askHistory.length) {
+    const div = document.createElement('div');
+    div.className = 'ask-bubble ask-helper';
+    div.textContent = t('aiChatHello');
+    box.appendChild(div);
+  } else {
+    state.askHistory.forEach(h => {
+      const div = document.createElement('div');
+      div.className = 'ask-bubble ask-' + (h.role === 'user' ? 'user' : 'helper');
+      div.textContent = h.text;
+      box.appendChild(div);
+    });
+  }
+  if (wasNearBottom) box.scrollTop = box.scrollHeight;
+  state.aiRenderedCount = state.askHistory.length;
+}
 async function askHomeWork(prefilled) {
-  const input = $('#askInput');
-  const resEl = $('#askResults');
-  const q = (prefilled || input.value || '').trim();
+  const inAiThread = isAiThread();
+  const input = inAiThread ? $('#threadInput') : $('#askInput');
+  const resEl = inAiThread ? null : $('#askResults');
+  const q = (prefilled || (input && input.value) || '').trim();
   if (!q) {
     askBubble('helper', t('askEmpty'));
     return;
   }
-  input.value = '';
+  if (input) input.value = '';
   askBubble('user', q);
   state.askHistory.push({ role: 'user', text: q });
   if (state.askHistory.length > 8) state.askHistory = state.askHistory.slice(-8);
   const thinking = askBubble('helper', t('askThinking'));
-  resEl.innerHTML = '';
+  if (resEl) resEl.innerHTML = '';
+  state.askInFlight = true; // a Messages poll must not re-render the thread and wipe the "Thinking…" bubble mid-ask
   try {
     const data = await api('/api/ask', { method: 'POST', body: { question: q, history: state.askHistory, lang: currentLang } });
-    thinking.textContent = data.answer || t('askNoAnswer');
+    if (thinking) thinking.textContent = data.answer || t('askNoAnswer');
     state.askHistory.push({ role: 'helper', text: data.answer || '' });
     const jobs = data.jobs || [];
     const houses = data.houses || [];
-    jobs.forEach((item) => resEl.appendChild(listingCard(item, 'job')));
-    houses.forEach((item) => resEl.appendChild(listingCard(item, 'house')));
-    if (!jobs.length && !houses.length && data.intent === 'search') {
-      resEl.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('askNoMatch')) + '</strong></p><p>' + esc(t('askNoMatchSub')) + '</p></div>';
+    const resultsBox = inAiThread ? $('#threadMessages') : resEl;
+    if (resultsBox) {
+      jobs.forEach((item) => resultsBox.appendChild(listingCard(item, 'job')));
+      houses.forEach((item) => resultsBox.appendChild(listingCard(item, 'house')));
+      if (!jobs.length && !houses.length && data.intent === 'search') {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.innerHTML = '<p><strong>' + esc(t('askNoMatch')) + '</strong></p><p>' + esc(t('askNoMatchSub')) + '</p>';
+        resultsBox.appendChild(empty);
+      }
+      resultsBox.scrollTop = resultsBox.scrollHeight;
     }
+    state.askInFlight = false;
   } catch (e) {
-    thinking.textContent = t('askFail') + e.message + t('askTryAgain');
+    state.askInFlight = false;
+    if (thinking) thinking.textContent = t('askFail') + e.message + t('askTryAgain');
   }
 }
 /** Voice input for Ask HomeWork AI: browser speech recognition where it
@@ -3637,6 +3679,24 @@ function stopAllMsgPolling() { stopThreadPolling(); stopConvoPolling(); }
 /** Conversation list — like the prototype: one row per partner, grouped
     by partner, sorted by latest message; avatar (photo or initial),
     bold name, truncated last message, time-ago on the right. */
+/** Ask HomeWork AI, pinned at the top of the Messages list: a chat
+    with the AI adviser, alongside the real conversations. It is not a
+    user and never touches /api/messages — it shares the Home box's
+    conversation (state.askHistory) and the same /api/ask endpoint. */
+function aiConvoRow() {
+  const lastHelper = [...state.askHistory].reverse().find(h => h.role === 'helper');
+  const preview = lastHelper ? lastHelper.text : t('aiChatPreview');
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'convo-row ai-convo';
+  row.innerHTML =
+    '<span class="avatar avatar-md ai-avatar" aria-hidden="true">🤖</span>' +
+    '<span class="convo-text"><strong>' + esc(t('askTitle')) + '<span class="ai-tag">AI</span></strong>' +
+    '<span class="convo-last">' + esc(preview.length > 70 ? preview.slice(0, 70) + '…' : preview) + '</span></span>';
+  row.addEventListener('click', () => openThread(AI_PARTNER_ID, t('askTitle'), null, false));
+  return row;
+}
+
 async function loadConversations() {
   // Never render the list over an open thread: openThread() calls
   // showTab('messages'), and the list would wipe the thread partner.
@@ -3651,12 +3711,16 @@ async function loadConversations() {
   try {
     state.messages = itemsOf(await api('/api/messages')); // GET /api/messages
   } catch (e) {
-    list.innerHTML = '<p class="dim">' + esc(t('convosLoadFail')) + esc(e.message) + '</p>';
+    list.innerHTML = '';
+    list.appendChild(aiConvoRow());
+    list.insertAdjacentHTML('beforeend', '<p class="dim">' + esc(t('convosLoadFail')) + esc(e.message) + '</p>');
     return;
   }
   if (!state.messages.length) {
     updateTabMsgBadge();
-    list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p><p>' + esc(t('noConvosSub')) + '</p></div>';
+    list.innerHTML = '';
+    list.appendChild(aiConvoRow());
+    list.insertAdjacentHTML('beforeend', '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p><p>' + esc(t('noConvosSub')) + '</p></div>');
     return;
   }
   // Group by the other person, newest message last per partner.
@@ -3682,8 +3746,11 @@ async function loadConversations() {
   updateTabMsgBadge();
   const shown = state.msgFilter === 'unread' ? convos.filter(c => c.unread > 0) : convos;
   list.innerHTML = '';
+  // The AI adviser stays pinned at the top in every filter — it is a
+  // chat to open, not a person with unread messages.
+  list.appendChild(aiConvoRow());
   if (!shown.length) {
-    list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p><p>' + esc(t('noConvosSub')) + '</p></div>';
+    list.insertAdjacentHTML('beforeend', '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p><p>' + esc(t('noConvosSub')) + '</p></div>');
     return;
   }
   shown.forEach(c => {
@@ -3709,25 +3776,41 @@ function showConversationsList() {
   stopThreadPolling(); // leaving the thread stops its live refresh
   $('#conversationsView').classList.remove('hidden');
   $('#threadView').classList.add('hidden');
+  // Back to a normal thread: restore the voice-note button and the
+  // "Write a message…" prompt (the AI thread hides/changes both).
+  const voiceBtn = $('#voiceBtn');
+  if (voiceBtn) voiceBtn.style.display = '';
+  const threadInput = $('#threadInput');
+  if (threadInput) threadInput.placeholder = t('writeMsgPh');
 }
 
 /** Thread view — bubbles, delete-own-message, reply composer. */
 async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified) {
+  const isAi = partnerId === AI_PARTNER_ID;
   state.threadPartner = { id: partnerId, name: partnerName || 'Someone', avatar_url: partnerAvatar || null, verified: !!partnerVerified };
   $('#conversationsView').classList.add('hidden');
   $('#threadView').classList.remove('hidden');
   // Thread header: the partner's photo, name and verification — the
-  // same social header as a profile, not a bare name line.
+  // same social header as a profile, not a bare name line. The AI
+  // adviser gets a robot avatar and its AI subtitle instead.
   const avEl = $('#threadPartnerAvatar');
-  if (avEl) avEl.innerHTML = avatarHtml(state.threadPartner.name, state.threadPartner.avatar_url, 'avatar-md');
+  if (avEl) avEl.innerHTML = isAi ? '<span class="avatar avatar-md ai-avatar" aria-hidden="true">🤖</span>' : avatarHtml(state.threadPartner.name, state.threadPartner.avatar_url, 'avatar-md');
   $('#threadPartnerName').textContent = state.threadPartner.name.toUpperCase();
   const subEl = $('#threadPartnerSub');
-  if (subEl) subEl.textContent = state.threadPartner.verified ? t('verifiedId') : t('idNotVerified');
+  if (subEl) subEl.textContent = isAi ? t('aiChatSub') : (state.threadPartner.verified ? t('verifiedId') : t('idNotVerified'));
+  // The AI thread has no voice notes (it is not a person) and its
+  // composer asks the AI — short prompt, no explanation.
+  const voiceBtn = $('#voiceBtn');
+  if (voiceBtn) voiceBtn.style.display = isAi ? 'none' : '';
+  const threadInput = $('#threadInput');
+  if (threadInput) threadInput.placeholder = isAi ? t('askPh') : t('writeMsgPh');
   const qr = $('#quickReplies');
   if (qr) {
-    const templates = state.user && state.user.role === 'seeker'
-      ? [t('qrSeeker1'), t('qrSeeker2'), t('qrSeeker3')]
-      : [t('qrOther1'), t('qrOther2'), t('qrOther3')];
+    const templates = isAi
+      ? [t('askChip1'), t('askChip3'), t('askChip4')]
+      : state.user && state.user.role === 'seeker'
+        ? [t('qrSeeker1'), t('qrSeeker2'), t('qrSeeker3')]
+        : [t('qrOther1'), t('qrOther2'), t('qrOther3')];
     qr.innerHTML = '';
     templates.forEach(t => {
       const b = document.createElement('button');
@@ -3741,6 +3824,9 @@ async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified
   // Make sure the thread view is visible even though showTab re-renders.
   $('#conversationsView').classList.add('hidden');
   $('#threadView').classList.remove('hidden');
+  // The AI thread always renders its shared history on open, even when
+  // it is empty (that is when the short hello bubble shows).
+  if (isAi) renderAiThread();
   await loadMessages();
   // The thread now refreshes itself while it stays open, so the other
   // person's replies arrive without leaving and coming back.
@@ -3749,6 +3835,14 @@ async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified
 
 async function loadMessages() {
   if (!state.user || msgLoadInFlight) return; // a poll already fetching — do not stack
+  // Ask HomeWork AI thread: no /api/messages fetch — it is not a person.
+  // Re-render only when the shared history grew, so a poll never wipes
+  // the listing cards an answer just put in the thread, and never while
+  // an ask is in flight (that would wipe the "Thinking…" bubble).
+  if (isAiThread()) {
+    if (!state.askInFlight && state.askHistory.length !== state.aiRenderedCount) renderAiThread();
+    return;
+  }
   const box = $('#threadMessages');
   // Remember whether the user was already at the bottom (and how many
   // messages were in this thread) so a poll refresh never yanks them
@@ -4459,6 +4553,15 @@ function init() {
     const partner = state.threadPartner;
     if (!partner) { msg.textContent = t('pickConvo'); return; }
     if (!input.value.trim()) return;
+    // Ask HomeWork AI thread: the composer asks the AI, it does not
+    // send a message to a person — askHomeWork() reads #threadInput.
+    // One ask at a time, so a double-tap cannot send the same question twice.
+    if (partner.id === AI_PARTNER_ID) {
+      if (state.askInFlight) return;
+      await askHomeWork();
+      input.focus();
+      return;
+    }
     // One send at a time: the button stays disabled until the server
     // answers, so a slow connection cannot double-send the same text.
     if (sendBtn) sendBtn.disabled = true;
