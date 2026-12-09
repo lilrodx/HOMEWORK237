@@ -1,5 +1,21 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## 2026-12-09 — Google search (SEO): sitemap + robots + meta tags — NOT LIVE YET
+
+**1. `public/sitemap.xml` (new).** Lists the one crawlable page — the public landing page `https://homework237.onrender.com/` (daily, priority 1.0). The site is a single-page app and dashboards need a login, so no other URLs are listed; the comment in the file says so.
+
+**2. `public/robots.txt` (new).** `User-agent: *` / `Allow: /`, plus the `Sitemap:` line pointing at the sitemap.
+
+**3. No server change needed.** `server/index.js` already mounts `express.static(public)` (line 2318) *before* the `app.get('*')` SPA fallback (line 2319), so real files in `public/` are served as files — sitemap.xml and robots.txt will return 200 with their real content, not the homepage HTML. The PWA fix already proved this pattern live (`/manifest.json` serves real JSON, not HTML).
+
+**4. SEO meta in `public/index.html` head (added; existing tags kept).** New: `<link rel="canonical" href="https://homework237.onrender.com/">`, `<meta name="keywords" content="jobs Cameroon, houses Cameroon, find work Douala, find a home Yaoundé, emploi Cameroun, logement Cameroun, HomeWork237">`, `<meta name="robots" content="index, follow">`. Already there and untouched: title "HomeWork237 — Find Work. Find a Home.", description, Open Graph (title/description/url/social-preview.png 1200×630) and Twitter `summary_large_image` cards, theme-color, manifest link.
+
+**Design, branding, features and the payment-removal rule untouched.** No payment wording added or restored; no visual change at all (head + two new static files only). Cache-buster unchanged (`v=20261208n`) — index.html is served fresh and no CSS/JS changed.
+
+**Verification done here.** `npm test` **283 passed, 0 failed** (was 280; +3 new checks: sitemap serves as real XML, robots allows crawling and names the sitemap, homepage carries canonical/keywords/robots/OG/Twitter). Sync check before pushing: remote head `703748eb` matches the latest sync record; remote `index.html`/`PORT_STATUS.md`/`test/e2e.js` diff against local shows only this pass's own additions, and `public/sitemap.xml` / `public/robots.txt` are confirmed absent remotely — no divergence from the parallel clean-up build.
+
+**NOT live yet — parent action required.** Push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route: `public/sitemap.xml`, `public/robots.txt`, `public/index.html`, `test/e2e.js`, `PORT_STATUS.md`) and wait for the Render redeploy. **Live verification still needed after the deploy:** (a) `https://homework237.onrender.com/sitemap.xml` returns 200 XML with the homepage URL, not HTML; (b) `/robots.txt` returns 200 with `Allow: /` and the Sitemap line; (c) the served homepage contains the canonical link and the new meta tags. **Owner step after that (he does it himself — no Search Console account was created for him):** open Google Search Console, add the property `https://homework237.onrender.com`, verify ownership (HTML file upload or DNS — he owns the Render site, so the HTML-file method works), then submit `sitemap.xml` and request indexing of the homepage. Indexing takes days to weeks; Google decides whether to list the site.
+
 ## 2026-12-09 ~16:00 WAT — Compact post cards + Reel removed + Applications moved to Messages + AI box off Home (ASK AI button on the search bar) — NOT LIVE YET
 
 Same build, four founder changes in a row:

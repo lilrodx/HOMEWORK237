@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- HomeWork237 is a single-page app: the public landing page is the one
+       crawlable page. Dashboards need a login, so they are not listed. -->
+  <url>
+    <loc>https://homework237.onrender.com/</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
