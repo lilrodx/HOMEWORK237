@@ -30,7 +30,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208n">
+  <link rel="stylesheet" href="styles.css?v=20261208o">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -496,7 +496,6 @@
            from a listing or an application — there is no compose button. -->
       <div id="tab-messages" class="tab-panel hidden">
         <div id="conversationsView">
-          <h3 data-i18n="dashMessages">MESSAGES</h3>
           <p class="dim" data-i18n="messagesLead">Talk directly with employers, landlords and applicants — no agent in the middle.</p>
           <div class="msg-filters" role="group" aria-label="Filter conversations">
             <button type="button" class="chip msg-filter active" data-msg-filter="all" data-i18n="msgFilterAll">ALL</button>
@@ -509,7 +508,6 @@
                accept / reject / message / profile / rate) in one place. -->
           <div id="appsSection">
             <h3 data-i18n="appsTitle">APPLICATIONS</h3>
-            <p class="dim" data-i18n="appsLead">Your applications — the ones you sent and the ones you received — all in one place.</p>
             <div id="appsMineWrap" class="hidden">
               <h4 data-i18n="myApps">MY APPLICATIONS</h4>
               <div id="appsMineList"></div>
@@ -534,6 +532,17 @@
           </form>
           <p class="form-msg" id="voiceMsg" role="status"></p>
           <p class="form-msg" id="threadMsg" role="status"></p>
+        </div>
+        <!-- APPLICATION CHAT — tapping a compact application row opens
+             it like a chat (founder: "Application can be like a chat
+             where you type in… when you tap it like enters and shows
+             what you wrote in your application where you can edit and
+             delete and do stuffs inside"). The list stays one short
+             line per application; everything else lives in here. -->
+        <div id="appDetailView" class="hidden">
+          <button class="btn btn-ghost" type="button" id="appDetailBackBtn" data-i18n="backToApps">← APPLICATIONS</button>
+          <div class="app-detail-head"><span id="appDetailAvatar"></span><div class="thread-head-text"><h3 id="appDetailTitle"></h3><p class="dim" id="appDetailSub"></p></div><span id="appDetailStatus"></span></div>
+          <div id="appDetailBody"></div>
         </div>
       </div>
 
@@ -604,7 +613,6 @@
             <p class="form-msg" id="deleteMsg" role="status"></p>
           </div>
         </div>
-        <h3 data-i18n="menuSettings">MENU / SETTINGS</h3>
         <div class="menu-list">
           <div class="menu-row"><span data-i18n="theme">THEME</span><button class="btn btn-outline" type="button" id="themeToggleMenu">SWITCH TO DARK</button></div>
           <div class="menu-row"><span data-i18n="languageSetting">LANGUAGE</span><div class="lang-btns" role="group" aria-label="Language">
@@ -731,6 +739,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=20261208n"></script>
+  <script src="app.js?v=20261208o"></script>
 </body>
 </html>

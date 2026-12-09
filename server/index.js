@@ -2052,6 +2052,25 @@ app.patch('/api/applications/:id/status', auth, async (req, res) => {
   } catch (e) { sendError(res, 500, e.message); }
 });
 
+// Edit the message you wrote in your own application — seeker only, and
+// only while the employer has not decided yet (founder: an application
+// opens like a chat where you can edit what you wrote). The employer
+// decides via /status; the message is the only thing the seeker edits.
+app.patch('/api/applications/:id', auth, async (req, res) => {
+  const message = req.body && req.body.message != null ? String(req.body.message).trim() : '';
+  if (!message) return sendError(res, 400, 'Write something in your application first.');
+  if (message.length > 2000) return sendError(res, 400, 'Your application message is too long.');
+  try {
+    const cur = await pool.query('SELECT * FROM applications WHERE id = $1', [req.params.id]);
+    const appRow = cur.rows[0];
+    if (!appRow) return sendError(res, 404, 'Application not found.');
+    if (appRow.seeker_id !== req.user.id && !isOwner(req.user)) return sendError(res, 403, 'You can only edit your own application.');
+    if (appRow.status !== 'pending') return sendError(res, 400, 'You can only edit your application while the employer has not decided yet.');
+    const { rows } = await pool.query('UPDATE applications SET message = $1 WHERE id = $2 RETURNING *', [message, req.params.id]);
+    res.json(rows[0]);
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
 app.delete('/api/applications/:id', auth, async (req, res) => {
   try {
     const cur = await pool.query('SELECT * FROM applications WHERE id = $1', [req.params.id]);

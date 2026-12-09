@@ -612,6 +612,7 @@ Object.assign(I18N.en, {
   myJobsCount: '{n} job(s) posted.', myHousesCount: '{n} house(s) listed.',
   appsReceived: 'APPLICATIONS RECEIVED', appsEmpty: 'NO APPLICATIONS RECEIVED YET',
   appsTitle: 'APPLICATIONS', appsLead: 'Your applications — the ones you sent and the ones you received — all in one place.', appsReceivedTitle: 'APPLICATIONS RECEIVED',
+  backToApps: '← APPLICATIONS', appYourMessage: 'WHAT YOU WROTE IN YOUR APPLICATION', appEditNote: 'You can only change it while the employer has not decided yet.', appEdited: 'Your application was updated.', appEditFail: 'Could not update your application: ',
   appsEmptySub: 'When a seeker applies to one of your jobs, their application shows here.',
   takenNote: 'A Taken house disappears from the public feed and comes back when you set it to Available again.',
   editPost: 'EDIT POST', deletePost: 'DELETE POST',
@@ -1023,6 +1024,7 @@ Object.assign(I18N.fr, {
   myJobsCount: '{n} emploi(s) publié(s).', myHousesCount: '{n} logement(s) proposé(s).',
   appsReceived: 'CANDIDATURES REÇUES', appsEmpty: 'AUCUNE CANDIDATURE REÇUE POUR L’INSTANT',
   appsTitle: 'CANDIDATURES', appsLead: 'Vos candidatures — celles que vous avez envoyées et celles que vous avez reçues — toutes au même endroit.', appsReceivedTitle: 'CANDIDATURES REÇUES',
+  backToApps: '← CANDIDATURES', appYourMessage: 'CE QUE VOUS AVEZ ÉCRIT DANS VOTRE CANDIDATURE', appEditNote: 'Vous ne pouvez le modifier que tant que l’employeur n’a pas encore décidé.', appEdited: 'Votre candidature a été mise à jour.', appEditFail: 'Impossible de mettre à jour votre candidature : ',
   appsEmptySub: 'Quand un chercheur postule à l’un de vos emplois, sa candidature apparaît ici.',
   takenNote: 'Un logement Pris disparaît du fil public et revient quand vous le remettez à Disponible.',
   editPost: 'MODIFIER L’ANNONCE', deletePost: 'SUPPRIMER L’ANNONCE',
@@ -1453,6 +1455,7 @@ Object.assign(I18N.pidgin, {
   myJobsCount: '{n} wok post.', myHousesCount: '{n} haus list.',
   appsReceived: 'APPLICATION DEM WEY DON COME', appsEmpty: 'NO APPLICATION DON COME YET',
   appsTitle: 'APPLICATION DEM', appsLead: 'Your application dem — di one dem you send and di one dem wey don come — all for one place.', appsReceivedTitle: 'APPLICATION DEM WEY DON COME',
+  backToApps: '← APPLICATION DEM', appYourMessage: 'WETIN YOU WRITE FOR YOUR APPLICATION', appEditNote: 'You fit change am only before di employer don decide.', appEdited: 'Your application don update.', appEditFail: 'E no fit update your application: ',
   appsEmptySub: 'Wen seeker apply for one of your wok, e application go show here.',
   takenNote: 'Haus wey dem don Take go disappear for public feed and e go come back wen you set am to Available again.',
   editPost: 'EDIT POST', deletePost: 'DELETE POST',
@@ -3105,7 +3108,13 @@ async function loadApplications() {
 }
 
 /** Seeker's applications — in the Messages tab, in a clear
-    APPLICATIONS section: sent applications with status + withdraw. */
+    APPLICATIONS section. Compact rows (founder: "the application box
+    is too big… only shows what you applied for and the status of
+    approval"): each row shows just the job title, when it was sent
+    and a status pill (PENDING amber / ACCEPTED green / DENIED red).
+    Tapping a row opens it like a chat — what you wrote, edit, delete
+    and message the employer all live inside that view, so the list
+    itself stays one short line per application. */
 function renderSeekerApplications() {
   const wrap = $('#appsMineWrap');
   const list = $('#appsMineList');
@@ -3117,33 +3126,29 @@ function renderSeekerApplications() {
   if (!mine.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('myAppsEmpty')) + '</strong></p><p>' + esc(t('myAppsEmptySub')) + '</p></div>'; return; }
   list.innerHTML = '';
   mine.forEach(a => {
+    const status = (a.status || 'pending').toLowerCase();
     const row = document.createElement('div');
-    row.className = 'app-row';
-    row.innerHTML =
-      '<strong>' + esc(a.job_title || a.jobTitle || ('Job #' + esc(a.job_id || a.jobId || ''))) + '</strong>' +
-      ' <span class="badge badge-' + esc((a.status || 'pending').toLowerCase()) + '">' + esc(statusLabel(a.status || 'pending')) + '</span>' +
-      '<p class="dim">' + esc(t('applied')) + (a.status === 'accepted' ? esc(t('acceptedNote')) : a.status === 'rejected' ? esc(t('rejectedNote')) : esc(t('waitingNote'))) + '</p>' +
-      '<p class="dim">' + esc(a.message || '') + '</p>' +
-      '<div class="row-actions"></div>';
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'btn btn-danger'; btn.textContent = t('withdraw');
-    btn.addEventListener('click', async () => {
-      if (!window.confirm(t('withdrawConfirm'))) return;
-      try {
-        await api('/api/applications/' + encodeURIComponent(a.id), { method: 'DELETE' }); // DELETE /api/applications/:id
-        toast(t('withdrawn'));
-        await loadApplications();
-      } catch (e) { toast(t('withdrawFail') + e.message); }
-    });
-    row.querySelector('.row-actions').appendChild(btn);
+    row.className = 'app-row app-compact';
+    const head = document.createElement('button');
+    head.type = 'button'; head.className = 'app-row-head'; head.setAttribute('aria-expanded', 'false');
+    head.innerHTML =
+      '<span class="app-row-title">' + esc(a.job_title || a.jobTitle || ('Job #' + esc(a.job_id || a.jobId || ''))) + '</span>' +
+      (a.created_at ? '<span class="app-row-meta">' + esc(timeAgo(a.created_at)) + '</span>' : '') +
+      ' <span class="badge badge-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' +
+      '<span class="app-row-chev" aria-hidden="true">›</span>';
+    head.addEventListener('click', () => openApplication(a, 'mine'));
+    row.appendChild(head);
     list.appendChild(row);
   });
 }
 
 /** Applications received — in the Messages tab, in the same clear
-    APPLICATIONS section: applicant city, ID badge, average rating, bio,
-    application message, Accept/Reject, Message, View full profile, and
-    a 1–5 star rating form once the application is accepted. */
+    APPLICATIONS section. Compact rows, like the seeker's: each row
+    shows just the applicant, the job and a status pill (PENDING amber
+    / ACCEPTED green / DENIED red). Tapping a row opens it like a
+    chat — applicant city, ID badge, rating, bio, what they wrote,
+    Accept / Reject, Message, View full profile and the rating form
+    all live inside that view, so the list stays one short line. */
 function renderEmployerApplications() {
   const wrap = $('#appsReceivedWrap');
   const list = $('#appsReceivedList');
@@ -3155,31 +3160,145 @@ function renderEmployerApplications() {
   if (!received.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('appsEmpty')) + '</strong></p><p>' + esc(t('appsEmptySub')) + '</p></div>'; return; }
   list.innerHTML = '';
   received.forEach(a => {
+    const status = (a.status || 'pending').toLowerCase();
     const row = document.createElement('div');
-    row.className = 'app-row';
+    row.className = 'app-row app-compact';
+    const head = document.createElement('button');
+    head.type = 'button'; head.className = 'app-row-head'; head.setAttribute('aria-expanded', 'false');
+    head.innerHTML =
+      avatarHtml(a.seeker_name, a.seeker_avatar_url, 'avatar-sm') +
+      '<span class="app-row-title">' + esc(a.seeker_name || a.applicant_name || 'Applicant') + ' · ' + esc(a.job_title || '') + '</span>' +
+      (a.created_at ? '<span class="app-row-meta">' + esc(timeAgo(a.created_at)) + '</span>' : '') +
+      ' <span class="badge badge-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' +
+      '<span class="app-row-chev" aria-hidden="true">›</span>';
+    head.addEventListener('click', () => openApplication(a, 'received'));
+    row.appendChild(head);
+    list.appendChild(row);
+  });
+}
+
+/** An application opened like a chat (founder: "Application can be
+    like a chat… when you tap it like enters and shows what you wrote
+    in your application where you can edit and delete and do stuffs
+    inside"). The compact list stays one short line per application;
+    everything else lives in this view:
+    - seeker (own application): what you wrote as a chat bubble,
+      Edit (while pending), Withdraw/Delete, Message the employer.
+    - employer (received): applicant city, ID badge, rating, bio,
+      what they wrote, Accept / Reject, Message, View full profile,
+      and the 1–5 star rating form once accepted. */
+function openApplication(a, kind) {
+  const status = (a.status || 'pending').toLowerCase();
+  const isMine = kind === 'mine';
+  const otherName = isMine ? (a.employer_name || 'Employer') : (a.seeker_name || a.applicant_name || 'Applicant');
+  const otherAvatar = isMine ? null : a.seeker_avatar_url;
+  const otherId = isMine ? a.employer_id : a.seeker_id;
+  $('#conversationsView').classList.add('hidden');
+  $('#threadView').classList.add('hidden');
+  $('#appDetailView').classList.remove('hidden');
+  const avEl = $('#appDetailAvatar');
+  if (avEl) avEl.innerHTML = avatarHtml(otherName, otherAvatar, 'avatar-md');
+  $('#appDetailTitle').textContent = (a.job_title || '').toUpperCase();
+  const subEl = $('#appDetailSub');
+  if (subEl) subEl.textContent = (isMine ? otherName : (a.seeker_city || '')) + (a.created_at ? ' · ' + timeAgo(a.created_at) : '');
+  const statusEl = $('#appDetailStatus');
+  if (statusEl) statusEl.innerHTML = '<span class="badge badge-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>';
+  const body = $('#appDetailBody');
+  body.innerHTML = '';
+  // What was written — shown as a chat bubble, like a message.
+  const label = document.createElement('p');
+  label.className = 'app-detail-label';
+  label.textContent = t('appYourMessage');
+  body.appendChild(label);
+  const thread = document.createElement('div');
+  thread.className = 'thread';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble mine';
+  bubble.innerHTML = '<p>' + esc(a.message || '') + '</p>' +
+    (a.created_at ? '<p class="bubble-time">' + esc(timeAgo(a.created_at)) + '</p>' : '');
+  thread.appendChild(bubble);
+  body.appendChild(thread);
+  // Seeker: the status note under their own message.
+  if (isMine) {
+    const note = document.createElement('p');
+    note.className = 'dim';
+    note.textContent = t('applied') + (status === 'accepted' ? t('acceptedNote') : status === 'rejected' ? t('rejectedNote') : t('waitingNote'));
+    body.appendChild(note);
+  }
+  // Employer: applicant city, ID badge, rating and bio.
+  if (!isMine) {
     const avg = a.seeker_rating_avg != null ? Number(a.seeker_rating_avg) : null;
-    row.innerHTML =
-      '<div class="poster-row">' + avatarHtml(a.seeker_name, a.seeker_avatar_url, 'avatar-md') +
-      '<div><strong>' + esc(a.seeker_name || a.applicant_name || 'Applicant') + '</strong>' +
-      ' <span class="badge badge-' + esc((a.status || 'pending').toLowerCase()) + '">' + esc(statusLabel(a.status || 'pending')) + '</span>' +
-      '<p class="dim">' + esc(a.job_title || '') + ' · ' + esc(a.seeker_city || '') +
+    const info = document.createElement('p');
+    info.className = 'dim';
+    info.innerHTML = esc(a.seeker_city || '') +
       (a.seeker_has_id_card ? ' · <span class="id-badge">' + esc(t('verifiedId')) + '</span>' : '') +
-      (avg ? ' · <span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5' : '') + '</p>' +
-      (a.seeker_bio ? '<p>' + esc(a.seeker_bio) + '</p>' : '') +
-      '<p>' + esc(a.message || '') + '</p></div></div>' +
-      '<div class="row-actions"></div>';
-    const actions = row.querySelector('.row-actions');
-    const mkBtn = (label, cls, fn) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label;
-      b.addEventListener('click', fn);
-      actions.appendChild(b);
-    };
-    if (a.status === 'pending') {
+      (avg ? ' · <span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5' : '');
+    body.appendChild(info);
+    if (a.seeker_bio) {
+      const bio = document.createElement('p');
+      bio.textContent = a.seeker_bio;
+      body.appendChild(bio);
+    }
+  }
+  const actions = document.createElement('div');
+  actions.className = 'row-actions';
+  body.appendChild(actions);
+  const mkBtn = (labelText, cls, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn ' + cls; b.textContent = labelText;
+    b.addEventListener('click', fn);
+    actions.appendChild(b);
+    return b;
+  };
+  if (isMine) {
+    // Edit what you wrote — only while the employer has not decided.
+    if (status === 'pending') {
+      mkBtn(t('editBtn'), 'btn-outline', () => {
+        const form = document.createElement('form');
+        form.className = 'form app-edit-form';
+        form.innerHTML =
+          '<label><textarea name="message" rows="3">' + esc(a.message || '') + '</textarea></label>' +
+          '<p class="dim">' + esc(t('appEditNote')) + '</p>' +
+          '<div class="row-actions"><button class="btn btn-primary" type="submit">' + esc(t('saveChanges')) + '</button>' +
+          '<button class="btn btn-outline" type="button" data-cancel>' + esc(t('cancel')) + '</button></div>' +
+          '<p class="form-msg"></p>';
+        form.querySelector('[data-cancel]').addEventListener('click', () => { form.remove(); });
+        form.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const msgEl = form.querySelector('.form-msg');
+          try {
+            const updated = await api('/api/applications/' + encodeURIComponent(a.id), { method: 'PATCH', body: { message: formValue(form, 'message') } });
+            a.message = updated.message;
+            toast(t('appEdited'));
+            await loadApplications();
+            openApplication(a, 'mine');
+          } catch (e) {
+            msgEl.textContent = t('appEditFail') + e.message;
+            msgEl.className = 'form-msg error';
+          }
+        });
+        body.appendChild(form);
+        form.querySelector('textarea').focus();
+      });
+    }
+    // Withdraw / delete your own application, from inside the chat.
+    mkBtn(t('withdraw'), 'btn-danger', async () => {
+      if (!window.confirm(t('withdrawConfirm'))) return;
+      try {
+        await api('/api/applications/' + encodeURIComponent(a.id), { method: 'DELETE' });
+        toast(t('withdrawn'));
+        closeAppDetail();
+        await loadApplications();
+      } catch (e) { toast(t('withdrawFail') + e.message); }
+    });
+    mkBtn(t('sendMessage'), 'btn-primary', () => openThread(otherId, otherName, otherAvatar));
+  } else {
+    if (status === 'pending') {
       mkBtn(t('acceptBtn'), 'btn-primary', async () => {
         try {
           await api('/api/applications/' + encodeURIComponent(a.id) + '/status', { method: 'PATCH', body: { status: 'accepted' } });
           toast(t('appAccepted'));
+          closeAppDetail();
           await loadApplications();
         } catch (e) { toast(t('appUpdateFail') + e.message); }
       });
@@ -3187,14 +3306,15 @@ function renderEmployerApplications() {
         try {
           await api('/api/applications/' + encodeURIComponent(a.id) + '/status', { method: 'PATCH', body: { status: 'rejected' } });
           toast(t('appRejected'));
+          closeAppDetail();
           await loadApplications();
         } catch (e) { toast(t('appUpdateFail') + e.message); }
       });
     }
-    mkBtn(t('sendMessage'), 'btn-outline', () => openThread(a.seeker_id, a.seeker_name, a.seeker_avatar_url));
-    mkBtn(t('viewProfile'), 'btn-outline', () => openUserProfile(a.seeker_id));
+    mkBtn(t('sendMessage'), 'btn-outline', () => openThread(otherId, otherName, otherAvatar));
+    mkBtn(t('viewProfile'), 'btn-outline', () => openUserProfile(otherId));
     // Rating form once accepted — the employer rates the worker.
-    if (a.status === 'accepted') {
+    if (status === 'accepted') {
       const form = document.createElement('form');
       form.className = 'form rate-inline';
       form.innerHTML =
@@ -3217,10 +3337,18 @@ function renderEmployerApplications() {
           msgEl.className = 'form-msg error';
         }
       });
-      row.appendChild(form);
+      body.appendChild(form);
     }
-    list.appendChild(row);
-  });
+  }
+  const msg = document.createElement('p');
+  msg.className = 'form-msg';
+  body.appendChild(msg);
+}
+
+/** Back from an application chat to the Messages list. */
+function closeAppDetail() {
+  $('#appDetailView').classList.add('hidden');
+  $('#conversationsView').classList.remove('hidden');
 }
 
 /* ---------- profile tab ---------- */
@@ -3719,6 +3847,7 @@ function showConversationsList() {
   stopThreadPolling(); // leaving the thread stops its live refresh
   $('#conversationsView').classList.remove('hidden');
   $('#threadView').classList.add('hidden');
+  $('#appDetailView').classList.add('hidden'); // leaving an application chat too
   // Back to a normal thread: restore the voice-note button and the
   // "Write a message…" prompt (the AI thread hides/changes both).
   const voiceBtn = $('#voiceBtn');
@@ -3732,6 +3861,7 @@ async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified
   const isAi = partnerId === AI_PARTNER_ID;
   state.threadPartner = { id: partnerId, name: partnerName || 'Someone', avatar_url: partnerAvatar || null, verified: !!partnerVerified };
   $('#conversationsView').classList.add('hidden');
+  $('#appDetailView').classList.add('hidden'); // coming from an application chat: close it
   $('#threadView').classList.remove('hidden');
   // Thread header: the partner's photo, name and verification — the
   // same social header as a profile, not a bare name line. The AI
@@ -4519,6 +4649,8 @@ function init() {
 
   // Messages thread: back to the conversation list, and reply composer.
   $('#threadBackBtn').addEventListener('click', () => loadConversations());
+  const appDetailBackBtn = $('#appDetailBackBtn');
+  if (appDetailBackBtn) appDetailBackBtn.addEventListener('click', () => closeAppDetail());
   $('#threadForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const msg = $('#threadMsg');

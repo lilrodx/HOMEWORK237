@@ -391,9 +391,34 @@ html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
 .msg .msg-actions { margin-top: 0.4rem; }
 .app-row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 1rem; margin-bottom: 0.6rem; }
 .app-row .row-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
-/* APPLICATIONS section in the Messages tab — clear, one place. */
-#appsSection { margin-top: 0.75rem; }
-#appsSection h4 { margin: 0.9rem 0 0.4rem; font-size: 0.85rem; letter-spacing: 0.05em; }
+/* APPLICATIONS section in the Messages tab — clear, one place. Compact
+   rows (founder: "the application box is too big"): each row is one
+   short line — title, date, status pill — and taps open to show the
+   details (message, withdraw / accept / reject / rate). */
+#appsSection { margin-top: 0.5rem; }
+#appsSection h3 { margin-bottom: 0.4rem; }
+#appsSection h4 { margin: 0.6rem 0 0.3rem; font-size: 0.8rem; letter-spacing: 0.05em; }
+.app-row.app-compact { padding: 0.45rem 0.7rem; margin-bottom: 0.4rem; }
+.app-row-head { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0; margin: 0; background: none; border: 0; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.app-row-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.app-row-meta { flex: 0 0 auto; font-size: 0.75rem; color: var(--dim); white-space: nowrap; }
+.app-row-chev { flex: 0 0 auto; font-size: 1.1rem; color: var(--dim); transition: transform 0.15s; }
+.app-row.open .app-row-chev { transform: rotate(90deg); }
+/* Application chat — tapping a compact application row opens it like
+   a chat: the message you wrote as a bubble, edit / delete / message
+   inside, so the Applications list stays one short line per row. */
+.app-detail-head { display: flex; align-items: center; gap: 0.6rem; margin: 0.4rem 0 0.75rem; }
+.app-detail-head h3 { margin: 0; flex: 1 1 auto; min-width: 0; }
+.app-detail-head .thread-head-text { flex: 1 1 auto; min-width: 0; }
+.app-detail-label { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; color: var(--dim); margin: 0 0 0.4rem; }
+#appDetailBody .thread { margin-bottom: 0.6rem; }
+#appDetailBody .row-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem; }
+.app-edit-form textarea { width: 100%; min-height: 72px; font: inherit; padding: 0.6rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }
+/* Status pills on application rows: PENDING amber, ACCEPTED green,
+   DENIED red — so the answer is visible at a glance. */
+.badge-pending { background: #fff3cd; color: #7a5b00; border: 1px solid var(--yellow); }
+.badge-accepted { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+.badge-rejected { background: #fdecea; color: var(--red); border: 1px solid var(--red); }
 
 /* ---------- detail / post form ---------- */
 .detail { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-top: 0.75rem; }
@@ -435,6 +460,7 @@ table.admin th { background: var(--surface-alt); text-transform: uppercase; font
 html[data-theme="dark"] .avatar { color: #0d1512; }
 .avatar-lg { width: 64px; height: 64px; font-size: 1.6rem; }
 .avatar-md { width: 44px; height: 44px; }
+.avatar-sm { width: 28px; height: 28px; font-size: 0.8rem; }
 .profile-head { display: flex; gap: 1rem; align-items: flex-start; }
 .profile-head h3 { margin: 0 0 0.25rem; }
 .profile-head p { margin: 0.25rem 0; }

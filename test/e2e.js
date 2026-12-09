@@ -376,11 +376,22 @@ async function main() {
     const applyDup = await req('POST', `/api/jobs/${jobId}/apply`, { token: seekToken, body: { message: 'Again' } });
     check('duplicate application is rejected (409)', applyDup.status === 409);
 
+    // Edit what you wrote — the application chat lets the seeker change
+    // their message while the employer has not decided yet.
+    const editApp = await req('PATCH', `/api/applications/${appId}`, { token: seekToken, body: { message: 'I can start tomorrow, and I have my own tools.' } });
+    check('seeker edits their own pending application message', editApp.status === 200 && editApp.json.message === 'I can start tomorrow, and I have my own tools.');
+    const editAppOther = await req('PATCH', `/api/applications/${appId}`, { token: empToken, body: { message: 'Hacked' } });
+    check('employer cannot edit the seeker application (403)', editAppOther.status === 403);
+    const editAppEmpty = await req('PATCH', `/api/applications/${appId}`, { token: seekToken, body: { message: '   ' } });
+    check('empty application message is rejected (400)', editAppEmpty.status === 400);
+
     const rateEarly = await req('POST', '/api/ratings', { token: seekToken, body: { applicationId: appId, stars: 5, comment: 'Too early' } });
     check('cannot rate before acceptance (400)', rateEarly.status === 400);
 
     const accept = await req('PATCH', `/api/applications/${appId}/status`, { token: empToken, body: { status: 'accepted' } });
     check('employer accepts the application', accept.json.status === 'accepted');
+    const editAfterDecision = await req('PATCH', `/api/applications/${appId}`, { token: seekToken, body: { message: 'Too late to change' } });
+    check('application message cannot be edited after the employer decided (400)', editAfterDecision.status === 400);
     const rate = await req('POST', '/api/ratings', { token: seekToken, body: { applicationId: appId, stars: 5, comment: 'Paid on time, fair boss.' } });
     check('seeker rates the employer after acceptance', rate.status === 201);
     const profile = await req('GET', `/api/profile/${empId}`);
@@ -713,7 +724,27 @@ async function main() {
     check('Post cards are compact: 140px photo, tight body, small type, 14px radius, 0.6rem feed gap', stylesCssCompact.text.includes('.listing-card img { width: 100%; height: 140px;') && stylesCssCompact.text.includes('.listing-body { padding: 0.6rem 0.75rem 0.7rem; }') && stylesCssCompact.text.includes('.listing-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;') && stylesCssCompact.text.includes('.feed { display: grid; gap: 0.6rem; }'));
     check('Reel is gone entirely: no reel tab, reel feed, reel cards or reel mode in page, app.js or CSS', !page.text.includes('reelFeed') && !page.text.includes('feedModeReel') && !page.text.includes('REEL') && !appJsAsk.text.includes('renderReel') && !appJsAsk.text.includes('reelCard') && !appJsAsk.text.includes('setFeedMode') && !appJsAsk.text.includes('feedMode') && !stylesCssCompact.text.includes('.reel-feed') && !stylesCssCompact.text.includes('.reel-card'));
     check('Applications live in the Messages tab, not on the homepages: clear APPLICATIONS section with sent + received lists, withdraw/accept/reject/message still wired', page.text.includes('appsSection') && page.text.includes('appsMineList') && page.text.includes('appsReceivedList') && page.text.includes('data-i18n="appsTitle"') && !page.text.includes('seekerAppsHome') && !page.text.includes('employerApps') && appJsAsk.text.includes('renderSeekerApplications') && appJsAsk.text.includes('renderEmployerApplications') && appJsAsk.text.includes("t('withdraw')") && appJsAsk.text.includes("t('acceptBtn')") && appJsAsk.text.includes("t('rejectBtn')"));
-    check('cache-buster is v=20261208n so phones pick up this build', page.text.includes('v=20261208n'));
+    check('cache-buster is v=20261208o so phones pick up this build', page.text.includes('v=20261208o'));
+    // MESSAGES — SINGLE HEADING + COMPACT APPLICATIONS (2026-12-09,
+    // founder: "Messages should not appear twice… the application box
+    // is too big… only shows what you applied for and the status of
+    // approval"). The dashboard header (#dashTitle) already says
+    // MESSAGES, so the second in-panel <h3> is gone (same fix on the
+    // Menu tab, which had the same double heading); the Applications
+    // lead line is gone too. Application rows are one compact line —
+    // title, date, status pill (PENDING amber / ACCEPTED green /
+    // DENIED red) — and tap to expand for the details (message,
+    // withdraw / accept / reject / rate).
+    check('Messages tab has one heading only and compact application rows with status pills', !page.text.includes('<h3 data-i18n="dashMessages">') && !page.text.includes('<h3 data-i18n="menuSettings">') && !page.text.includes('data-i18n="appsLead"') && page.text.includes('id="appsSection"') && page.text.includes('id="conversationsList"') && appJsAsk.text.includes('app-row-head') && stylesCssCompact.text.includes('.app-row-head') && stylesCssCompact.text.includes('.badge-pending') && stylesCssCompact.text.includes('.badge-accepted') && stylesCssCompact.text.includes('.badge-rejected') && stylesCssCompact.text.includes('.app-row.app-compact'));
+    // APPLICATION AS A CHAT (2026-12-09 follow-up, founder: "Application
+    // can be like a chat… when you tap it like enters and shows what
+    // you wrote in your application where you can edit and delete and
+    // do stuffs inside"). Tapping a compact row opens #appDetailView:
+    // what was written as a chat bubble, Edit (PATCH /api/applications/:id,
+    // seeker, pending only) + Withdraw/Delete + Message inside; employer
+    // gets Accept / Reject / Message / View profile / rating inside.
+    // The list itself stays one short line per application.
+    check('Application opens like a chat: detail view, edit endpoint, withdraw/message inside', page.text.includes('id="appDetailView"') && page.text.includes('id="appDetailBackBtn"') && page.text.includes('data-i18n="backToApps"') && appJsAsk.text.includes('function openApplication(') && appJsAsk.text.includes('function closeAppDetail(') && appJsAsk.text.includes("openApplication(a, 'mine')") && appJsAsk.text.includes("openApplication(a, 'received')") && appJsAsk.text.includes("'/api/applications/' + encodeURIComponent(a.id), { method: 'PATCH'") && appJsAsk.text.includes("t('appYourMessage')") && stylesCssCompact.text.includes('.app-detail-head') && stylesCssCompact.text.includes('.app-edit-form'));
     // FILTER CONTROLS PRESENTABLE (2026-12-09, same pass — founder:
     // "this too"): NEAR ME / SAVE SEARCH / MAP VIEW were big chunky
     // blocks and the category pills were big and crowded. They are
