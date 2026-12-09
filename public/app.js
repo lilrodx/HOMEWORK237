@@ -187,8 +187,6 @@ const state = {
   notifPollStarted: false,
   savedSearches: [],  // saved searches / alerts
   mapMode: false,     // map view = listings grouped by place
-  feedMode: 'list',   // 'list' (cards) or 'reel' (full-screen swipe, one by one)
-  reelCount: 0,       // reel cards already rendered for the current filter
   msgFilter: 'all',   // messages filter: 'all' | 'unread'
   profileSegment: 'posts', // profile section shown below the header: posts | reviews | saved
   likes: new Set(),   // "job:12" / "house:7" ids the user liked
@@ -566,7 +564,7 @@ Object.assign(I18N.en, {
   nearMe: '📍 NEAR ME', nearMeOn: '📍 NEAR ME ✓', locating: '📍 LOCATING…',
   saveSearch: '☆ SAVE SEARCH', mapView: '🗺 MAP VIEW', closeMap: '✕ CLOSE MAP',
   savedSearches: 'MY SAVED SEARCHES',
-  askTitle: 'ASK HOMEWORK AI', askTag: 'AI ADVISOR — JOBS & HOUSES',
+  askTitle: 'ASK HOMEWORK AI',
   askLead: 'Ask HomeWork AI in English, French or Pidgin — by text or voice. It is an AI advisor in the app: it advises from the real jobs and houses on HomeWork237 and general guidance about jobs, houses and places — and it never invents prices or listings.',
   askChip1: 'Find me a plumber job in Douala',
   askChip2: 'Is 50,000 FCFA fair?',
@@ -584,7 +582,7 @@ Object.assign(I18N.en, {
   askNoMatch: 'NO MATCHING LISTINGS',
   askNoMatchSub: 'Try a wider search — for example just "plumber" or just "Douala".',
   askFail: 'Ask HomeWork AI could not answer right now: ',
-  feedJobs: 'JOBS', feedHouses: 'HOUSES', feedList: '▦ LIST', feedReel: '▶ REEL',
+  feedJobs: 'JOBS', feedHouses: 'HOUSES', 
   browseAllJobs: 'BROWSE ALL JOBS', browseAllJobsSub: 'Every job on HomeWork237 — including other people\'s posts.',
   browseAllHouses: 'BROWSE ALL HOUSES', browseAllHousesSub: 'Every house on HomeWork237 — including other people\'s listings.',
   feedLoading: 'Loading listings…', feedLoadingMore: 'Loading more listings…', loadMore: 'LOAD MORE',
@@ -613,6 +611,7 @@ Object.assign(I18N.en, {
   myHousesEmpty: 'You have not listed a house yet. Tap “List a new house” above.',
   myJobsCount: '{n} job(s) posted.', myHousesCount: '{n} house(s) listed.',
   appsReceived: 'APPLICATIONS RECEIVED', appsEmpty: 'NO APPLICATIONS RECEIVED YET',
+  appsTitle: 'APPLICATIONS', appsLead: 'Your applications — the ones you sent and the ones you received — all in one place.', appsReceivedTitle: 'APPLICATIONS RECEIVED',
   appsEmptySub: 'When a seeker applies to one of your jobs, their application shows here.',
   takenNote: 'A Taken house disappears from the public feed and comes back when you set it to Available again.',
   editPost: 'EDIT POST', deletePost: 'DELETE POST',
@@ -627,10 +626,6 @@ Object.assign(I18N.en, {
   kmAway: ' · ~{km} km away', inYourCity: ' · in your city',
   rooms: '{n} room(s)',
   saveBtn: '☆ SAVE', savedBtn: '★ SAVED',
-  reelBy: 'By {name}', reelNeeds: 'Needs: {req}',
-  reelIdReq: '🪪 ID card required', reelIdReqClean: '🪪 ID card · clean record required',
-  reelApply: 'APPLY', reelMessage: 'MESSAGE', reelSeeDetails: 'SEE DETAILS',
-  reelSave: 'Save', reelShare: 'Share', newBadge: 'NEW',
   likeFail: 'Could not like: ', saveFail: 'Could not save: ',
   savedToast: 'Saved! Find it under Profile → Saved listings.',
   unsavedToast: 'Removed from saved.',
@@ -981,7 +976,7 @@ Object.assign(I18N.fr, {
   nearMe: '📍 PRÈS DE MOI', nearMeOn: '📍 PRÈS DE MOI ✓', locating: '📍 LOCALISATION…',
   saveSearch: '☆ ENREGISTRER', mapView: '🗺 VUE CARTE', closeMap: '✕ FERMER LA CARTE',
   savedSearches: 'MES RECHERCHES ENREGISTRÉES',
-  askTitle: 'DEMANDER À HOMEWORK AI', askTag: 'CONSEILLER IA — EMPLOIS ET LOGEMENTS',
+  askTitle: 'DEMANDER À HOMEWORK AI',
   askLead: 'Demandez à HomeWork AI en anglais, en français ou en pidgin — par texte ou par voix. C’est un conseiller IA dans l’application : il conseille à partir des vrais emplois et logements sur HomeWork237 et de conseils généraux sur les emplois, les logements et les lieux — et il n’invente jamais de prix ni d’annonces.',
   askChip1: 'Trouve-moi un emploi de plombier à Douala',
   askChip2: '50 000 FCFA, c’est juste ?',
@@ -999,7 +994,7 @@ Object.assign(I18N.fr, {
   askNoMatch: 'AUCUNE ANNONCE CORRESPONDANTE',
   askNoMatchSub: 'Essayez une recherche plus large — par exemple juste « plombier » ou juste « Douala ».',
   askFail: 'Ask HomeWork AI n’a pas pu répondre pour l’instant : ',
-  feedJobs: 'EMPLOIS', feedHouses: 'LOGEMENTS', feedList: '▦ LISTE', feedReel: '▶ REEL',
+  feedJobs: 'EMPLOIS', feedHouses: 'LOGEMENTS', 
   browseAllJobs: 'VOIR TOUS LES EMPLOIS', browseAllJobsSub: 'Tous les emplois sur HomeWork237 — y compris ceux des autres.',
   browseAllHouses: 'VOIR TOUS LES LOGEMENTS', browseAllHousesSub: 'Tous les logements sur HomeWork237 — y compris ceux des autres.',
   feedLoading: 'Chargement des annonces…', feedLoadingMore: 'Chargement d’autres annonces…', loadMore: 'CHARGER PLUS',
@@ -1027,6 +1022,7 @@ Object.assign(I18N.fr, {
   myHousesEmpty: 'Vous n’avez pas encore proposé de logement. Touchez « Proposer un nouveau logement » ci-dessus.',
   myJobsCount: '{n} emploi(s) publié(s).', myHousesCount: '{n} logement(s) proposé(s).',
   appsReceived: 'CANDIDATURES REÇUES', appsEmpty: 'AUCUNE CANDIDATURE REÇUE POUR L’INSTANT',
+  appsTitle: 'CANDIDATURES', appsLead: 'Vos candidatures — celles que vous avez envoyées et celles que vous avez reçues — toutes au même endroit.', appsReceivedTitle: 'CANDIDATURES REÇUES',
   appsEmptySub: 'Quand un chercheur postule à l’un de vos emplois, sa candidature apparaît ici.',
   takenNote: 'Un logement Pris disparaît du fil public et revient quand vous le remettez à Disponible.',
   editPost: 'MODIFIER L’ANNONCE', deletePost: 'SUPPRIMER L’ANNONCE',
@@ -1040,10 +1036,6 @@ Object.assign(I18N.fr, {
   kmAway: ' · à environ {km} km', inYourCity: ' · dans votre ville',
   rooms: '{n} pièce(s)',
   saveBtn: '☆ ENREGISTRER', savedBtn: '★ ENREGISTRÉ',
-  reelBy: 'Par {name}', reelNeeds: 'Requis : {req}',
-  reelIdReq: '🪪 Carte d’identité requise', reelIdReqClean: '🪪 Carte d’identité · casier vierge requis',
-  reelApply: 'POSTULER', reelMessage: 'MESSAGE', reelSeeDetails: 'VOIR LES DÉTAILS',
-  reelSave: 'Enregistrer', reelShare: 'Partager', newBadge: 'NOUVEAU',
   likeFail: 'Impossible d’aimer : ', saveFail: 'Impossible d’enregistrer : ',
   savedToast: 'Enregistré ! Retrouvez-le sous Profil → Annonces enregistrées.',
   unsavedToast: 'Retiré des enregistrés.',
@@ -1414,7 +1406,7 @@ Object.assign(I18N.pidgin, {
   nearMe: '📍 NEAR ME', nearMeOn: '📍 NEAR ME ✓', locating: '📍 E DEY FIND…',
   saveSearch: '☆ SAVE DIS SEARCH', mapView: '🗺 MAP VIEW', closeMap: '✕ CLOSE MAP',
   savedSearches: 'MA SAVED SEARCH DEM',
-  askTitle: 'ASK HOMEWORK AI', askTag: 'AI ADVISOR — WOK & HAUS',
+  askTitle: 'ASK HOMEWORK AI',
   askLead: 'Ask HomeWork AI for English, French or Pidgin — by text or voice. Na AI advisor inside di app: e dey advise from di real wok and haus dem for HomeWork237 and general advice about wok, haus and place — and e no dey invent price or listing.',
   askChip1: 'Find plomba wok for me for Douala',
   askChip2: '50,000 FCFA fair?',
@@ -1432,7 +1424,7 @@ Object.assign(I18N.pidgin, {
   askNoMatch: 'NO LISTING MATCH',
   askNoMatchSub: 'Try wider search — for example just "plumber" or just "Douala".',
   askFail: 'Ask HomeWork AI no fit answer right now: ',
-  feedJobs: 'WOK DEM', feedHouses: 'HAUS DEM', feedList: '▦ LIST', feedReel: '▶ REEL',
+  feedJobs: 'WOK DEM', feedHouses: 'HAUS DEM', 
   browseAllJobs: 'SEE ALL WOK DEM', browseAllJobsSub: 'Every wok for HomeWork237 — including wok wey other people post.',
   browseAllHouses: 'SEE ALL HAUS DEM', browseAllHousesSub: 'Every haus for HomeWork237 — including haus wey other people list.',
   feedLoading: 'E dey load listing dem…', feedLoadingMore: 'E dey load more listing dem…', loadMore: 'LOAD MORE',
@@ -1460,6 +1452,7 @@ Object.assign(I18N.pidgin, {
   myHousesEmpty: 'You never list haus yet. Tap “List new haus” above.',
   myJobsCount: '{n} wok post.', myHousesCount: '{n} haus list.',
   appsReceived: 'APPLICATION DEM WEY DON COME', appsEmpty: 'NO APPLICATION DON COME YET',
+  appsTitle: 'APPLICATION DEM', appsLead: 'Your application dem — di one dem you send and di one dem wey don come — all for one place.', appsReceivedTitle: 'APPLICATION DEM WEY DON COME',
   appsEmptySub: 'Wen seeker apply for one of your wok, e application go show here.',
   takenNote: 'Haus wey dem don Take go disappear for public feed and e go come back wen you set am to Available again.',
   editPost: 'EDIT POST', deletePost: 'DELETE POST',
@@ -1473,10 +1466,6 @@ Object.assign(I18N.pidgin, {
   kmAway: ' · ~{km} km far', inYourCity: ' · for your town',
   rooms: '{n} room(s)',
   saveBtn: '☆ SAVE', savedBtn: '★ SAVED',
-  reelBy: 'Na {name} post am', reelNeeds: 'E need: {req}',
-  reelIdReq: '🪪 ID card need', reelIdReqClean: '🪪 ID card · clean record need',
-  reelApply: 'APPLY', reelMessage: 'MESSAGE', reelSeeDetails: 'SEE DETAIL DEM',
-  reelSave: 'Save', reelShare: 'Share', newBadge: 'NEW',
   likeFail: 'E no fit like: ', saveFail: 'E no fit save: ',
   savedToast: 'E don save! You go find am for Profile → Saved listing dem.',
   unsavedToast: 'E don comot for saved.',
@@ -1703,7 +1692,7 @@ Object.assign(I18N.pidgin, {
 
 const VIEWS = ['landing', 'auth', 'role', 'app', 'detail', 'userprofile', 'post', 'admin'];
 /* ---------- stay where you are after a refresh ---------- */
-// The dashboard view/tab, feed filter/mode and the Find Work / Find a
+// The dashboard view/tab, feed filter and the Find Work / Find a
 // Home choice are saved in localStorage ('hw237_ui') on every navigation,
 // so a refresh returns the user to exactly where they were — never back
 // on the Find Work / Find a Home chooser, and never back on the landing
@@ -1717,7 +1706,6 @@ function saveUiState() {
       view: state.currentView || 'landing',
       tab: state.currentTab || 'home',
       feedFilter: state.feedFilter,
-      feedMode: state.feedMode,
       roleChoice: state.roleChoice,
     }));
   } catch (_) { /* private mode — the page still works, it just won't remember */ }
@@ -1765,7 +1753,7 @@ function showTab(tab) {
   // would wipe the partner (showConversationsList nulls it) and the
   // thread composer could never send again ("Pick a conversation
   // first"), which is exactly how a chat got stuck after one message.
-  if (tab === 'messages' && !state.threadPartner) loadConversations();
+  if (tab === 'messages' && !state.threadPartner) { loadConversations(); loadApplications(); }
   if (tab === 'menu') { loadNotifications(); loadNotifSettings(); fillMenuProfile(); loadTwoFaStatus(); }
 }
 
@@ -2072,7 +2060,6 @@ async function loadFeed() {
   state.feedPage = 0;
   state.jobs = [];
   state.houses = [];
-  state.reelCount = 0;
   state.feedTotals = { job: 0, house: 0 };
   // Tab switch must replace the list AT ONCE: clear the old tab's cards
   // from the page right now, instead of leaving them visible for the
@@ -2125,7 +2112,7 @@ async function loadFeatured() {
   }
 }
 
-/** Like / unlike a job or house. Quick ❤️ on the card and in the reel. */
+/** Like / unlike a job or house. Quick ❤️ on the card. */
 async function toggleLike(type, id, btn) {
   try {
     const data = await api('/api/likes/toggle', { method: 'POST', body: { type, id } });
@@ -2373,7 +2360,6 @@ function renderFeed() {
     $('#feedStatus').textContent = t('feedShowingAll', { n: list.length, type, s: list.length === 1 ? '' : 's' }) + (state.feedError ? ' ' + t('feedLoadFail') + state.feedError : '');
     $('#loadMoreBtn').classList.add('hidden');
   }
-  renderReel();
   renderRoleFeed();
 }
 
@@ -2409,112 +2395,16 @@ function renderRoleFeed() {
   conf.list.forEach(item => conf.el.appendChild(listingCard(item, conf.type)));
 }
 
-/** Reel mode (TikTok-style, but HomeWork237's own look): full-screen
-    vertical cards, one listing at a time, photo first, swipe/scroll to
-    the next. Same listings as the list — the purpose stays on the card:
-    pay/rent, place, requirements, and quick Like / Save / Apply. */
-function setFeedMode(mode) {
-  state.feedMode = mode;
-  $('#feedModeList').classList.toggle('active', mode === 'list');
-  $('#feedModeReel').classList.toggle('active', mode === 'reel');
-  state.reelCount = 0;
-  renderFeed();
-  saveUiState();
-}
-
-function reelCard(item, type) {
-  const isJob = type === 'job';
-  const id = item.id;
-  const title = item.title || t('noTitle');
-  const price = isJob ? fcfa(item.pay_amount) : fcfa(item.price_amount);
-  const period = isJob ? (item.pay_period || '') : (item.price_period || '');
-  const location = [item.location, item.city].filter(Boolean).join(', ');
-  const photo = item.photo_url || '';
-  const saved = state.saved.has(type + ':' + id);
-  const liked = item.liked || state.likes.has(type + ':' + id);
-  const poster = isJob ? (item.employer_name || '') : (item.landlord_name || '');
-
-  const card = document.createElement('article');
-  card.className = 'reel-card';
-  card.innerHTML =
-    (photo
-      ? '<img class="reel-photo" src="' + esc(photo) + '" alt="" loading="lazy">'
-      : '<div class="reel-photo-placeholder"><span>' + (isJob ? '💼' : '🏠') + '</span><strong>' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</strong></div>') +
-    '<div class="reel-overlay">' +
-      '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? t('badgeJob') : t('badgeHouse')) + '</span> ' +
-      (item.poster_has_id_card ? '<span class="id-badge">' + esc(t('verifiedId')) + '</span>' : '') +
-      '<h3>' + esc(title) + '</h3>' +
-      '<p class="reel-price">' + esc(price) + (period ? ' / ' + esc(period) : '') + '</p>' +
-      '<p class="reel-meta">📍 ' + esc(location || 'Douala') + ' · ' + esc(timeAgo(item.created_at)) + '</p>' +
-      (poster ? '<p class="reel-meta">' + esc(t('reelBy', { name: poster })) + '</p>' : '') +
-      (item.requirements ? '<p class="reel-meta">' + esc(t('reelNeeds', { req: item.requirements })) + '</p>' : '') +
-      (item.id_required || item.clean_record ? '<p class="reel-meta">' + esc(t(item.clean_record ? 'reelIdReqClean' : 'reelIdReq')) + '</p>' : '') +
-      '<div class="reel-cta">' +
-        (isJob ? '<button type="button" class="btn btn-primary reel-apply">' + esc(t('reelApply')) + '</button>' : '<button type="button" class="btn btn-primary reel-apply">' + esc(t('reelMessage')) + '</button>') +
-        '<button type="button" class="btn btn-outline reel-open">' + esc(t('reelSeeDetails')) + '</button>' +
-      '</div>' +
-    '</div>' +
-    '<div class="reel-rail">' +
-      '<button type="button" class="reel-action reel-like' + (liked ? ' liked' : '') + '" aria-pressed="' + (liked ? 'true' : 'false') + '" aria-label="' + esc(t('likeAria')) + '">❤️<span class="like-count">' + esc(String(item.like_count || 0)) + '</span></button>' +
-      '<button type="button" class="reel-action reel-save" aria-label="' + esc(t('reelSave')) + '">' + (saved ? '★' : '☆') + '<span>' + esc(t('reelSave')) + '</span></button>' +
-      '<button type="button" class="reel-action reel-share" aria-label="' + esc(t('reelShare')) + '">↗️<span>' + esc(t('reelShare')) + '</span></button>' +
-    '</div>';
-  card.querySelector('.reel-like').addEventListener('click', (ev) => { ev.stopPropagation(); toggleLike(type, id, ev.currentTarget); });
-  card.querySelector('.reel-save').addEventListener('click', (ev) => { ev.stopPropagation(); toggleSave(type, id); renderReel(); });
-  card.querySelector('.reel-share').addEventListener('click', (ev) => {
-    ev.stopPropagation();
-    const text = title + ' — ' + price + ' — ' + location + '. See it on HomeWork237: ' + window.location.origin + '/';
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
-  });
-  card.querySelector('.reel-apply').addEventListener('click', (ev) => { ev.stopPropagation(); openDetail(type, item); });
-  card.querySelector('.reel-open').addEventListener('click', (ev) => { ev.stopPropagation(); openDetail(type, item); });
-  // Your own post in the Reel gets Edit / Delete on the card too —
-  // same buttons, same confirmation, no need to open the detail first.
-  if (isMineListing(item)) {
-    const cta = card.querySelector('.reel-cta');
-    const eb = document.createElement('button');
-    eb.type = 'button'; eb.className = 'btn btn-outline'; eb.textContent = t('editBtn');
-    eb.addEventListener('click', (ev) => { ev.stopPropagation(); openPostForm(type, item); });
-    const db = document.createElement('button');
-    db.type = 'button'; db.className = 'btn btn-danger'; db.textContent = t('deleteBtn');
-    db.addEventListener('click', (ev) => { ev.stopPropagation(); deleteListing(type, id); });
-    cta.appendChild(eb);
-    cta.appendChild(db);
-  }
-  return card;
-}
-
-function renderReel() {
-  const reel = $('#reelFeed');
-  const feed = $('#feed');
-  if (!reel || !feed) return;
-  const isReel = state.feedMode === 'reel';
-  reel.classList.toggle('hidden', !isReel);
-  feed.classList.toggle('hidden', isReel);
-  $('#loadMoreBtn').classList.toggle('hidden', isReel);
-  if (!isReel) return;
-  const type = state.feedFilter === 'house' ? 'house' : 'job';
-  const list = state.feedFilter === 'house' ? state.houses : state.jobs;
-  // A fresh load (new search, filter or mode) starts from an empty reel.
-  if (state.reelCount === 0) reel.innerHTML = '';
-  // Append only the cards that are not rendered yet (endless scroll keeps
-  // adding pages without losing the user's place).
-  for (let i = state.reelCount; i < list.length; i++) reel.appendChild(reelCard(list[i], type));
-  state.reelCount = list.length;
-  if (!list.length) {
-    reel.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('feedEmpty', { TYPE: type.toUpperCase() })) + '</strong></p><p>' + esc(t('feedEmptySub')) + '</p></div>';
-  }
-}
-
 /** Ask HomeWork AI advisor — a chat, not just one answer box. The conversation
     stays in this session (state.askHistory) so follow-ups work ("what about
     in Yaoundé?"). The server is a rules-based helper on live listings +
     general knowledge — labelled "Ask HomeWork AI" on the page, not an LLM. */
 function askBubble(role, text) {
-  // The AI chat lives in two places that share one conversation
-  // (state.askHistory): the compact Home box (#askChat) and the
-  // Ask HomeWork AI thread in Messages (#threadMessages).
-  const chat = isAiThread() ? $('#threadMessages') : $('#askChat');
+  // The AI chat lives in the Ask HomeWork AI thread in Messages
+  // (#threadMessages), one shared conversation (state.askHistory).
+  // There is no AI box on Home any more — the search bar's ASK AI
+  // button opens this thread.
+  const chat = $('#threadMessages');
   if (!chat) return null;
   const div = document.createElement('div');
   div.className = 'ask-bubble ask-' + role;
@@ -2546,9 +2436,9 @@ function renderAiThread() {
   state.aiRenderedCount = state.askHistory.length;
 }
 async function askHomeWork(prefilled) {
-  const inAiThread = isAiThread();
-  const input = inAiThread ? $('#threadInput') : $('#askInput');
-  const resEl = inAiThread ? null : $('#askResults');
+  // The only composer is the Messages AI thread's (#threadInput) —
+  // the Home box is gone, so there is no second input any more.
+  const input = $('#threadInput');
   const q = (prefilled || (input && input.value) || '').trim();
   if (!q) {
     askBubble('helper', t('askEmpty'));
@@ -2559,7 +2449,6 @@ async function askHomeWork(prefilled) {
   state.askHistory.push({ role: 'user', text: q });
   if (state.askHistory.length > 8) state.askHistory = state.askHistory.slice(-8);
   const thinking = askBubble('helper', t('askThinking'));
-  if (resEl) resEl.innerHTML = '';
   state.askInFlight = true; // a Messages poll must not re-render the thread and wipe the "Thinking…" bubble mid-ask
   try {
     const data = await api('/api/ask', { method: 'POST', body: { question: q, history: state.askHistory, lang: currentLang } });
@@ -2567,7 +2456,7 @@ async function askHomeWork(prefilled) {
     state.askHistory.push({ role: 'helper', text: data.answer || '' });
     const jobs = data.jobs || [];
     const houses = data.houses || [];
-    const resultsBox = inAiThread ? $('#threadMessages') : resEl;
+    const resultsBox = $('#threadMessages');
     if (resultsBox) {
       jobs.forEach((item) => resultsBox.appendChild(listingCard(item, 'job')));
       houses.forEach((item) => resultsBox.appendChild(listingCard(item, 'house')));
@@ -2585,30 +2474,6 @@ async function askHomeWork(prefilled) {
     if (thinking) thinking.textContent = t('askFail') + e.message + t('askTryAgain');
   }
 }
-/** Voice input for Ask HomeWork AI: browser speech recognition where it
-    exists; otherwise a plain message — never a silent failure. */
-function askByVoice() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    askBubble('helper', t('askNoVoice'));
-    return;
-  }
-  const rec = new SR();
-  // Voice recognition in the language the site is showing (Pidgin has no
-  // speech model of its own — West African English is the closest match).
-  rec.lang = currentLang === 'fr' ? 'fr-FR' : currentLang === 'pidgin' ? 'en-NG' : 'en-US';
-  rec.interimResults = false;
-  rec.maxAlternatives = 1;
-  askBubble('helper', t('askListening'));
-  rec.onresult = (ev) => {
-    const text = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
-    if (text) askHomeWork(text);
-    else askBubble('helper', t('askNoHear'));
-  };
-  rec.onerror = () => askBubble('helper', t('askVoiceFail'));
-  try { rec.start(); } catch (_) { askBubble('helper', t('askVoiceFail')); }
-}
-
 /** SEARCH TAB — Instagram-style Explore/Search, HomeWork237's own look:
     a prominent search bar at the top, recent searches and popular
     jobs/houses underneath, results as you type. It shares the Home
@@ -2766,13 +2631,12 @@ function renderHome() {
     // Tapping Home must never show a stale empty feed: if the feed has
     // never loaded successfully, load it now.
     if (!state.feedLoadedOnce && !state.feedLoading) loadFeed();
-    renderSeekerApplicationsHome();
+    // Applications live in the Messages tab now, not on Home.
   } else if (role === 'employer') {
     loadMyJobs();
     // Fresh application counts, so the progress strip on each of your
     // job cards ("N application(s) received") is never stale.
     loadApplications();
-    renderEmployerApplications();
     // Employers get the public jobs feed too (below their own posts) —
     // without it they could never see other people's listings.
     if (!state.feedLoadedOnce && !state.feedLoading) loadFeed();
@@ -3236,14 +3100,15 @@ async function loadApplications() {
   try {
     state.applications = itemsOf(await api('/api/applications')); // GET /api/applications
   } catch (e) { state.applications = []; }
-  renderSeekerApplicationsHome();
+  renderSeekerApplications();
   renderEmployerApplications();
 }
 
-/** Seeker's applications, on Home below the feed — like the prototype. */
-function renderSeekerApplicationsHome() {
-  const wrap = $('#seekerAppsHome');
-  const list = $('#seekerAppsHomeList');
+/** Seeker's applications — in the Messages tab, in a clear
+    APPLICATIONS section: sent applications with status + withdraw. */
+function renderSeekerApplications() {
+  const wrap = $('#appsMineWrap');
+  const list = $('#appsMineList');
   if (!wrap || !list) return;
   const isSeeker = state.user && state.user.role === 'seeker';
   wrap.classList.toggle('hidden', !isSeeker);
@@ -3275,15 +3140,17 @@ function renderSeekerApplicationsHome() {
   });
 }
 
-/** Applications received, on the employer Home — like the prototype:
-    applicant city, ID badge, average rating, bio, application message,
-    Accept/Reject, Message, View full profile, and a 1–5 star rating
-    form once the application is accepted. */
+/** Applications received — in the Messages tab, in the same clear
+    APPLICATIONS section: applicant city, ID badge, average rating, bio,
+    application message, Accept/Reject, Message, View full profile, and
+    a 1–5 star rating form once the application is accepted. */
 function renderEmployerApplications() {
-  const list = $('#employerAppsList');
-  if (!list) return;
+  const wrap = $('#appsReceivedWrap');
+  const list = $('#appsReceivedList');
+  if (!wrap || !list) return;
   const isEmployer = state.user && state.user.role === 'employer';
-  if (!isEmployer) { list.innerHTML = ''; return; }
+  wrap.classList.toggle('hidden', !isEmployer);
+  if (!isEmployer) return;
   const received = state.applications.filter(a => String(a.employer_id) === String(state.user.id));
   if (!received.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('appsEmpty')) + '</strong></p><p>' + esc(t('appsEmptySub')) + '</p></div>'; return; }
   list.innerHTML = '';
@@ -3324,7 +3191,7 @@ function renderEmployerApplications() {
         } catch (e) { toast(t('appUpdateFail') + e.message); }
       });
     }
-    mkBtn(t('reelMessage'), 'btn-outline', () => openThread(a.seeker_id, a.seeker_name, a.seeker_avatar_url));
+    mkBtn(t('sendMessage'), 'btn-outline', () => openThread(a.seeker_id, a.seeker_name, a.seeker_avatar_url));
     mkBtn(t('viewProfile'), 'btn-outline', () => openUserProfile(a.seeker_id));
     // Rating form once accepted — the employer rates the worker.
     if (a.status === 'accepted') {
@@ -3757,7 +3624,7 @@ function stopAllMsgPolling() { stopThreadPolling(); stopConvoPolling(); }
     bold name, truncated last message, time-ago on the right. */
 /** Ask HomeWork AI, pinned at the top of the Messages list: a chat
     with the AI adviser, alongside the real conversations. It is not a
-    user and never touches /api/messages — it shares the Home box's
+    user and never touches /api/messages — it shares the AI thread's
     conversation (state.askHistory) and the same /api/ask endpoint. */
 function aiConvoRow() {
   const lastHelper = [...state.askHistory].reverse().find(h => h.role === 'helper');
@@ -4532,16 +4399,6 @@ function init() {
       io.observe(sentinel);
     }
   }
-  // Feed style: List or Reel (full-screen swipe, one by one).
-  $('#feedModeList').addEventListener('click', () => setFeedMode('list'));
-  $('#feedModeReel').addEventListener('click', () => setFeedMode('reel'));
-  // Reel endless scroll: near the bottom of the reel, load the next page.
-  $('#reelFeed').addEventListener('scroll', () => {
-    const reel = $('#reelFeed');
-    const type = state.feedFilter;
-    if (state.feedMode !== 'reel') return;
-    if (reel.scrollTop + reel.clientHeight > reel.scrollHeight - 400 && state.feedHasMore[type] && !state.feedLoading) loadFeedPage(true);
-  });
   $('#nearMeBtn').addEventListener('click', toggleNearMe);
   try {
     const savedNear = JSON.parse(localStorage.getItem('hw237_near') || 'null');
@@ -5026,7 +4883,6 @@ function init() {
       if (savedUi.roleChoice) state.roleChoice = savedUi.roleChoice;
       showView('app');
       showTab(['home', 'search', 'profile', 'messages', 'menu'].includes(tab) ? tab : 'home');
-      if (savedUi.feedMode === 'list' || savedUi.feedMode === 'reel') setFeedMode(savedUi.feedMode);
       loadFeed(); loadApplications();
     };
     // First time after sign-up/log-in (?dashboard=1, seeker, no choice
@@ -5063,14 +4919,11 @@ function init() {
     });
   }
 
-  // Ask HomeWork AI — text question -> POST /api/ask -> answer + live cards.
+  // Ask HomeWork AI — the Home box is gone; the small ASK AI button at
+  // the edge of the sticky Home search bar opens the AI chat thread in
+  // Messages. Text question -> POST /api/ask -> answer + live cards.
   // Chat-style: the conversation stays in the session for follow-ups.
-  $('#askBtn').addEventListener('click', () => askHomeWork());
-  $('#askInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); askHomeWork(); } });
-  $('#askMicBtn').addEventListener('click', askByVoice);
-  $$('#askChips .ask-chip').forEach(chip => {
-    chip.addEventListener('click', () => askHomeWork(chip.dataset.askQ || chip.textContent));
-  });
+  $('#askAiHomeBtn').addEventListener('click', () => openThread(AI_PARTNER_ID, t('askTitle'), null, false));
 
   // Forgot password — "Forgot password?" under LOG IN, reset link from
   // ?reset=TOKEN (the owner shares the link until email delivery exists).

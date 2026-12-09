@@ -106,7 +106,7 @@ h2 { font-size: clamp(1.25rem, 3vw, 1.5rem); border-left: 4px solid var(--accent
 /* Prototype: centred max-w-3xl column (768px). */
 main { max-width: 1120px; margin: 0 auto; padding: 0 1rem 6rem; }
 .view { padding-top: 1rem; }
-.section { padding: 2rem 0 0.5rem; }
+.section { padding: 1.4rem 0 0.4rem; }
 .section-lead { font-size: 1.1rem; max-width: 640px; }
 
 /* ---------- buttons / inputs ---------- */
@@ -313,10 +313,16 @@ html[data-theme="dark"] .auth-tab.active { color: #0d1512; }
    and the sticky bar does the job the tab would have done. */
 .search-row { display: flex; gap: 0.5rem; align-items: center; position: sticky; top: 52px; z-index: 40; background: var(--surface); border: 1.5px solid var(--accent); border-radius: 999px; padding: 0.2rem 0.5rem 0.2rem 0.7rem; margin: 0.5rem 0; box-shadow: 0 4px 14px rgba(0,0,0,.10); }
 .search-row input { margin-top: 0; }
-#searchInput { border: 0; background: transparent; height: 34px; min-height: 34px; max-height: 34px; padding: 0.2rem 0.4rem; font-size: 0.92rem; }
+#searchInput { border: 0; background: transparent; height: 34px; min-height: 34px; max-height: 34px; padding: 0.2rem 0.4rem; font-size: 0.92rem; flex: 1 1 auto; min-width: 0; }
 #searchInput:focus { outline: none; }
 .search-row:focus-within { box-shadow: 0 0 0 3px var(--accent-soft), 0 4px 14px rgba(0,0,0,.10); }
 .search-icon { font-size: 1.1rem; }
+/* Small ASK AI button at the edge of the sticky search bar (founder:
+   the Home AI box goes away — the AI lives in Messages, and this
+   button opens that chat). A compact pill, one line, never full-width
+   on a phone. */
+.ask-ai-btn { flex: 0 0 auto; height: 30px; min-height: 30px; padding: 0 0.6rem; font-size: 0.75rem; border-radius: 999px; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.25rem; }
+.search-row .btn.ask-ai-btn { width: auto; }
 /* Ask HomeWork — prototype: a sand hint box, not a separate chat.
    Typing in the search above filters the feed instantly. */
 .ask-hint { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 1rem; margin: 0.9rem 0; }
@@ -324,8 +330,8 @@ html[data-theme="dark"] .auth-tab.active { color: #0d1512; }
 /* Honest empty states — dashed, like the prototype. */
 .empty-state { border: 2px dashed var(--border); border-radius: 14px; padding: 1.5rem 1rem; text-align: center; color: var(--dim); background: var(--surface); }
 .empty-state p { margin: 0.2rem 0; }
-.listing-company { font-weight: 700; margin: 0.2rem 0; }
-.price-pill { display: inline-block; background: #fff8e1; color: #7a5b00; border: 1px solid var(--yellow); font-weight: 800; border-radius: 999px; padding: 0.25rem 0.8rem; }
+.listing-company { font-weight: 700; font-size: 0.85rem; margin: 0.15rem 0; }
+.price-pill { display: inline-block; background: #fff8e1; color: #7a5b00; border: 1px solid var(--yellow); font-weight: 800; font-size: 0.85rem; border-radius: 999px; padding: 0.2rem 0.65rem; }
 html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
 .owner-controls { border-top: 1px dashed var(--border); margin-top: 0.5rem; padding: 0.75rem 1rem 1rem; }
 .owner-controls .card-actions { padding: 0; }
@@ -345,50 +351,32 @@ html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
 .manage-box .card-actions { padding: 0; margin: 0.6rem 0 0; }
 .manage-box select { min-height: 44px; }
 .feed-filter { display: flex; gap: 0.5rem; margin: 0.9rem 0; flex-wrap: wrap; }
-/* Ask HomeWork AI — a small, neat strip (founder: the box still looked
-   big and crowded — 6 long chips in a scrolling strip with a thick
-   scrollbar, a tall input and a tall ASK AI button). Presentability
-   pass 2026-12-09: only 3 short chips, wrapped in a neat row with NO
-   scrolling and NO scrollbar at all; heading one small clean line with
-   a tiny badge; white (not beige) box so it does not read as a big
-   block; input + buttons pinned to 38px on one short row; the chat
-   area is hidden while it is empty, so the box is short until the AI
-   actually answers. Root cause of the tall box (found earlier): the
-   flex row stretched its children to the tallest item, and the ASK
-   button wrapped to two lines ("ASK" / "AI"), so the input stretched
-   with it; on phones the row also stacked vertically. */
-.ask-box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 0.45rem 0.55rem 0.55rem; margin-bottom: 0.6rem; box-shadow: var(--shadow); }
-.ask-box h3 { margin: 0 0 0.3rem; font-size: 0.78rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
-.ask-box h3 .helper-tag { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.06em; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 999px; padding: 0.1rem 0.45rem; white-space: nowrap; }
-.ask-box .ask-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; overflow: visible; margin: 0 0 0.4rem; padding-bottom: 0; scrollbar-width: none; }
-.ask-box .ask-chips::-webkit-scrollbar { display: none; }
-.ask-box .ask-chip { white-space: normal; flex: 0 1 auto; font-size: 0.72rem; font-weight: 600; padding: 0.18rem 0.55rem; line-height: 1.3; }
-.ask-row { display: flex; gap: 0.35rem; align-items: center; }
-.ask-row input { margin-top: 0; }
-/* Single-line input, exactly 38px tall — never a tall empty box. */
-#askInput { flex: 1 1 auto; width: auto; min-width: 0; height: 38px; min-height: 38px; max-height: 38px; padding: 0.35rem 0.6rem; font-size: 0.88rem; border-radius: 9px; }
-/* Compact ASK AI button: same 38px height as the input, one line only. */
-#askBtn { flex: 0 0 auto; height: 38px; min-height: 38px; max-height: 38px; padding: 0 0.7rem; font-size: 0.8rem; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; }
-#askMicBtn { flex: 0 0 auto; width: 38px; height: 38px; min-height: 38px; max-height: 38px; padding: 0; font-size: 0.95rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; }
-.ask-answer { margin-top: 0.75rem; font-size: 0.95rem; white-space: pre-wrap; }
 .owner-bar { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
-.feed { display: grid; gap: 0.9rem; }
-.listing-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); cursor: pointer; text-align: left; font: inherit; color: var(--text); padding: 0; width: 100%; transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease; }
+.feed { display: grid; gap: 0.6rem; }
+/* Listing cards — compact, Instagram-clean (founder: "the posts too
+   should not be that big… make the homepage a little less crowded").
+   Smaller photo, tighter body, smaller type, lighter shadow — the same
+   HomeWork237 green/white cards, just neater. Photo still first, then
+   title, price, location; Apply + Send Message are on the detail view
+   as before, and the card stays easy to tap. */
+.listing-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,.07); cursor: pointer; text-align: left; font: inherit; color: var(--text); padding: 0; width: 100%; transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease; }
 .listing-card:hover { border-color: var(--accent); transform: translateY(-2px); }
 .listing-card:active { transform: scale(0.99); }
-.listing-card img { width: 100%; height: 180px; object-fit: cover; background: var(--surface-alt); }
-.listing-photo-placeholder { height: 120px; display: flex; align-items: center; justify-content: center; background: var(--surface-alt); color: var(--dim); font-weight: 700; }
-.listing-body { padding: 0.9rem 1rem 1rem; }
-.listing-body h3 { margin: 0 0 0.3rem; }
-.listing-price { font-weight: 800; color: var(--accent); font-size: 1.05rem; }
-.listing-meta { color: var(--dim); font-size: 0.9rem; margin: 0.2rem 0; }
-.badge { display: inline-block; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; border-radius: 999px; padding: 0.2rem 0.6rem; text-transform: uppercase; }
+.listing-card img { width: 100%; height: 140px; object-fit: cover; background: var(--surface-alt); }
+.listing-photo-placeholder { height: 100px; display: flex; align-items: center; justify-content: center; background: var(--surface-alt); color: var(--dim); font-weight: 700; }
+.listing-body { padding: 0.6rem 0.75rem 0.7rem; }
+.listing-body h3 { margin: 0 0 0.2rem; font-size: 0.98rem; line-height: 1.25; }
+.listing-price { font-weight: 800; color: var(--accent); font-size: 0.95rem; }
+.listing-meta { color: var(--dim); font-size: 0.82rem; margin: 0.15rem 0; }
+.listing-company { font-weight: 700; font-size: 0.85rem; margin: 0.15rem 0; }
+.badge { display: inline-block; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.06em; border-radius: 999px; padding: 0.15rem 0.5rem; text-transform: uppercase; }
 .badge-available { background: var(--accent-soft); color: var(--accent); }
 .badge-reserved { background: #fff3cd; color: #7a5b00; border: 1px solid var(--yellow); }
 .badge-taken { background: #fdecea; color: var(--red); }
 .badge-job { background: var(--accent-soft); color: var(--accent); }
 .badge-house { background: #fff8e1; color: #7a5b00; }
-.card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; padding: 0 1rem 1rem; }
+.card-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; padding: 0 0.75rem 0.7rem; }
+.card-actions .btn { font-size: 0.8rem; padding: 0.35rem 0.7rem; }
 
 /* ---------- profile / messages / menu ---------- */
 .profile-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; margin-bottom: 1.2rem; }
@@ -403,6 +391,9 @@ html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
 .msg .msg-actions { margin-top: 0.4rem; }
 .app-row { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.8rem 1rem; margin-bottom: 0.6rem; }
 .app-row .row-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+/* APPLICATIONS section in the Messages tab — clear, one place. */
+#appsSection { margin-top: 0.75rem; }
+#appsSection h4 { margin: 0.9rem 0 0.4rem; font-size: 0.85rem; letter-spacing: 0.05em; }
 
 /* ---------- detail / post form ---------- */
 .detail { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-top: 0.75rem; }
@@ -535,12 +526,9 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
   .hero-cta .btn { flex: 1 1 100%; }
   .search-row { flex-direction: column; }
   .search-row .btn { width: 100%; }
-  /* The Ask row stays one short horizontal row on a phone too — it must
-     never stack into a full-width tall ASK AI button. Same for the
-     sticky search row: icon + input stay on one slim line on a phone. */
+  /* The sticky search row stays one slim line on a phone too — icon +
+     input + ASK AI button, never stacked or full-width. */
   .search-row { flex-direction: row; }
-  .ask-row { flex-direction: row; }
-  .ask-row .btn { width: auto; }
   .card-actions .btn { flex: 1 1 auto; }
   /* Owner controls on a phone: big tap targets, two per row, nothing
      squeezed off the edge — Edit / Delete are always reachable. */
@@ -609,7 +597,7 @@ html[data-theme="dark"] .hero {
 }
 html[data-theme="dark"] .btn-primary { color: #0d1512; }
 .btn-lg { padding: 0.8rem 1.4rem; font-size: 1.05rem; border-radius: 12px; }
-.listing-card { border-radius: 18px; box-shadow: 0 10px 26px rgba(0,0,0,.10); }
+.listing-card { border-radius: 14px; box-shadow: 0 6px 16px rgba(0,0,0,.08); }
 .listing-card:hover { transform: translateY(-4px); box-shadow: 0 18px 36px rgba(0,0,0,.16); }
 .choice-card { border-radius: 20px; }
 .section h2 { margin-bottom: 0.75rem; }
@@ -671,8 +659,6 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 }
 
 /* --- Ask HomeWork chat, popular tabs, Near me, endless scroll --- */
-.ask-chat { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.3rem 0; max-height: 100px; overflow-y: auto; }
-.ask-chat:empty { display: none; margin: 0; }
 .ask-bubble { max-width: 92%; padding: 0.35rem 0.55rem; border-radius: 14px; font-size: 0.82rem; white-space: pre-wrap; line-height: 1.45; }
 .ask-user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
 .ask-helper { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
@@ -687,7 +673,7 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 /* Category pills (ALL / DELIVERY PERSON (1) / APARTMENT (1)) — small,
    tight pills with clean spacing, not big crowded chips. */
 .popular-chip { font-size: 0.72rem; font-weight: 700; padding: 0.18rem 0.55rem; line-height: 1.3; }
-/* JOBS / HOUSES + LIST / REEL pills in the feed filter — same treatment. */
+/* JOBS / HOUSES pills in the feed filter — same treatment. */
 .feed-filter .chip { font-size: 0.75rem; padding: 0.25rem 0.7rem; }
 .feed-filter { gap: 0.35rem; margin: 0.6rem 0; }
 #nearMeBtn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -697,7 +683,7 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
   .ask-bubble { transition: none; }
 }
 
-/* --- Social feel: Featured row, Reel mode, creator profiles, chat ticks --- */
+/* --- Social feel: Featured row, creator profiles, chat ticks --- */
 /* Featured row — stories-style circles, newest listings first. */
 .featured-title { margin: 0.25rem 0 0.5rem; font-size: 0.85rem; }
 .featured-row { display: flex; gap: 0.7rem; overflow-x: auto; padding: 0.25rem 0 0.75rem; scrollbar-width: thin; }
@@ -709,31 +695,10 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 .featured-label { display: block; font-size: 0.7rem; font-weight: 700; line-height: 1.25; margin-top: 0.3rem; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .featured-price { display: block; font-size: 0.68rem; color: var(--accent); font-weight: 800; }
 
-/* Feed style toggle (List / Reel) sits at the right of the Jobs/Houses pills. */
-.feed-filter { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-.feed-mode { margin-left: auto; display: flex; gap: 0.4rem; }
-.feed-mode-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-
 /* Like button on list cards. */
 .btn-like { font-size: 0.9rem; }
 .btn-like.liked { color: var(--red); border-color: var(--red); }
 .card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-
-/* Reel mode — full-screen vertical cards, one at a time, photo first.
-   HomeWork237's own look: green accents, same cards, same purpose. */
-.reel-feed { height: min(78vh, 640px); overflow-y: auto; scroll-snap-type: y mandatory; border-radius: 18px; background: var(--surface-alt); }
-.reel-card { position: relative; height: 100%; min-height: 420px; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; background: var(--surface-alt); }
-.reel-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.reel-photo-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background: linear-gradient(160deg, var(--accent-soft), var(--surface-alt)); font-size: 3rem; }
-.reel-overlay { position: absolute; left: 0; right: 0; bottom: 0; padding: 1rem 4.5rem 1rem 1rem; color: #fff; background: linear-gradient(to top, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0)); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
-.reel-overlay h3 { color: #fff; margin: 0.4rem 0; font-size: 1.25rem; }
-.reel-price { font-size: 1.3rem; font-weight: 900; color: var(--yellow); margin: 0.2rem 0; }
-.reel-meta { margin: 0.15rem 0; font-size: 0.9rem; }
-.reel-cta { display: flex; gap: 0.5rem; margin-top: 0.6rem; flex-wrap: wrap; }
-.reel-rail { position: absolute; right: 0.6rem; bottom: 1rem; display: flex; flex-direction: column; gap: 0.7rem; align-items: center; }
-.reel-action { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; background: rgba(0, 0, 0, 0.45); color: #fff; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; width: 52px; height: 52px; justify-content: center; font-size: 1.15rem; cursor: pointer; }
-.reel-action span { font-size: 0.6rem; font-weight: 700; }
-.reel-action.liked { border-color: var(--red); background: rgba(200, 16, 46, 0.55); }
 
 /* Creator profile: stats row + photo grid of their listings. */
 .profile-head.creator { align-items: flex-start; }
@@ -755,15 +720,10 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 .bubble-time .tick { font-size: 0.85em; }
 
 @media (max-width: 480px) {
-  .reel-feed { height: calc(100dvh - 260px); min-height: 440px; border-radius: 14px; }
   .profile-grid { grid-template-columns: repeat(3, 1fr); gap: 0.3rem; }
   .featured-chip { width: 68px; }
   .featured-photo { width: 58px; height: 58px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .reel-feed { scroll-behavior: auto; }
-}
-
 /* ---------- language setting (English / Français / Pidgin) ---------- */
 /* Top-bar select (landing + auth) and the three buttons in Menu /
    Settings share the site's own colours — no new palette. The active
@@ -803,7 +763,7 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 /* --- Social feel on every tab: profile segments, message filters,
    thread header, menu profile card, tab-bar badge ---
    The social updates now touch Profile, Messages, Home and Menu alike:
-   Home already had the Featured row + Reel; Profile gets creator-style
+   Home already had the Featured row; Profile gets creator-style
    segments, Messages gets filters + a tab-bar badge, Menu gets a
    profile shortcut. Same branding, same colours, nothing copied. */
 .profile-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.25rem 0 0.9rem; }

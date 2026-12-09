@@ -27,7 +27,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208m">
+  <link rel="stylesheet" href="styles.css?v=20261208n">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -320,8 +320,9 @@
       </div>
 
       <!-- HOME tab — role-specific, like the prototype:
-           seeker: search + Ask hint + Jobs/Houses feed + My applications
-           employer: Post a job + Jobs you posted + Applications received + public jobs feed
+           seeker: search + Jobs/Houses feed (no AI box, no applications —
+           Ask AI lives on the search bar, applications live in Messages)
+           employer: Post a job + Jobs you posted + public jobs feed
            landlord: List a house + Houses you listed + public houses feed -->
       <div id="tab-home" class="tab-panel">
         <!-- Seeker Home -->
@@ -335,6 +336,7 @@
             <span class="search-icon" aria-hidden="true">🔍</span>
             <input type="search" id="searchInput" placeholder="Search jobs and houses…" data-i18n-ph="searchPh"
               aria-label="Search jobs or houses" data-i18n-aria="searchAria">
+            <button class="btn btn-primary ask-ai-btn" type="button" id="askAiHomeBtn" aria-label="Ask HomeWork AI"><span aria-hidden="true">✨</span> <span data-i18n="askBtn">ASK AI</span></button>
           </div>
           <div class="search-actions">
             <button class="btn btn-outline" type="button" id="nearMeBtn" data-i18n="nearMe">📍 NEAR ME</button>
@@ -346,42 +348,15 @@
             <h3 data-i18n="savedSearches">MY SAVED SEARCHES</h3>
             <div id="savedSearchesList"></div>
           </div>
-          <div class="ask-box" id="askBox">
-            <h3><span data-i18n="askTitle">ASK HOMEWORK AI</span> <span class="helper-tag" data-i18n="askTag">AI ADVISOR — JOBS &amp; HOUSES</span></h3>
-            <div class="ask-chips" id="askChips">
-              <button type="button" class="chip ask-chip" data-i18n="askChip1">Find me a plumber job in Douala</button>
-              <button type="button" class="chip ask-chip" data-i18n="askChip2">Is 50,000 FCFA fair?</button>
-              <button type="button" class="chip ask-chip" data-i18n="askChip3">Help me write a job post</button>
-            </div>
-            <div id="askChat" class="ask-chat" aria-live="polite"></div>
-            <div class="ask-row">
-              <input type="text" id="askInput" placeholder="Ask the AI about a job or a house…" data-i18n-ph="askPh" aria-label="Ask HomeWork AI a question" data-i18n-aria="askAria">
-              <button class="btn btn-outline" type="button" id="askMicBtn" aria-label="Ask by voice" data-i18n-aria="askVoiceAria">🎙</button>
-              <button class="btn btn-primary" type="button" id="askBtn" data-i18n="askBtn">ASK</button>
-            </div>
-            <div id="askAnswer" class="ask-answer hidden" role="status"></div>
-            <div id="askResults" class="feed" style="margin-top:0.75rem"></div>
-          </div>
           <div class="feed-filter" role="tablist" aria-label="Jobs or houses">
             <button type="button" class="chip active" data-feed-filter="job" role="tab" data-i18n="feedJobs">JOBS</button>
             <button type="button" class="chip" data-feed-filter="house" role="tab" data-i18n="feedHouses">HOUSES</button>
-            <span class="feed-mode" role="group" aria-label="Feed style">
-              <button type="button" class="chip feed-mode-btn active" id="feedModeList" title="List view" data-i18n="feedList">▦ LIST</button>
-              <button type="button" class="chip feed-mode-btn" id="feedModeReel" title="Swipe one by one, photo first" data-i18n="feedReel">▶ REEL</button>
-            </span>
           </div>
           <div id="feed" class="feed" aria-live="polite"></div>
-          <!-- Reel mode: full-screen vertical cards, one by one, photo first.
-               Same listings as the list — just a different way to browse. -->
-          <div id="reelFeed" class="reel-feed hidden" aria-label="Swipe through jobs and houses one by one"></div>
           <p class="dim center" id="feedStatus" data-i18n="feedLoading">Loading listings…</p>
           <div id="feedSentinel" aria-hidden="true"></div>
           <p class="dim center hidden" id="feedLoading" data-i18n="feedLoadingMore">Loading more listings…</p>
           <button class="btn btn-outline btn-block hidden" type="button" id="loadMoreBtn" data-i18n="loadMore">LOAD MORE</button>
-          <div id="seekerAppsHome" class="hidden">
-            <h3 data-i18n="myApps">MY APPLICATIONS</h3>
-            <div id="seekerAppsHomeList"></div>
-          </div>
         </div>
 
         <!-- Employer Home -->
@@ -390,10 +365,6 @@
           <h3 data-i18n="jobsPosted">JOBS YOU POSTED</h3>
           <div id="myJobsList" class="feed"></div>
           <p class="dim" id="myJobsStatus" data-i18n="myJobsLoading">Loading your jobs…</p>
-          <div id="employerApps">
-            <h3 data-i18n="appsReceived">APPLICATIONS RECEIVED</h3>
-            <div id="employerAppsList"></div>
-          </div>
           <!-- Public feed, below your own posts: every job on HomeWork237,
                including other people's posts, so you can see what people
                post — and see your own post live in the feed. -->
@@ -527,6 +498,23 @@
           <div class="msg-filters" role="group" aria-label="Filter conversations">
             <button type="button" class="chip msg-filter active" data-msg-filter="all" data-i18n="msgFilterAll">ALL</button>
             <button type="button" class="chip msg-filter" data-msg-filter="unread" data-i18n="msgFilterUnread">UNREAD</button>
+          </div>
+          <!-- APPLICATIONS — a clear section in Messages (founder:
+               "my applications should go to the messages tab… remove
+               applications from the homepages"). Sent applications
+               (seeker: status + withdraw) and received ones (employer:
+               accept / reject / message / profile / rate) in one place. -->
+          <div id="appsSection">
+            <h3 data-i18n="appsTitle">APPLICATIONS</h3>
+            <p class="dim" data-i18n="appsLead">Your applications — the ones you sent and the ones you received — all in one place.</p>
+            <div id="appsMineWrap" class="hidden">
+              <h4 data-i18n="myApps">MY APPLICATIONS</h4>
+              <div id="appsMineList"></div>
+            </div>
+            <div id="appsReceivedWrap" class="hidden">
+              <h4 data-i18n="appsReceivedTitle">APPLICATIONS RECEIVED</h4>
+              <div id="appsReceivedList"></div>
+            </div>
           </div>
           <div id="conversationsList"></div>
         </div>
@@ -740,6 +728,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=20261208m"></script>
+  <script src="app.js?v=20261208n"></script>
 </body>
 </html>

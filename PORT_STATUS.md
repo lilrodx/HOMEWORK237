@@ -1,5 +1,44 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## 2026-12-09 ~16:00 WAT — Compact post cards + Reel removed + Applications moved to Messages + AI box off Home (ASK AI button on the search bar) — NOT LIVE YET
+
+Same build, four founder changes in a row:
+1. "the posts too should not be that big. Can you just make the homepage a little less crowded. copy instagram if you have to but don..." — compact post cards.
+2. "the reel feature is useless remove it too" — Reel gone entirely.
+3. "I think the part for my applications should go to the messages tab there should be a clear section for it there so remove applications from the homepages" — Applications moved to Messages.
+4. "I think the AI feature on the homepage should go too it can just appear at the edge of the search bar with 'Ask AI' which now opens the chat with AI" — Home AI box gone, small ASK AI button on the sticky search bar.
+
+**1. Compact post cards (homepage less crowded).** Instagram-clean, HomeWork237's own green/white branding — not a copy.
+- Photo 180px → **140px**, body padding 0.75rem 0.9rem → **0.6rem 0.75rem 0.7rem**, title 1.05rem → **0.98rem**, price 1.05rem → **0.95rem**, meta 0.85rem → **0.82rem**, company 0.9rem → **0.85rem**.
+- Card radius 18px → **14px**, shadow lighter (`0 4px 12px rgba(0,0,0,.07)`), feed gap 0.9rem → **0.6rem**, section padding 1.4rem → tighter.
+- Cards still show photo first, then title, price, location, and stay easy to tap; endless scroll, sticky Instagram-style search, Featured row and all other features unchanged.
+
+**2. Reel removed entirely.**
+- `▶ REEL` / `▦ LIST` toggle gone from the feed filter; `#reelFeed` div gone; `setFeedMode` / `reelCard` / `renderReel` deleted from `public/app.js` (plus `state.feedMode` / `state.reelCount`, the `feedList`/`feedReel` and all `reel*` i18n keys in EN/FR/Pidgin, the reel scroll wiring and the saved-`feedMode` restore).
+- All `.reel-*` CSS gone from `public/styles.css` (feed, card, photo, overlay, price, meta, CTA, rail, action rules + phone media rules).
+- The applications MESSAGE button that used `t('reelMessage')` now uses `t('sendMessage')`. Verified: `grep -ri reel` over `public/index.html`, `public/app.js`, `public/styles.css` returns nothing (only the word in this status file's history).
+- What stays: the normal feed, Featured row, search, messages, profile, menu — likes/saves still work on the list cards.
+
+**3. Applications moved to Messages.**
+- `#seekerAppsHome` (MY APPLICATIONS, below the feed) and `#employerApps` (APPLICATIONS RECEIVED, employer Home) removed from the homepages.
+- New clear **APPLICATIONS** section in the Messages tab (`#appsSection`, above the conversation list): heading + lead line, then MY APPLICATIONS (`#appsMineWrap` / `#appsMineList`, seeker only) and APPLICATIONS RECEIVED (`#appsReceivedWrap` / `#appsReceivedList`, employer only). Landlords see just the heading + lead (they neither send nor receive job applications).
+- Same logic, same tracking: seeker rows show status badge + applied/waiting/accepted/rejected note + **Withdraw** (with confirmation); employer rows show applicant city, ID badge, average rating, bio, message, **Accept / Reject**, **Message**, **View full profile**, and the 1–5 star rating form once accepted.
+- Renderers renamed `renderSeekerApplicationsHome` → `renderSeekerApplications` and re-pointed at the new lists; `loadApplications()` re-renders both. `showTab('messages')` now calls `loadApplications()` with the conversation list, so the section is fresh whenever Messages opens. New i18n keys `appsTitle` / `appsLead` / `appsReceivedTitle` in EN/FR/Pidgin (a separate `appsReceivedTitle` key was needed because the existing `appsReceived` key is shadowed by the progress-strip value `'{n} application(s) received'` in the same dictionary).
+- Apply and Send Message on listings unchanged.
+
+**4. AI box off Home — ASK AI button on the search bar.**
+- The whole `#askBox` (heading, 3 chips, chat, input row, answer, results) removed from Home — no dead box or empty space left.
+- A small **✨ ASK AI** pill now sits at the edge of the sticky Home search bar (`#askAiHomeBtn`, 30px tall, 0.75rem, 999px radius, one line, never full-width on a phone; `#searchInput` now flexes with `min-width: 0` so the button fits). Tapping it calls `openThread(AI_PARTNER_ID, ...)` — it opens the Ask HomeWork AI chat in the Messages tab.
+- The AI adviser itself is unchanged and still in Messages: pinned AI row at the top of the conversation list, same shared `state.askHistory`, same `/api/ask` endpoint, same 40px thread composer, same quick replies (chips 1/3/4), EN/FR/Pidgin, short answers, real listing prices only.
+- `askHomeWork()` / `askBubble()` now use only `#threadInput` / `#threadMessages` (the Home `#askInput` / `#askChat` / `#askResults` branches are gone); `askByVoice()` and the Home mic/chips wiring are gone with the Home mic button; the `askTag` i18n key is gone with the Home heading (the `askTitle` key stays — it names the AI thread).
+
+**Files changed:** `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`. Cache-buster `v=20261208m` → **`v=20261208n`** (2 occurrences in `index.html`) so phones pick up this build.
+
+**Verification done here.** `node --check` clean on app.js/test; `npm test` **280 passed, 0 failed** (was 277; new/updated checks: compact cards, Reel gone entirely, Applications in Messages, AI button on the search bar, cache-buster `v=20261208n`). Two checks failed on the first run and were fixed in the tests themselves (the served-page label check now expects the ASK AI button + the AI-thread label, and the endless-chat check now expects the new `loadConversations(); loadApplications();` line) — both were test wording, not app bugs.
+
+**NOT live yet — parent action required.** Same constraint as every pass: no git repo in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route) and wait for the Render redeploy. **Live verification still needed after the deploy:** (a) homepage serves `v=20261208n`; (b) live `styles.css` contains the 140px card photo, `.ask-ai-btn`, `#appsSection`, and no `.reel-feed`; (c) live `app.js` contains `askAiHomeBtn` / `renderSeekerApplications` and no `renderReel`; (d) a real phone-width browser screenshot shows compact cards, no Reel tab, no AI box on Home (small ASK AI pill on the search bar), and the APPLICATIONS section in Messages. Do not tell the user the look is confirmed until that screenshot check passes. **Hard-refresh instruction for his phone:** if he still sees the old version after the deploy, close the tab completely and reopen https://homework237.onrender.com — the old CSS/JS was cached under `v=20261208m`.
+
+
 ## 2026-12-09 — AI box + filter controls + sticky search + Instagram-style Search tab — presentability pass — NOT LIVE YET
 
 The founder re-sent the AI-box screenshot: "can you make this smaller and more presentable it looks crowded". Then, in the same build: "this too" for the NEAR ME / SAVE THIS SEARCH / MAP VIEW buttons and the ALL / DELIVERY PERSON / APARTMENT category pills. Then: "Make the search bar more evident and maybe make its own tab if possible on the home page suspend it at the top so you dont need to scroll back up to search for something but it should not be too large".
