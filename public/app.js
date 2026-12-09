@@ -755,6 +755,12 @@ Object.assign(I18N.en, {
   openAdmin: 'OPEN ADMIN', account: 'ACCOUNT', logout: 'LOG OUT',
   menuNote: 'HomeWork237 — pilot city Douala.',
   languageSetting: 'LANGUAGE',
+  installApp: '📲 INSTALL APP',
+  installAppLabel: 'INSTALL APP',
+  installIosSteps: 'On iPhone: tap Share (the square with an arrow) at the bottom of Safari, then tap “Add to Home Screen”. HomeWork237 will appear on your home screen like an app.',
+  installBrowserSteps: 'In your browser menu, tap “Install app” or “Add to Home screen”. If you do not see it, open this site in Chrome on Android.',
+  installAdded: 'Tap INSTALL APP, then confirm — HomeWork237 will be added to your home screen.',
+  installDone: 'HomeWork237 is already installed on this phone — open it from your home screen.',
   languageSaved: 'Language saved.',
   languageSaveFail: 'Could not save language: ',
   // Post form
@@ -1152,6 +1158,12 @@ Object.assign(I18N.fr, {
   openAdmin: 'OUVRIR L’ADMIN', account: 'COMPTE', logout: 'SE DÉCONNECTER',
   menuNote: 'HomeWork237 — ville pilote Douala.',
   languageSetting: 'LANGUE',
+  installApp: '📲 INSTALLER L’APPLI',
+  installAppLabel: 'INSTALLER L’APPLI',
+  installIosSteps: 'Sur iPhone : touchez Partager (le carré avec une flèche) en bas de Safari, puis « Sur l’écran d’accueil ». HomeWork237 apparaîtra sur votre écran d’accueil comme une appli.',
+  installBrowserSteps: 'Dans le menu de votre navigateur, touchez « Installer l’application » ou « Ajouter à l’écran d’accueil ». Si vous ne le voyez pas, ouvrez ce site dans Chrome sur Android.',
+  installAdded: 'Touchez INSTALLER L’APPLI, puis confirmez — HomeWork237 sera ajouté à votre écran d’accueil.',
+  installDone: 'HomeWork237 est déjà installé sur ce téléphone — ouvrez-le depuis votre écran d’accueil.',
   languageSaved: 'Langue enregistrée.',
   languageSaveFail: 'Impossible d’enregistrer la langue : ',
   postJobT: 'PUBLIER UN EMPLOI', postHouseT: 'PROPOSER UN LOGEMENT',
@@ -1573,6 +1585,12 @@ Object.assign(I18N.pidgin, {
   openAdmin: 'OPEN ADMIN', account: 'ACCOUNT', logout: 'COMOT',
   menuNote: 'HomeWork237 — pilot town Douala.',
   languageSetting: 'LANGUAGE',
+  installApp: '📲 INSTALL APP',
+  installAppLabel: 'INSTALL APP',
+  installIosSteps: 'For iPhone: tap Share (di square with arrow) for bottom of Safari, then tap “Add to Home Screen”. HomeWork237 go show for your home screen like app.',
+  installBrowserSteps: 'For your browser menu, tap “Install app” or “Add to Home screen”. If you no see am, open dis site for Chrome for Android.',
+  installAdded: 'Tap INSTALL APP, then confirm — dem go add HomeWork237 for your home screen.',
+  installDone: 'HomeWork237 don already install for dis phone — open am from your home screen.',
   languageSaved: 'Language don save.',
   languageSaveFail: 'E no fit save language: ',
   postJobT: 'POST WOK', postHouseT: 'POST HAUS',
@@ -4036,10 +4054,90 @@ function initResponsive() {
 
 /* ---------- wire everything up ---------- */
 
+/* ---------- installable app (PWA): service worker + Install button ----------
+   Why the install icon was missing: the manifest was only reachable as
+   manifest.webmanifest (manifest.json returned the homepage), the
+   manifest had no 192px icon, no service worker was registered, and
+   there was no visible Install button. All four are fixed here:
+   public/manifest.json + public/icon-192.png + public/sw.js, and the
+   INSTALL APP buttons on the landing page and in Menu / Settings.
+   - Android/Chrome: beforeinstallprompt is captured; tapping INSTALL APP
+     shows Chrome's own install prompt.
+   - iPhone/Safari: no install prompt exists, so tapping shows the
+     Share > Add to Home Screen steps instead.
+   - Already installed (standalone display): the buttons hide and a note
+     says the app is already on the home screen. */
+let deferredInstallPrompt = null;
+function isIosDevice() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent || '') ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function isStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+}
+function showInstallNote(text) {
+  ['#installNoteHero', '#installNoteMenu'].forEach((sel) => {
+    const el = $(sel);
+    if (el) { el.textContent = text; el.classList.remove('hidden'); }
+  });
+}
+function updateInstallButtons() {
+  const hero = $('#installBtnHero');
+  const menu = $('#installBtnMenu');
+  if (isStandalone()) {
+    if (hero) hero.classList.add('hidden');
+    if (menu) menu.classList.add('hidden');
+    showInstallNote(t('installDone'));
+    return;
+  }
+  // Show the button whenever we can install (Chrome prompt ready) or
+  // on iPhone (manual steps). On other desktop browsers the button
+  // still shows, and the tap explains the browser-menu steps.
+  if (hero) hero.classList.remove('hidden');
+  if (menu) menu.classList.remove('hidden');
+}
+async function promptInstall() {
+  if (deferredInstallPrompt) {
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    try {
+      promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === 'accepted') showInstallNote(t('installAdded'));
+      updateInstallButtons();
+    } catch (_) { showInstallNote(t('installBrowserSteps')); }
+    return;
+  }
+  if (isIosDevice()) { showInstallNote(t('installIosSteps')); return; }
+  showInstallNote(t('installBrowserSteps'));
+}
+function initInstallApp() {
+  // Service worker: required for Chrome to offer "Install app".
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+  window.addEventListener('beforeinstallprompt', (ev) => {
+    ev.preventDefault();
+    deferredInstallPrompt = ev;
+    updateInstallButtons();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    updateInstallButtons();
+  });
+  const hero = $('#installBtnHero');
+  if (hero) hero.addEventListener('click', promptInstall);
+  const menu = $('#installBtnMenu');
+  if (menu) menu.addEventListener('click', promptInstall);
+  updateInstallButtons();
+}
+
 function init() {
   applyTheme(localStorage.getItem('hw237_theme') || 'light');
   applyI18n(); // language first, so the first paint is already translated
   initResponsive(); // mobile menu, press states, button ripple
+  initInstallApp(); // service worker + INSTALL APP buttons (landing + Menu)
 
   // Language pickers: the top-bar select (landing + auth) and the three
   // buttons in Menu / Settings. Both call the same setLanguage().

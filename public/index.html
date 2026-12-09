@@ -10,6 +10,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0b6b3a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="HomeWork237">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="HomeWork237">
   <meta property="og:title" content="HomeWork237 — Find Work. Find a Home.">
@@ -23,7 +27,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208h">
+  <link rel="stylesheet" href="styles.css?v=20261208i">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -69,6 +73,8 @@
             <button class="btn btn-outline btn-lg" type="button" data-nav="register" data-i18n="heroCtaHome">🏠 FIND A HOME</button>
           </div>
           <p class="hero-trust"><span data-i18n="heroTrust1">✓ VERIFIED ID BADGES</span><span data-i18n="heroTrust2">📷 REAL PHOTOS</span><span data-i18n="heroTrust3">🛡 NO AGENT FEES UPFRONT</span></p>
+          <button class="btn btn-outline btn-lg hidden" type="button" id="installBtnHero" data-i18n="installApp">📲 INSTALL APP</button>
+          <p class="dim hidden" id="installNoteHero" role="status"></p>
         </div>
         <div class="hero-art">
           <span class="float-bubble bubble-green" aria-hidden="true"></span>
@@ -585,6 +591,8 @@
             <button class="btn btn-outline lang-btn" type="button" data-lang-btn="fr">Français</button>
             <button class="btn btn-outline lang-btn" type="button" data-lang-btn="pidgin">Pidgin</button>
           </div></div>
+          <div class="menu-row"><span data-i18n="installAppLabel">INSTALL APP</span><button class="btn btn-primary" type="button" id="installBtnMenu" data-i18n="installApp">📲 INSTALL APP</button></div>
+          <p class="dim hidden" id="installNoteMenu" role="status"></p>
           <div class="menu-row"><span data-i18n="landingPage">LANDING PAGE</span><button class="btn btn-outline" type="button" data-nav="landing" data-i18n="viewLandingPage">VIEW LANDING PAGE</button></div>
           <div class="menu-row"><span data-i18n="myRole">MY ROLE</span><strong id="menuRole">—</strong></div>
           <div class="menu-row"><span data-i18n="signedInAs">SIGNED IN AS</span><strong id="menuEmail">—</strong></div>
@@ -701,6 +709,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=20261208h"></script>
+  <script src="app.js?v=20261208i"></script>
 </body>
 </html>
