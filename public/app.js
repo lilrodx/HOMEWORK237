@@ -2373,12 +2373,6 @@ function renderFeed() {
     $('#feedStatus').textContent = t('feedShowingAll', { n: list.length, type, s: list.length === 1 ? '' : 's' }) + (state.feedError ? ' ' + t('feedLoadFail') + state.feedError : '');
     $('#loadMoreBtn').classList.add('hidden');
   }
-  // Popular tabs follow the Jobs/Houses pill.
-  const pj = $('#popularJobs'), ph = $('#popularHouses');
-  if (pj && ph) {
-    pj.classList.toggle('hidden', type !== 'job');
-    ph.classList.toggle('hidden', type !== 'house');
-  }
   renderReel();
   renderRoleFeed();
 }
@@ -2615,42 +2609,6 @@ function askByVoice() {
   try { rec.start(); } catch (_) { askBubble('helper', t('askVoiceFail')); }
 }
 
-/** Popular tabs: real counts from GET /api/popular only. Tapping a tab
-    filters the endless feed to that job type / house type. */
-async function loadPopular() {
-  const wrapJ = $('#popularJobs'), wrapH = $('#popularHouses');
-  if (!wrapJ || !wrapH) return;
-  try {
-    const data = await api('/api/popular');
-    renderPopular(wrapJ, data.jobs || [], 'job');
-    renderPopular(wrapH, data.houses || [], 'house');
-  } catch (_) { /* popular tabs are a bonus — the feed works without them */ }
-}
-function renderPopular(wrap, rows, type) {
-  wrap.innerHTML = '';
-  if (!rows.length) { wrap.classList.add('hidden'); return; }
-  wrap.classList.remove('hidden');
-  const all = document.createElement('button');
-  all.type = 'button';
-  all.className = 'chip popular-chip' + (state.feedCategory === '' ? ' active' : '');
-  all.textContent = t('all');
-  all.addEventListener('click', () => { state.feedCategory = ''; loadFeed(); loadPopular(); });
-  wrap.appendChild(all);
-  rows.forEach((r) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip popular-chip' + (state.feedCategory === r.name ? ' active' : '');
-    b.textContent = String(r.name).toUpperCase() + ' (' + r.count + ')';
-    b.addEventListener('click', () => {
-      state.feedFilter = type;
-      $$('[data-feed-filter]').forEach(c => c.classList.toggle('active', c.dataset.feedFilter === type));
-      state.feedCategory = r.name;
-      loadFeed();
-      loadPopular();
-    });
-    wrap.appendChild(b);
-  });
-}
 /** SEARCH TAB — Instagram-style Explore/Search, HomeWork237's own look:
     a prominent search bar at the top, recent searches and popular
     jobs/houses underneath, results as you type. It shares the Home
@@ -2808,7 +2766,6 @@ function renderHome() {
     // Tapping Home must never show a stale empty feed: if the feed has
     // never loaded successfully, load it now.
     if (!state.feedLoadedOnce && !state.feedLoading) loadFeed();
-    loadPopular();
     renderSeekerApplicationsHome();
   } else if (role === 'employer') {
     loadMyJobs();
@@ -4557,7 +4514,6 @@ function init() {
       // Paging is server-side, so switching Jobs/Houses reloads page 0.
       state.feedCategory = '';
       loadFeed();
-      loadPopular();
       saveUiState();
     });
   });

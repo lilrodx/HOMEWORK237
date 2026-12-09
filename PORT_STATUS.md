@@ -36,7 +36,12 @@ The founder re-sent the AI-box screenshot: "can you make this smaller and more p
 - The Home search bar and the Search tab stay in sync (both ways via `setSearchQuery`); refresh still always lands on Home (boot restores `'home'`, unchanged); language change re-renders the open tab including Search (the `applyI18n` tab list and the boot restore list both now include `'search'`).
 - i18n keys added in EN/FR/Pidgin (`tabSearch`, `dashSearch`, `searchRecent`, `searchPopularJobs/Houses`, `searchClear`, `searchNoResults`, `searchHint`, `searchAll/Jobs/Houses`, `searchResults`).
 
-**Files changed:** `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`. Cache-buster `v=20261208k` → `v=20261208l` (app.js + styles.css).
+**5. Category pill rows REMOVED from the feed (founder correction, same build: "remove this").**
+- The screenshot showed the feed rows "ALL / DELIVERY PERSON (1) / OTHER (1)" and "ALL / APARTMENT (1)" — those are **gone entirely**, not just shrunk: `#popularWrap` (with `#popularJobs` and `#popularHouses`) deleted from `public/index.html`, `loadPopular()` / `renderPopular()` deleted from `public/app.js`, and their two call sites removed.
+- What stays: the Search tab's Popular Jobs / Popular Houses rows (that is the Instagram-style Search tab he asked to keep), the NEAR ME / SAVE SEARCH / MAP VIEW buttons (working, compact), the JOBS / HOUSES feed pills, the feed itself, endless scroll, sticky search, and every other feature. `state.feedCategory` still exists as a filter because the Search tab's popular rows still use it — only the feed rows are gone.
+- Cache-buster bumped `v=20261208l` → **`v=20261208m`** so a phone cannot keep serving the build with the pills.
+
+**Files changed:** `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`. Cache-buster `v=20261208l` → `v=20261208m` (app.js + styles.css) for the removal; the earlier presentability + Search-tab work in this same build used `v=20261208l`.
 
 **Verification done here.** `node --check` clean on app.js/test; `npm test` **277 passed, 0 failed** (was 276; +1 new check: Search tab exists with recents/popular/live results). No jsdom in this tree, so no simulated-browser tap-through was possible here.
 
