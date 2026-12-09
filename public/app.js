@@ -167,6 +167,8 @@ const state = {
   currentView: 'landing', // dashboard view the user is on (saved for refresh)
   currentTab: 'home',     // dashboard tab the user is on (saved for refresh)
   feedCategory: '',    // popular-tab filter: job category or house type
+  searchType: 'all',  // Search tab filter: 'all' | 'job' | 'house'
+  searchRecents: [],  // recent searches, kept in localStorage (hw237_recent_searches)
   nearOn: false,       // "Near me" toggle: sort nearest first
   nearLoc: null,       // { lat, lng } from browser geolocation (never sent to other users)
   nearCityFallback: null, // city on the profile, used when location is declined
@@ -332,10 +334,11 @@ function updateMapBtn() {
 }
 /** Dashboard title + subtitle for the open tab, in the current language. */
 function updateDashTitle() {
-  const active = ['home', 'profile', 'messages', 'menu'].find(x => !$('#tab-' + x).classList.contains('hidden')) || 'home';
+  const active = ['home', 'search', 'profile', 'messages', 'menu'].find(x => !$('#tab-' + x).classList.contains('hidden')) || 'home';
   const titles = {
     home: state.user && state.user.role === 'employer' ? t('dashHomeEmployer')
       : state.user && state.user.role === 'landlord' ? t('dashHomeLandlord') : t('dashHomeSeeker'),
+    search: t('dashSearch'),
     profile: t('dashProfile'), messages: t('dashMessages'), menu: t('dashMenu'),
   };
   $('#dashTitle').textContent = titles[active] || t('dashHomeSeeker');
@@ -373,7 +376,7 @@ function applyI18n() {
   }
   if (state.user) {
     if (!$('#view-app').classList.contains('hidden')) {
-      const active = ['home', 'profile', 'messages', 'menu'].find(x => !$('#tab-' + x).classList.contains('hidden')) || 'home';
+      const active = ['home', 'search', 'profile', 'messages', 'menu'].find(x => !$('#tab-' + x).classList.contains('hidden')) || 'home';
       showTab(active); // re-renders the open tab (feed, profile, messages, menu)
     }
     if (!$('#view-detail').classList.contains('hidden') && state.currentListing) openDetail(state.currentListing.type, state.currentListing.data);
@@ -550,7 +553,12 @@ Object.assign(I18N.en, {
   dashHomeSeeker: 'FIND WORK OR FIND A HOME', dashHomeEmployer: 'YOUR JOBS & APPLICATIONS',
   dashHomeLandlord: 'YOUR HOUSES & AVAILABILITY',
   dashProfile: 'MY PROFILE', dashMessages: 'MESSAGES', dashMenu: 'MENU / SETTINGS',
-  tabHome: 'HOME', tabProfile: 'PROFILE', tabMessages: 'MESSAGES', tabMenu: 'MENU',
+  dashSearch: 'SEARCH JOBS & HOUSES',
+  tabHome: 'HOME', tabSearch: 'SEARCH', tabProfile: 'PROFILE', tabMessages: 'MESSAGES', tabMenu: 'MENU',
+  searchRecent: 'RECENT SEARCHES', searchPopularJobs: 'POPULAR JOBS', searchPopularHouses: 'POPULAR HOUSES',
+  searchClear: 'CLEAR', searchNoResults: 'No jobs or houses match that search yet.', searchHint: 'Type to search jobs and houses — try “plumber” or “room in Douala”.',
+  searchAll: 'ALL', searchJobs: 'JOBS', searchHouses: 'HOUSES',
+  searchResults: 'Showing {n} result{s}.',
   // Seeker home
   featuredTitle: '✨ FEATURED — NEW TODAY',
   featuredEmpty: 'No featured listings yet.', featuredFail: 'Could not load featured listings.',
@@ -961,7 +969,12 @@ Object.assign(I18N.fr, {
   dashHomeSeeker: 'TROUVER DU TRAVAIL OU UN LOGEMENT', dashHomeEmployer: 'VOS EMPLOIS ET CANDIDATURES',
   dashHomeLandlord: 'VOS LOGEMENTS ET DISPONIBILITÉS',
   dashProfile: 'MON PROFIL', dashMessages: 'MESSAGES', dashMenu: 'MENU / RÉGLAGES',
-  tabHome: 'ACCUEIL', tabProfile: 'PROFIL', tabMessages: 'MESSAGES', tabMenu: 'MENU',
+  dashSearch: 'CHERCHER UN EMPLOI OU UN LOGEMENT',
+  tabHome: 'ACCUEIL', tabSearch: 'RECHERCHE', tabProfile: 'PROFIL', tabMessages: 'MESSAGES', tabMenu: 'MENU',
+  searchRecent: 'RECHERCHES RÉCENTES', searchPopularJobs: 'EMPLOIS POPULAIRES', searchPopularHouses: 'LOGEMENTS POPULAIRES',
+  searchClear: 'EFFACER', searchNoResults: 'Aucun emploi ni logement ne correspond à cette recherche.', searchHint: 'Tapez pour chercher — essayez « plombier » ou « chambre à Douala ».',
+  searchAll: 'TOUT', searchJobs: 'EMPLOIS', searchHouses: 'LOGEMENTS',
+  searchResults: 'Affichage de {n} résultat{s}.',
   featuredTitle: '✨ À LA UNE — NOUVEAU AUJOURD’HUI',
   featuredEmpty: 'Aucune annonce à la une pour l’instant.', featuredFail: 'Impossible de charger les annonces à la une.',
   searchPh: 'Chercher un emploi ou un logement…',
@@ -1389,7 +1402,12 @@ Object.assign(I18N.pidgin, {
   dashHomeSeeker: 'FIND WOK OR FIND HAUS', dashHomeEmployer: 'YOUR WOK DEM & APPLICATION DEM',
   dashHomeLandlord: 'YOUR HAUS DEM & WEN DEM FREE',
   dashProfile: 'MA PROFILE', dashMessages: 'MESSAGE DEM', dashMenu: 'MENU / SETTING DEM',
-  tabHome: 'HAUS', tabProfile: 'PROFILE', tabMessages: 'MESSAGE DEM', tabMenu: 'MENU',
+  dashSearch: 'FIND WOK & HAUS',
+  tabHome: 'HAUS', tabSearch: 'SEARCH', tabProfile: 'PROFILE', tabMessages: 'MESSAGE DEM', tabMenu: 'MENU',
+  searchRecent: 'RECENT SEARCH DEM', searchPopularJobs: 'POPULAR WOK DEM', searchPopularHouses: 'POPULAR HAUS DEM',
+  searchClear: 'CLEAR AM', searchNoResults: 'No wok or haus match dat search yet.', searchHint: 'Type to find wok or haus — try “plomba” or “room for Douala”.',
+  searchAll: 'ALL', searchJobs: 'WOK DEM', searchHouses: 'HAUS DEM',
+  searchResults: 'E dey show {n} result{s}.',
   featuredTitle: '✨ FEATURED — NEW TODAY',
   featuredEmpty: 'No featured listing yet.', featuredFail: 'E no fit load featured listing dem.',
   searchPh: 'Find wok or haus…',
@@ -1728,10 +1746,10 @@ function showView(name) {
   saveUiState();
 }
 
-/** Switch the dashboard tab: home | profile | messages | menu. */
+/** Switch the dashboard tab: home | search | profile | messages | menu. */
 function showTab(tab) {
   state.currentTab = tab;
-  ['home', 'profile', 'messages', 'menu'].forEach(t => {
+  ['home', 'search', 'profile', 'messages', 'menu'].forEach(t => {
     const panel = $('#tab-' + t);
     if (panel) panel.classList.toggle('hidden', t !== tab);
   });
@@ -1739,6 +1757,7 @@ function showTab(tab) {
   updateDashTitle();
   saveUiState();
   if (tab === 'home') { renderHome(); loadSavedSearches(); }
+  if (tab === 'search') renderSearchTab();
   if (tab === 'profile') loadProfileTab();
   // Messages: only reload the conversation list when no thread is
   // open. openThread() sets state.threadPartner first and then calls
@@ -2631,6 +2650,106 @@ function renderPopular(wrap, rows, type) {
     });
     wrap.appendChild(b);
   });
+}
+/** SEARCH TAB — Instagram-style Explore/Search, HomeWork237's own look:
+    a prominent search bar at the top, recent searches and popular
+    jobs/houses underneath, results as you type. It shares the Home
+    search (state.feedQuery + loadFeed, jobs + houses) — the Search tab
+    is a different view of the same search, not a second search engine.
+    Recent searches live only on the device (localStorage), never on
+    the server. */
+const RECENT_SEARCHES_KEY = 'hw237_recent_searches';
+function loadSearchRecents() {
+  try { state.searchRecents = JSON.parse(localStorage.getItem(RECENT_SEARCHES_KEY) || '[]') || []; }
+  catch (_) { state.searchRecents = []; }
+  if (!Array.isArray(state.searchRecents)) state.searchRecents = [];
+}
+function saveRecentSearch(q) {
+  q = String(q || '').trim();
+  if (!q) return;
+  loadSearchRecents();
+  state.searchRecents = [q, ...state.searchRecents.filter(x => String(x).toLowerCase() !== q.toLowerCase())].slice(0, 8);
+  try { localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(state.searchRecents)); } catch (_) { /* private mode */ }
+}
+function renderSearchRecents() {
+  const wrap = $('#searchRecents');
+  if (!wrap) return;
+  loadSearchRecents();
+  const box = $('#searchRecentWrap');
+  if (box) box.classList.toggle('hidden', !state.searchRecents.length);
+  wrap.innerHTML = '';
+  state.searchRecents.forEach(q => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip recent-chip'; b.textContent = '🔍 ' + q;
+    b.addEventListener('click', () => setSearchQuery(q));
+    wrap.appendChild(b);
+  });
+}
+/** Run a search from either search bar and show it in the Search tab. */
+function setSearchQuery(q) {
+  state.feedQuery = String(q || '').trim();
+  const home = $('#searchInput'), tab = $('#searchTabInput');
+  if (home) home.value = state.feedQuery;
+  if (tab) tab.value = state.feedQuery;
+  syncSearchClearBtn();
+  loadFeed().then(renderSearchResults);
+}
+function syncSearchClearBtn() {
+  const c = $('#searchTabClear');
+  if (c) c.classList.toggle('hidden', !( $('#searchTabInput') && $('#searchTabInput').value.trim() ));
+}
+/** Results for the Search tab, from the jobs/houses loadFeed just fetched. */
+function renderSearchResults() {
+  const results = $('#searchResults'), explore = $('#searchExplore'), status = $('#searchStatus');
+  if (!results) return;
+  const hasQ = !!(state.feedQuery || '').trim() || !!state.feedCategory;
+  if (explore) explore.classList.toggle('hidden', hasQ);
+  results.innerHTML = '';
+  if (!hasQ) { if (status) status.textContent = ''; return; }
+  const jobs = state.searchType === 'house' ? [] : state.jobs;
+  const houses = state.searchType === 'job' ? [] : state.houses;
+  const total = jobs.length + houses.length;
+  jobs.forEach(j => results.appendChild(listingCard(j, 'job')));
+  houses.forEach(h => results.appendChild(listingCard(h, 'house')));
+  if (status) status.textContent = total === 0 ? t('searchNoResults') : t('searchResults', { n: total, s: total === 1 ? '' : 's' });
+}
+/** Popular rows inside the Search tab (same /api/popular as Home). */
+async function loadSearchPopular() {
+  const wj = $('#searchPopularJobs'), wh = $('#searchPopularHouses');
+  if (!wj || !wh) return;
+  try {
+    const data = await api('/api/popular');
+    renderSearchPopularRows(wj, data.jobs || [], 'job');
+    renderSearchPopularRows(wh, data.houses || [], 'house');
+  } catch (_) { /* popular is a bonus — search works without it */ }
+}
+function renderSearchPopularRows(wrap, rows, type) {
+  wrap.innerHTML = '';
+  if (!rows.length) { wrap.classList.add('hidden'); return; }
+  wrap.classList.remove('hidden');
+  rows.forEach((r) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip popular-chip' + (state.feedCategory === r.name ? ' active' : '');
+    b.textContent = String(r.name).toUpperCase() + ' (' + r.count + ')';
+    b.addEventListener('click', () => {
+      state.feedFilter = type;
+      state.feedCategory = r.name;
+      state.searchType = type;
+      $$('[data-search-type]').forEach(c => c.classList.toggle('active', c.dataset.searchType === type));
+      setSearchQuery(r.name);
+    });
+    wrap.appendChild(b);
+  });
+}
+/** Open (or refresh) the Search tab: recents, popular, results. */
+function renderSearchTab() {
+  const tabInput = $('#searchTabInput');
+  if (tabInput) tabInput.value = state.feedQuery || '';
+  syncSearchClearBtn();
+  renderSearchRecents();
+  loadSearchPopular();
+  renderSearchResults();
 }
 /** "Near me": browser geolocation with permission. If the user declines,
     fall back to the city on their profile (city matches first). Privacy:
@@ -4389,6 +4508,48 @@ function init() {
   $('#searchInput').addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); clearTimeout(searchTimer); state.feedQuery = ev.target.value.trim(); loadFeed(); }
   });
+  // Search tab (Instagram-style): same search, results as you type.
+  // Typing here runs the same loadFeed as Home, then paints the tab's
+  // own results; Enter saves the search in Recents (device only).
+  let searchTabTimer = null;
+  const searchTabInput = $('#searchTabInput');
+  if (searchTabInput) {
+    searchTabInput.addEventListener('input', (ev) => {
+      clearTimeout(searchTabTimer);
+      syncSearchClearBtn();
+      searchTabTimer = setTimeout(() => setSearchQuery(ev.target.value), 300);
+    });
+    searchTabInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault(); clearTimeout(searchTabTimer);
+        saveRecentSearch(ev.target.value);
+        renderSearchRecents();
+        setSearchQuery(ev.target.value);
+      }
+    });
+  }
+  const searchTabClear = $('#searchTabClear');
+  if (searchTabClear) searchTabClear.addEventListener('click', () => {
+    state.feedQuery = ''; state.feedCategory = '';
+    const home = $('#searchInput'), tab = $('#searchTabInput');
+    if (home) home.value = ''; if (tab) tab.value = '';
+    syncSearchClearBtn();
+    loadFeed().then(renderSearchResults);
+    if (tab) tab.focus();
+  });
+  const searchClearRecent = $('#searchClearRecent');
+  if (searchClearRecent) searchClearRecent.addEventListener('click', () => {
+    try { localStorage.removeItem(RECENT_SEARCHES_KEY); } catch (_) {}
+    state.searchRecents = [];
+    renderSearchRecents();
+  });
+  $$('[data-search-type]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      state.searchType = chip.dataset.searchType;
+      $$('[data-search-type]').forEach(c => c.classList.toggle('active', c === chip));
+      renderSearchResults();
+    });
+  });
   $$('[data-feed-filter]').forEach(chip => {
     chip.addEventListener('click', () => {
       state.feedFilter = chip.dataset.feedFilter;
@@ -4908,7 +5069,7 @@ function init() {
       }
       if (savedUi.roleChoice) state.roleChoice = savedUi.roleChoice;
       showView('app');
-      showTab(['home', 'profile', 'messages', 'menu'].includes(tab) ? tab : 'home');
+      showTab(['home', 'search', 'profile', 'messages', 'menu'].includes(tab) ? tab : 'home');
       if (savedUi.feedMode === 'list' || savedUi.feedMode === 'reel') setFeedMode(savedUi.feedMode);
       loadFeed(); loadApplications();
     };

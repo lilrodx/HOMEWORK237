@@ -851,3 +851,24 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 .pw-rules li.ok::before { content: '✓ '; }
 #twoFaSecret, #twoFaBackupList { overflow-wrap: anywhere; font-size: 0.9rem; }
 #securitySection .menu-row { flex-wrap: wrap; }
+
+/* ---------- search tab (Instagram-style Explore/Search, own branding) ---------- */
+/* A dedicated Search tab (founder: "the search tab can resemble that of
+   instagram"): a prominent search bar at the top, recent searches and
+   popular jobs/houses underneath, results as you type. HomeWork237's
+   own green/white branding — not a copy of Instagram. The bar reuses
+   the sticky .search-row, so it stays pinned while results scroll. */
+.search-tab { padding-top: 0.25rem; }
+.search-tab-bar { margin-top: 0.25rem; }
+.search-clear { flex: 0 0 auto; width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 50%; font-size: 0.8rem; }
+.search-type-row { display: flex; gap: 0.35rem; flex-wrap: wrap; margin: 0.55rem 0 0.25rem; }
+.search-type-row .chip { font-size: 0.75rem; padding: 0.25rem 0.7rem; }
+.search-section { margin: 0.7rem 0; }
+.search-section h4 { margin: 0 0 0.4rem; font-size: 0.75rem; letter-spacing: 0.08em; color: var(--dim); }
+.search-section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.search-section-head h4 { margin: 0; }
+.search-clear-btn { font-size: 0.75rem; padding: 0.2rem 0.5rem; }
+.search-recents { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.recent-chip { font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.6rem; text-transform: none; letter-spacing: 0; }
+#searchResults { margin-top: 0.6rem; }
+#searchStatus { margin-top: 0.6rem; }

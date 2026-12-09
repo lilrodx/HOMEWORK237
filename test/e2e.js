@@ -721,6 +721,12 @@ async function main() {
     // Search tab was added — the four-tab structure (Home / Profile /
     // Messages / Menu) stays as agreed; the sticky bar does that job.
     check('Home search is a slim sticky bar at the top of the feed', stylesCssCompact.text.includes('.search-row { display: flex; gap: 0.5rem; align-items: center; position: sticky; top: 52px;') && stylesCssCompact.text.includes('#searchInput { border: 0; background: transparent; height: 34px;') && page.text.includes('Search jobs and houses') && appJsFilter.text.includes("searchPh: 'Search jobs and houses…") && page.text.includes('searchInput'));
+    // SEARCH TAB (2026-12-09, founder: "the search tab can resemble
+    // that of instagram"): a 5th bottom tab 🔍 SEARCH with its own
+    // panel — prominent search bar, recent searches + popular jobs /
+    // houses underneath, results as you type from the same Home search
+    // (state.feedQuery + loadFeed). Recents live only on the device.
+    check('Search tab exists: 🔍 SEARCH bottom tab + Instagram-style panel (recents, popular, live results)', page.text.includes('data-tab="search"') && page.text.includes('tab-search') && page.text.includes('searchTabInput') && page.text.includes('searchRecents') && page.text.includes('searchPopularJobs') && page.text.includes('searchPopularHouses') && page.text.includes('searchResults') && appJsFilter.text.includes('renderSearchTab') && appJsFilter.text.includes('renderSearchResults') && appJsFilter.text.includes('RECENT_SEARCHES_KEY') && appJsFilter.text.includes('loadSearchPopular') && appJsFilter.text.includes("tabSearch: 'SEARCH'") && appJsFilter.text.includes("dashSearch: 'SEARCH JOBS & HOUSES'") && stylesCssCompact.text.includes('.search-tab-bar'));
     // AI ADVISER IN MESSAGES (2026-12-09): Ask HomeWork AI is pinned at
     // the top of the Messages list as a chat (not a person — it never
     // touches /api/messages) and opens a thread that shares the Home

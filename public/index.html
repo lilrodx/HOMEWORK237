@@ -428,6 +428,44 @@
         </div>
       </div>
 
+      <!-- SEARCH tab — Instagram-style Explore/Search, HomeWork237's own
+           look: a prominent search bar at the top, recent searches and
+           popular jobs/houses underneath, results as you type. Same
+           search as Home (jobs + houses, same filters) — it shares
+           state.feedQuery with the Home search bar. -->
+      <div id="tab-search" class="tab-panel hidden">
+        <div class="search-tab">
+          <div class="search-row search-tab-bar">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input type="search" id="searchTabInput" placeholder="Search jobs and houses…" data-i18n-ph="searchPh"
+              aria-label="Search jobs and houses" data-i18n-aria="searchAria" autocomplete="off">
+            <button class="icon-btn search-clear hidden" type="button" id="searchTabClear" aria-label="Clear search">✕</button>
+          </div>
+          <div class="search-type-row" role="tablist" aria-label="Search jobs, houses, or both">
+            <button type="button" class="chip search-type active" data-search-type="all" data-i18n="searchAll">ALL</button>
+            <button type="button" class="chip search-type" data-search-type="job" data-i18n="searchJobs">JOBS</button>
+            <button type="button" class="chip search-type" data-search-type="house" data-i18n="searchHouses">HOUSES</button>
+          </div>
+          <div id="searchExplore">
+            <div class="search-section" id="searchRecentWrap">
+              <div class="search-section-head"><h4 data-i18n="searchRecent">RECENT SEARCHES</h4><button class="btn btn-ghost search-clear-btn" type="button" id="searchClearRecent" data-i18n="searchClear">CLEAR</button></div>
+              <div id="searchRecents" class="search-recents"></div>
+            </div>
+            <div class="search-section">
+              <h4 data-i18n="searchPopularJobs">POPULAR JOBS</h4>
+              <div id="searchPopularJobs" class="popular-row"></div>
+            </div>
+            <div class="search-section">
+              <h4 data-i18n="searchPopularHouses">POPULAR HOUSES</h4>
+              <div id="searchPopularHouses" class="popular-row"></div>
+            </div>
+            <p class="dim center" data-i18n="searchHint">Type to search jobs and houses — try “plumber” or “room in Douala”.</p>
+          </div>
+          <div id="searchResults" class="feed"></div>
+          <p class="dim center" id="searchStatus" role="status"></p>
+        </div>
+      </div>
+
       <!-- PROFILE tab — like the prototype: photo header, edit form,
            ratings & reviews, saved listings -->
       <div id="tab-profile" class="tab-panel hidden">
@@ -601,6 +639,7 @@
       <!-- bottom tab bar (mobile-first, also shown on desktop) -->
       <nav class="tabbar" aria-label="Dashboard tabs">
         <button type="button" class="tab-btn active" data-tab="home">🏠<span data-i18n="tabHome">HOME</span></button>
+        <button type="button" class="tab-btn" data-tab="search">🔍<span data-i18n="tabSearch">SEARCH</span></button>
         <button type="button" class="tab-btn" data-tab="profile">👤<span data-i18n="tabProfile">PROFILE</span></button>
         <button type="button" class="tab-btn" data-tab="messages">💬<span data-i18n="tabMessages">MESSAGES</span><span class="tab-badge hidden" id="tabMsgBadge">0</span></button>
         <button type="button" class="tab-btn" data-tab="menu">☰<span data-i18n="tabMenu">MENU</span></button>

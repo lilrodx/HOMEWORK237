@@ -1,6 +1,6 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
-## 2026-12-09 — AI box + filter controls + sticky search — presentability pass — NOT LIVE YET
+## 2026-12-09 — AI box + filter controls + sticky search + Instagram-style Search tab — presentability pass — NOT LIVE YET
 
 The founder re-sent the AI-box screenshot: "can you make this smaller and more presentable it looks crowded". Then, in the same build: "this too" for the NEAR ME / SAVE THIS SEARCH / MAP VIEW buttons and the ALL / DELIVERY PERSON / APARTMENT category pills. Then: "Make the search bar more evident and maybe make its own tab if possible on the home page suspend it at the top so you dont need to scroll back up to search for something but it should not be too large".
 
@@ -28,9 +28,17 @@ The founder re-sent the AI-box screenshot: "can you make this smaller and more p
 - **No dedicated Search tab was added** — deliberately: the agreed Home / Profile / Messages / Menu four-tab structure stays, and the sticky bar does the job a fifth tab would have done.
 - Search behaviour unchanged: same `#searchInput`, same `input`/`keydown` handlers, jobs + houses, filters, Near Me all work as before.
 
+**4. Search tab — Instagram-style (added in the same build, founder follow-up: "the search tab can resemble that of instagram").**
+- A **5th bottom tab 🔍 SEARCH** (Home / Search / Profile / Messages / Menu) with its own panel, HomeWork237's own green/white branding — not a copy of Instagram.
+- **Prominent search bar at the top** (reuses the sticky `.search-row`, so it stays pinned while results scroll), with a ✕ clear button.
+- **Recent searches** underneath (device-only localStorage `hw237_recent_searches`, max 8, saved on Enter, tap one to search again, CLEAR to wipe) and **Popular Jobs / Popular Houses** rows from the real `/api/popular` counts (tap one to search that category).
+- **Results as you type** (300ms debounce): the tab shares the Home search — `state.feedQuery` + `loadFeed()` (jobs + houses) — and paints `listingCard` results in `#searchResults`, with ALL / JOBS / HOUSES type pills and a plain count or "No jobs or houses match that search yet."
+- The Home search bar and the Search tab stay in sync (both ways via `setSearchQuery`); refresh still always lands on Home (boot restores `'home'`, unchanged); language change re-renders the open tab including Search (the `applyI18n` tab list and the boot restore list both now include `'search'`).
+- i18n keys added in EN/FR/Pidgin (`tabSearch`, `dashSearch`, `searchRecent`, `searchPopularJobs/Houses`, `searchClear`, `searchNoResults`, `searchHint`, `searchAll/Jobs/Houses`, `searchResults`).
+
 **Files changed:** `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`. Cache-buster `v=20261208k` → `v=20261208l` (app.js + styles.css).
 
-**Verification done here.** `node --check` clean on app.js/test; `npm test` **276 passed, 0 failed** (was 274; +2 new checks: compact filter controls, slim sticky search — the AI-box check was rewritten, not added). No jsdom in this tree, so no simulated-browser tap-through was possible here.
+**Verification done here.** `node --check` clean on app.js/test; `npm test` **277 passed, 0 failed** (was 276; +1 new check: Search tab exists with recents/popular/live results). No jsdom in this tree, so no simulated-browser tap-through was possible here.
 
 **NOT live yet — parent action required.** Same constraint as every pass: no git repo in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route) and wait for the Render redeploy. **Live verification still needed after the deploy:** (a) homepage serves `v=20261208l`; (b) live `styles.css` contains the wrapped 3-chip row, `max-height: 100px`, `.ask-chat:empty`, the 32px `.search-actions .btn`, the 0.72rem `.popular-chip`, and `position: sticky; top: 52px` on `.search-row`; (c) a real phone-width browser screenshot shows the AI box as a small clean strip (3 short chips, no scrollbar, short input row), the filter buttons/pills small, and the search bar staying pinned at the top while scrolling the feed. Do not tell the user the look is confirmed until that screenshot check passes. **Hard-refresh instruction for his phone:** if he still sees the old crowded box after the deploy, close the tab completely and reopen https://homework237.onrender.com (or pull down to refresh on the tab) — the old CSS was cached under `v=20261208k`.
 
