@@ -30,7 +30,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208s">
+  <link rel="stylesheet" href="styles.css?v=20261208t">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -333,8 +333,8 @@
           </div>
           <div class="search-row">
             <span class="search-icon" aria-hidden="true">🔍</span>
-            <input type="search" id="searchInput" placeholder="Search jobs and houses…" data-i18n-ph="searchPh"
-              aria-label="Search jobs or houses" data-i18n-aria="searchAria">
+            <input type="search" id="searchInput" name="search" placeholder="Search jobs and houses…" data-i18n-ph="searchPh"
+              aria-label="Search jobs or houses" data-i18n-aria="searchAria" autocomplete="off" autocapitalize="off" spellcheck="false">
             <button class="btn btn-primary ask-ai-btn" type="button" id="askAiHomeBtn" aria-label="Ask HomeWork AI"><span aria-hidden="true">✨</span> <span data-i18n="askBtn">ASK AI</span></button>
           </div>
           <div class="search-actions">
@@ -403,8 +403,8 @@
         <div class="search-tab">
           <div class="search-row search-tab-bar">
             <span class="search-icon" aria-hidden="true">🔍</span>
-            <input type="search" id="searchTabInput" placeholder="Search jobs and houses…" data-i18n-ph="searchPh"
-              aria-label="Search jobs and houses" data-i18n-aria="searchAria" autocomplete="off">
+            <input type="search" id="searchTabInput" name="search" placeholder="Search jobs and houses…" data-i18n-ph="searchPh"
+              aria-label="Search jobs and houses" data-i18n-aria="searchAria" autocomplete="off" autocapitalize="off" spellcheck="false">
             <button class="icon-btn search-clear hidden" type="button" id="searchTabClear" aria-label="Clear search">✕</button>
           </div>
           <div class="search-type-row" role="tablist" aria-label="Search jobs, houses, or both">
@@ -734,6 +734,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=20261208s"></script>
+  <script src="app.js?v=20261208t"></script>
 </body>
 </html>

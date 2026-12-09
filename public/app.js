@@ -2501,6 +2501,23 @@ function renderSearchRecents() {
     wrap.appendChild(b);
   });
 }
+/** The search bars must be EMPTY on every load / reload (2026-12-09).
+    Root cause: the Home search input had no name and no autocomplete
+    attribute, so the browser treated the first bare text input on the
+    dashboard as a username/email field and autofilled the saved login
+    email into it on every refresh. No code ever put the email there —
+    state.feedQuery starts '' and nothing restores a query from storage;
+    recent searches are chips only, never written into the input.
+    Belt and braces: autocomplete="off" on the inputs (index.html) AND
+    this clear, run at boot, on window load (autofill often lands after
+    DOMContentLoaded) and on pageshow (back/forward-cache restores). */
+function clearSearchInputs() {
+  state.feedQuery = '';
+  const home = $('#searchInput'), tab = $('#searchTabInput');
+  if (home) home.value = '';
+  if (tab) tab.value = '';
+  syncSearchClearBtn();
+}
 /** Run a search from either search bar and show it in the Search tab. */
 function setSearchQuery(q) {
   state.feedQuery = String(q || '').trim();
@@ -4293,6 +4310,12 @@ function initInstallApp() {
 function init() {
   applyTheme(localStorage.getItem('hw237_theme') || 'light');
   applyI18n(); // language first, so the first paint is already translated
+  // Search bars start empty on every load — see clearSearchInputs().
+  // Autofill can land after DOMContentLoaded, and the back/forward
+  // cache restores old values, so clear again on load and pageshow.
+  clearSearchInputs();
+  window.addEventListener('load', clearSearchInputs);
+  window.addEventListener('pageshow', clearSearchInputs);
   initResponsive(); // mobile menu, press states, button ripple
   initInstallApp(); // service worker + INSTALL APP buttons (landing + Menu)
 

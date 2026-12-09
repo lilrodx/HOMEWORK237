@@ -724,7 +724,7 @@ async function main() {
     check('Post cards are compact: 140px photo, tight body, small type, 14px radius, 0.6rem feed gap', stylesCssCompact.text.includes('.listing-card img { width: 100%; height: 140px;') && stylesCssCompact.text.includes('.listing-body { padding: 0.6rem 0.75rem 0.7rem; }') && stylesCssCompact.text.includes('.listing-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;') && stylesCssCompact.text.includes('.feed { display: grid; gap: 0.6rem; }'));
     check('Reel is gone entirely: no reel tab, reel feed, reel cards or reel mode in page, app.js or CSS', !page.text.includes('reelFeed') && !page.text.includes('feedModeReel') && !page.text.includes('REEL') && !appJsAsk.text.includes('renderReel') && !appJsAsk.text.includes('reelCard') && !appJsAsk.text.includes('setFeedMode') && !appJsAsk.text.includes('feedMode') && !stylesCssCompact.text.includes('.reel-feed') && !stylesCssCompact.text.includes('.reel-card'));
     check('Applications live in the Messages tab, not on the homepages: clear APPLICATIONS section with sent + received lists, withdraw/accept/reject/message still wired', page.text.includes('appsSection') && page.text.includes('appsMineList') && page.text.includes('appsReceivedList') && page.text.includes('data-i18n="appsTitle"') && !page.text.includes('seekerAppsHome') && !page.text.includes('employerApps') && appJsAsk.text.includes('renderSeekerApplications') && appJsAsk.text.includes('renderEmployerApplications') && appJsAsk.text.includes("t('withdraw')") && appJsAsk.text.includes("t('acceptBtn')") && appJsAsk.text.includes("t('rejectBtn')"));
-    check('cache-buster is v=20261208s so phones pick up this build', page.text.includes('v=20261208s'));
+    check('cache-buster is v=20261208t so phones pick up this build', page.text.includes('v=20261208t'));
     // MESSAGES — SINGLE HEADING + COMPACT APPLICATIONS (2026-12-09,
     // founder: "Messages should not appear twice… the application box
     // is too big… only shows what you applied for and the status of
@@ -760,6 +760,14 @@ async function main() {
     // Search tab was added — the four-tab structure (Home / Profile /
     // Messages / Menu) stays as agreed; the sticky bar does that job.
     check('Home search is a slim sticky bar at the top of the feed', stylesCssCompact.text.includes('.search-row { display: flex; gap: 0.5rem; align-items: center; position: sticky; top: 52px;') && stylesCssCompact.text.includes('#searchInput { border: 0; background: transparent; height: 34px;') && page.text.includes('Search jobs and houses') && appJsFilter.text.includes("searchPh: 'Search jobs and houses…") && page.text.includes('searchInput'));
+    // EMPTY SEARCH ON EVERY RELOAD (2026-12-09, founder: "every time
+    // I refresh it does this" — the search bar was filled with his
+    // login email). Root cause: the Home search input had no name and
+    // no autocomplete attribute, so the browser autofilled the saved
+    // login email into it. Fix: autocomplete="off" on both search
+    // inputs + clearSearchInputs() at boot, on load and on pageshow.
+    // Recents stay as chips only, never written into the input value.
+    check('Search bars are empty on every reload: autocomplete off on both search inputs, clearSearchInputs on boot/load/pageshow, no query restored from storage', page.text.includes('id="searchInput" name="search"') && page.text.includes('autocomplete="off"') && page.text.includes('id="searchTabInput" name="search"') && appJsFilter.text.includes('function clearSearchInputs()') && appJsFilter.text.includes("window.addEventListener('load', clearSearchInputs)") && appJsFilter.text.includes("window.addEventListener('pageshow', clearSearchInputs)") && appJsFilter.text.includes("state.feedQuery = ''") && !appJsFilter.text.includes("localStorage.getItem('hw237_feedQuery')") && !appJsFilter.text.includes("localStorage.getItem('hw237_search')"));
     // SEARCH TAB (2026-12-09, founder: "the search tab can resemble
     // that of instagram"): a 5th bottom tab 🔍 SEARCH with its own
     // panel — prominent search bar, recent searches + popular jobs /
