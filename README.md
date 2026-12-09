@@ -1,7 +1,7 @@
 # HomeWork237 — portable build (Render + Supabase)
 
 Find work and find a home in Cameroon, in one place, at a fair price, without
-being cheated. Built by a young developer. Pilot city: Douala.
+being cheated. Built by LIL ROD X. Pilot city: Douala.
 
 This is the portable port of the HomeWork237 app that lived in Muse. It is a
 single Node service: an Express JSON API + a static single-page frontend.
@@ -10,7 +10,7 @@ and photo storage.
 
 ## What it does
 
-- Landing page (Home / About / Contact) with the story of a young developer and live stats
+- Landing page (Home / About / Contact) with the founder story and live stats
 - Sign-up / login with email + password, three roles: seeker, employer, landlord
   (Google and Facebook sign-in are not available yet — the sign-up screen says so)
 - Three dashboards, each with Home / Profile / Messages / Menu tabs

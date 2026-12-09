@@ -581,8 +581,8 @@ const CHAT = {
       "Good question! I'm Ask HomeWork AI. I live inside the HomeWork237 app and I help you find work and find a home — I search live listings, explain fair pay and rent, warn about scams, and help you write posts. I'm an AI, not a human.",
     ],
     creator: [
-      "I was built for HomeWork237 by a young developer. He built this app so no young person gets cheated out of a job or a home.",
-      "A young developer built me, as part of HomeWork237 — he made this app so young people in Cameroon can find work and a home without being cheated.",
+      "I was built for HomeWork237 by LIL ROD X. He built this app so no young person gets cheated out of a job or a home.",
+      "LIL ROD X built me, as part of HomeWork237 — he made this app so young people in Cameroon can find work and a home without being cheated.",
     ],
     capabilities: [
       "Here's what I can do: find live jobs and houses for you — try 'plumber in Douala' or 'room in Bonabéri'. I can tell you if a price looks fair, using only real listings; warn you about scams; explain a job or a house type, with advantages and disadvantages; and help you write a job post, a house listing or an application message. Try one!",
@@ -653,7 +653,7 @@ const CHAT = {
       "Bonne question ! Je suis Ask HomeWork AI. Je vis dans l'application HomeWork237 et je vous aide à trouver un travail et un logement — je cherche les annonces en direct, j'explique les salaires et loyers justes, je vous avertis des arnaques, et je vous aide à rédiger des annonces. Je suis une IA, pas un humain.",
     ],
     creator: [
-      "J'ai été créé pour HomeWork237 par un jeune développeur. Il a créé cette application pour qu'aucun jeune ne se fasse arnaquer pour un emploi ou un logement.",
+      "J'ai été créé pour HomeWork237 par LIL ROD X. Il a créé cette application pour qu'aucun jeune ne se fasse arnaquer pour un emploi ou un logement.",
     ],
     capabilities: [
       "Voici ce que je peux faire : trouver des emplois et des logements en direct — essayez « plombier à Douala » ou « chambre à Bonabéri ». Je peux vous dire si un prix semble juste, en utilisant uniquement les annonces réelles ; vous avertir des arnaques ; expliquer un métier ou un type de logement, avec avantages et inconvénients ; et vous aider à rédiger une annonce ou un message de candidature. Essayez !",
@@ -713,7 +713,7 @@ const CHAT = {
       "Good question! Na Ask HomeWork AI. I dey live inside HomeWork237 app and I dey help you find wok and find haus — I dey search live listing, explain fair pay and rent, warn about scam, and help you write post. I be AI, I no be human.",
     ],
     creator: [
-      "One young developer build me, for HomeWork237 — e build dis app so no young pesin go get cheat for wok or haus.",
+      "Na LIL ROD X build me, for HomeWork237 — e build dis app so no young pesin go get cheat for wok or haus.",
     ],
     capabilities: [
       "Here na wetin I fit do: find live wok and haus for you — try 'plomba for Douala' or 'rum for Bonabéri'. I fit tell you if price fair, using only real listing; warn you about scam; explain wok or haus type, with good side and bad side; and help you write wok post, haus listing or application message. Try one!",
