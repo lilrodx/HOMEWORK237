@@ -10,8 +10,14 @@ create table if not exists users (
   role text check (role in ('seeker','employer','landlord')) not null,
   phone text, city text, bio text,
   is_owner boolean default false,
-  avatar_url text
+  avatar_url text,
+  google_id text unique,
+  facebook_id text unique
 );
+-- Social sign-in columns for databases created before OAuth was added
+-- (initDb runs this file on every startup, so existing tables get them too).
+alter table users add column if not exists google_id text unique;
+alter table users add column if not exists facebook_id text unique;
 create table if not exists jobs (
   id uuid primary key default gen_random_uuid(),
   employer_id uuid references users(id) not null,

@@ -159,6 +159,8 @@ const state = {
   feedTotals: { job: 0, house: 0 },
   feedHasMore: { job: false, house: false },
   feedLoading: false,
+  feedGen: 0, // increments on every loadFeed(): a stale fetch for the old
+  // Jobs/Houses tab must never overwrite the new tab's list
   feedLoadedOnce: false, // set after the first successful feed load
   feedError: null,       // last feed load error, shown in plain words + retry
   feedLoadingSince: 0,   // when the current feed load started (stale-lock guard)
@@ -466,7 +468,7 @@ Object.assign(I18N.en, {
   authLogin: 'LOG IN', authRegister: 'CREATE ACCOUNT',
   email: 'EMAIL', password: 'PASSWORD', forgot: 'Forgot password?',
   resetTitle: 'RESET YOUR PASSWORD',
-  resetLead: 'Enter the email of your account. If an account exists, a reset link will be sent — and because no email sender is set up yet, ask the owner (NJODZEKA MARC-RODNEY) for your reset link.',
+  resetLead: 'Enter the email of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the owner (NJODZEKA MARC-RODNEY) for your reset link.',
   resetSend: 'SEND RESET LINK', backLogin: '← BACK TO LOG IN',
   newPassTitle: 'CHOOSE A NEW PASSWORD',
   newPassLead: 'Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.',
@@ -478,7 +480,8 @@ Object.assign(I18N.en, {
   seekerRole: 'SEEKER', seekerRoleSub: 'looking for work / a home',
   employerRole: 'EMPLOYER', employerRoleSub: 'hiring people',
   landlordRole: 'LANDLORD / AGENT', landlordRoleSub: 'offering houses',
-  googleNote: 'Google and Facebook sign-in are not available yet — accounts are email + password for now.',
+  googleNote: 'Google and Facebook sign-in work once the owner adds the app keys in Render — email + password works right now.',
+  socialOr: 'OR CONTINUE WITH', googleBtn: 'CONTINUE WITH GOOGLE', facebookBtn: 'CONTINUE WITH FACEBOOK',
   createAccountBtn: 'CREATE ACCOUNT',
   loggingIn: 'Logging in…', creatingAccount: 'Creating your account…',
   welcomeBack: 'Welcome back!', accountCreated: 'Account created — welcome to HomeWork237!',
@@ -870,7 +873,7 @@ Object.assign(I18N.fr, {
   authLogin: 'SE CONNECTER', authRegister: 'CRÉER UN COMPTE',
   email: 'E-MAIL', password: 'MOT DE PASSE', forgot: 'Mot de passe oublié ?',
   resetTitle: 'RÉINITIALISER VOTRE MOT DE PASSE',
-  resetLead: 'Entrez l’e-mail de votre compte. Si un compte existe, un lien de réinitialisation sera envoyé — et comme aucun service d’e-mail n’est encore configuré, demandez votre lien au propriétaire (NJODZEKA MARC-RODNEY).',
+  resetLead: 'Entrez l’e-mail de votre compte. Si un compte existe, un lien de réinitialisation sera envoyé à cet e-mail. Si vous ne le recevez pas, demandez votre lien au propriétaire (NJODZEKA MARC-RODNEY).',
   resetSend: 'ENVOYER LE LIEN', backLogin: '← RETOUR À LA CONNEXION',
   newPassTitle: 'CHOISISSEZ UN NOUVEAU MOT DE PASSE',
   newPassLead: 'Votre ancien mot de passe cessera de fonctionner dès que vous aurez défini le nouveau. Ce lien ne fonctionne qu’une fois et expire après 1 heure.',
@@ -882,7 +885,8 @@ Object.assign(I18N.fr, {
   seekerRole: 'CHERCHEUR', seekerRoleSub: 'à la recherche d’un emploi / d’un logement',
   employerRole: 'EMPLOYEUR', employerRoleSub: 'qui embauche',
   landlordRole: 'PROPRIÉTAIRE / AGENT', landlordRoleSub: 'qui propose des logements',
-  googleNote: 'La connexion Google et Facebook n’est pas encore disponible — les comptes sont par e-mail et mot de passe pour l’instant.',
+  googleNote: 'La connexion Google et Facebook fonctionne une fois que le propriétaire a ajouté les clés dans Render — l’e-mail et le mot de passe fonctionnent dès maintenant.',
+  socialOr: 'OU CONTINUER AVEC', googleBtn: 'CONTINUER AVEC GOOGLE', facebookBtn: 'CONTINUER AVEC FACEBOOK',
   createAccountBtn: 'CRÉER UN COMPTE',
   loggingIn: 'Connexion…', creatingAccount: 'Création de votre compte…',
   welcomeBack: 'Bon retour !', accountCreated: 'Compte créé — bienvenue sur HomeWork237 !',
@@ -1290,7 +1294,7 @@ Object.assign(I18N.pidgin, {
   authLogin: 'ENTER', authRegister: 'MEK ACCOUNT',
   email: 'EMAIL', password: 'PASSWORD', forgot: 'You forget password?',
   resetTitle: 'RESET YOUR PASSWORD',
-  resetLead: 'Enter di email of your account. If account exist, dem go send reset link — and because no email sender don set yet, ask di owner (NJODZEKA MARC-RODNEY) for your reset link.',
+  resetLead: 'Enter di email of your account. If account exist, dem go send reset link to dat email. If you no get am, ask di owner (NJODZEKA MARC-RODNEY) for your reset link.',
   resetSend: 'SEND RESET LINK', backLogin: '← BACK TO ENTER',
   newPassTitle: 'CHOOSE NEW PASSWORD',
   newPassLead: 'Your old password go stop to wok as soon as you set di new one. Dis link dey wok one time and e go expire after 1 hour.',
@@ -1302,7 +1306,8 @@ Object.assign(I18N.pidgin, {
   seekerRole: 'SEEKER', seekerRoleSub: 'dey find wok / haus',
   employerRole: 'EMPLOYER', employerRoleSub: 'dey hire people',
   landlordRole: 'LANDLORD / AGENT', landlordRoleSub: 'get haus to give',
-  googleNote: 'Google and Facebook sign-in never ready yet — account na email + password for now.',
+  googleNote: 'Google and Facebook sign-in go wok once di owner don add di app keys for Render — email + password dey wok now.',
+  socialOr: 'OR CONTINUE WIT', googleBtn: 'CONTINUE WIT GOOGLE', facebookBtn: 'CONTINUE WIT FACEBOOK',
   createAccountBtn: 'MEK ACCOUNT',
   loggingIn: 'E dey enter…', creatingAccount: 'E dey mek your account…',
   welcomeBack: 'Welcome back!', accountCreated: 'Account don ready — welcome to HomeWork237!',
@@ -1767,19 +1772,25 @@ function initScrollReveals() {
     Tapping a preview card asks the visitor to create a free account. */
 let landingTab = 'jobs';
 let landingData = { jobs: null, houses: null };
+let landingError = false; // true only when the preview fetch actually failed
 
 function renderLandingPreview() {
   const wrap = $('#landingPreview');
   const status = $('#landingPreviewStatus');
   if (!wrap) return;
   const isJobs = landingTab === 'jobs';
-  const items = (isJobs ? landingData.jobs : landingData.houses) || [];
+  // Keep the null sentinel: landingData starts null while the preview
+  // is loading. (The old code did `... || []` here, which turned the
+  // loading state into an empty list, so the preview flashed a false
+  // "No jobs posted yet" before the listings had even arrived.)
+  const items = isJobs ? landingData.jobs : landingData.houses;
   document.querySelectorAll('[data-landing-tab]').forEach(btn => {
     const active = btn.getAttribute('data-landing-tab') === landingTab;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
-  if (items === null) { status.textContent = t('landingLoading'); return; }
+  if (landingError) { status.textContent = t('landingUnavailable'); wrap.innerHTML = ''; return; }
+  if (items === null) { status.textContent = t('landingLoading'); wrap.innerHTML = ''; return; }
   if (!items.length) {
     status.textContent = '';
     wrap.innerHTML =
@@ -1838,9 +1849,12 @@ async function loadLandingPreview() {
   try {
     const [jobsData, housesData] = await Promise.all([api('/api/jobs'), api('/api/houses')]);
     landingData = { jobs: itemsOf(jobsData), houses: itemsOf(housesData) };
+    landingError = false;
   } catch (e) {
-    landingData = { jobs: [], houses: [] };
-    $('#landingPreviewStatus').textContent = t('landingUnavailable');
+    // A failed fetch is NOT an empty feed: keep the data null and flag
+    // the error, so the preview shows "unavailable" instead of a false
+    // "No jobs posted yet".
+    landingError = true;
   }
   renderLandingPreview();
 }
@@ -2018,8 +2032,18 @@ async function loadFeed() {
   state.houses = [];
   state.reelCount = 0;
   state.feedTotals = { job: 0, house: 0 };
+  // Tab switch must replace the list AT ONCE: clear the old tab's cards
+  // from the page right now, instead of leaving them visible for the
+  // seconds the new fetch takes (the "previous card lingers" bug).
+  state.feedGen = (state.feedGen || 0) + 1;
+  const gen = state.feedGen;
+  const feedEl = $('#feed');
+  if (feedEl) feedEl.innerHTML = '';
+  const roleFeedEls = [$('#feedEmployer'), $('#feedLandlord')];
+  roleFeedEls.forEach(el => { if (el) el.innerHTML = ''; });
   $('#feedStatus').textContent = t('feedLoading');
-  await loadFeedPage(false);
+  await loadFeedPage(false, gen);
+  if (gen !== state.feedGen) return; // a newer filter/search already started
   renderMapView();
   await loadSaved(); // refresh the saved markers after the feed loads
   await loadFeatured(); // featured row: newest jobs & houses
@@ -2082,12 +2106,16 @@ async function toggleLike(type, id, btn) {
 }
 /** Load one page of the feed. append=false replaces (new search/filter);
     append=true adds the next page (endless scroll / Load more). */
-async function loadFeedPage(append) {
+async function loadFeedPage(append, gen) {
   // A fetch that never settles used to leave feedLoading stuck on true
   // forever, so every later load returned at the guard below and the feed
   // stayed on "Loading listings…" for good. The api() timeout now settles
   // every request, and a stale lock older than the timeout is cleared
   // here as a second safety net — the feed can always try again.
+  // `gen` is the loadFeed() generation: if a newer load started while
+  // this fetch was in flight (tab switch / new search), this stale
+  // result must not overwrite the new tab's list.
+  if (gen != null && gen !== state.feedGen) return;
   if (state.feedLoading) {
     if (Date.now() - (state.feedLoadingSince || 0) > 35000) state.feedLoading = false;
     else return;
@@ -2101,6 +2129,9 @@ async function loadFeedPage(append) {
       api('/api/jobs?' + feedQueryString('job', page)),
       api('/api/houses?' + feedQueryString('house', page)),
     ]);
+    // A newer tab/search started while this fetch was in flight: drop
+    // this stale result instead of painting the old tab's cards.
+    if (gen != null && gen !== state.feedGen) { state.feedLoading = false; $('#feedLoading').classList.add('hidden'); return; }
     const jobs = itemsOf(jobsData), houses = itemsOf(housesData);
     if (append) { state.jobs = state.jobs.concat(jobs); state.houses = state.houses.concat(houses); }
     else { state.jobs = jobs; state.houses = houses; }
@@ -4685,7 +4716,11 @@ function init() {
     // loadMe confirms the role below. Until then the dashboard is
     // already restored above, so the page never flashes the landing
     // page while the token is checked.
-    restoreDashboard(savedUi.tab || 'home');
+    // A refresh always lands straight on the Home feed — never on
+    // Menu/Settings (the saved tab is ignored on boot; the tab is
+    // still saved for in-session navigation). The strict rule still
+    // holds: a refresh never shows the landing/welcome page.
+    restoreDashboard('home');
     clearDashboardParam();
     loadMe().then((status) => {
       if (status === 'invalid') { showView('landing'); return; }
@@ -4693,7 +4728,7 @@ function init() {
         // Still logged in — stay on the dashboard and try once more.
         setTimeout(async () => {
           const retry = await loadMe();
-          if (retry === 'ok') { restoreDashboard(readUiState().tab || state.currentTab || 'home'); }
+          if (retry === 'ok') { restoreDashboard('home'); }
           else if (retry === 'invalid') showView('landing');
         }, 8000);
         return;
@@ -4706,7 +4741,7 @@ function init() {
         showView('role');
         return;
       }
-      restoreDashboard(readUiState().tab || state.currentTab || 'home');
+      restoreDashboard('home');
     });
   }
 
@@ -4766,6 +4801,41 @@ function init() {
     $('#forgotForm').classList.add('hidden');
     $('#resetForm').classList.remove('hidden');
   }
+  // #oauth-token=<jwt> — Google/Facebook sent the browser back here after
+  // sign-in. The token travels in the hash (never sent to the server or
+  // logged), so pick it up, save it like a normal login, and strip it.
+  const oauthHash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const oauthToken = oauthHash.get('oauth-token');
+  const oauth2fa = oauthHash.get('oauth-2fa');
+  const oauthErr = oauthHash.get('oauth-error');
+  if (oauthToken || oauth2fa || oauthErr) {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (oauthToken) {
+      state.token = oauthToken;
+      localStorage.setItem('hw237_token', oauthToken);
+      loadMe().then(() => { restoreDashboard('home'); toast(t('welcomeBack')); });
+    } else if (oauth2fa) {
+      state.twoFactorTemp = oauth2fa;
+      showView('auth'); setAuthTab('login');
+      $('#twoFactorLoginBox').classList.remove('hidden');
+      toast(t('twoFactorLoginLead'));
+    } else {
+      showView('auth'); setAuthTab('login');
+      $('#loginMsg').textContent = oauthErr;
+      $('#loginMsg').className = 'form-msg error';
+    }
+  }
+  // Social sign-in buttons: the role comes from the register form's
+  // "I AM A..." choice (seekers are the default); on the login tab the
+  // role only matters for brand-new accounts, existing ones keep theirs.
+  document.querySelectorAll('[data-oauth]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const provider = btn.getAttribute('data-oauth');
+      const roleEl = document.querySelector('#registerForm input[name="role"]:checked');
+      const role = roleEl ? roleEl.value : 'seeker';
+      window.location.href = '/api/auth/' + provider + '?role=' + encodeURIComponent(role);
+    });
+  });
 }
 
 document.addEventListener('DOMContentLoaded', init);

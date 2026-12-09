@@ -8,6 +8,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const sharp = require('sharp');
+const nodemailer = require('nodemailer');
 const { pool, initDb, storePhoto, storeAudio, deletePhoto, storageConfigured, storageBucket, UPLOADS_DIR } = require('./db');
 
 const app = express();
@@ -285,7 +286,7 @@ function listingFields(body, prefix) {
 // "signature verification failed", the SUPABASE_SERVICE_ROLE_KEY in
 // Render is wrong (see PORT_STATUS.md) — that is a config fix, not a
 // code bug.
-app.get('/health', (_req, res) => res.json({ ok: true, app: 'homework237', storageConfigured: storageConfigured(), storageBucket }));
+app.get('/health', (_req, res) => res.json({ ok: true, app: 'homework237', storageConfigured: storageConfigured(), storageBucket, emailConfigured: emailConfigured() }));
 
 app.get('/api/stats', async (_req, res) => {
   try {
@@ -1263,22 +1264,179 @@ app.delete('/api/auth/account', auth, async (req, res) => {
   } catch (e) { sendError(res, 500, e.message); }
 });
 
+
+// --- Google / Facebook sign-in (OAuth 2.0, authorization-code flow) -------
+// Env vars (Render -> Environment, never in chat or in git):
+//   GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET
+//   FACEBOOK_APP_ID / FACEBOOK_APP_SECRET
+//   APP_URL - the live site URL. The redirect URI registered in each
+//     provider console is {APP_URL}/api/auth/google/callback (and
+//     .../facebook/callback). Until a provider is configured, its start
+//     endpoint answers 400 "not set up yet" and the sign-up page says so.
+// Phone/SMS login is NOT built: it needs a paid SMS provider (Twilio or
+// similar) and the founder has not chosen one - see PORT_STATUS.md.
+// How it works: the browser goes to /api/auth/google?role=seeker, Google
+// sends it back with a code, the server swaps the code for the profile,
+// finds or creates the account (linked by google_id, or by email), and
+// redirects to /#oauth-token=<jwt> - the token travels in the URL hash,
+// so it is never sent to the server or written to logs. If the account
+// has 2FA on, the redirect carries a 5-minute temp token instead
+// (/#oauth-2fa=<temp>) and the client shows the code box.
+function oauthBase() {
+  return (process.env.APP_URL || '').replace(/\/$/, '') || 'https://homework237.onrender.com';
+}
+function oauthRole(req) {
+  const r = String((req.query && req.query.role) || 'seeker');
+  return ['seeker', 'employer', 'landlord'].includes(r) ? r : 'seeker';
+}
+function oauthNotConfigured(res, provider) {
+  return sendError(res, 400, provider + ' sign-in is not set up yet. The owner needs to add the ' + provider + ' app keys in Render first — accounts are email + password for now.');
+}
+async function findOrCreateSocial(provider, profile, role) {
+  const col = provider === 'google' ? 'google_id' : 'facebook_id';
+  const pid = String(profile.id);
+  let rows = (await pool.query('SELECT * FROM users WHERE ' + col + ' = $1', [pid])).rows;
+  if (!rows[0] && profile.email) rows = (await pool.query('SELECT * FROM users WHERE email = $1', [String(profile.email).trim().toLowerCase()])).rows;
+  if (rows[0]) {
+    const u = rows[0];
+    if (!u[col]) await pool.query('UPDATE users SET ' + col + ' = $1 WHERE id = $2', [pid, u.id]);
+    if (profile.picture && !u.avatar_url) await pool.query('UPDATE users SET avatar_url = $1 WHERE id = $2', [profile.picture, u.id]);
+    return (await pool.query('SELECT * FROM users WHERE id = $1', [u.id])).rows[0];
+  }
+  if (!profile.email) throw new Error('No email address was shared by ' + provider + '. Please sign up with email + password instead.');
+  // Social accounts have no password to type: store a random unusable hash.
+  const hash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+  const ins = await pool.query(
+    `INSERT INTO users (name, email, password_hash, role, avatar_url, ${col})
+     VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+    [String(profile.name || 'HomeWork237 user').trim(), String(profile.email).trim().toLowerCase(), hash, role, profile.picture || null, pid]);
+  return ins.rows[0];
+}
+function oauthFinish(res, user) {
+  const pub = publicUser(user);
+  if (user.two_factor_enabled) {
+    const tempToken = jwt.sign({ id: user.id, purpose: '2fa' }, JWT_SECRET, { expiresIn: '5m' });
+    return res.redirect(oauthBase() + '/#oauth-2fa=' + tempToken);
+  }
+  return res.redirect(oauthBase() + '/#oauth-token=' + signToken(pub));
+}
+function oauthFail(res, message) {
+  return res.redirect(oauthBase() + '/#oauth-error=' + encodeURIComponent(message));
+}
+app.get('/api/auth/google', (req, res) => {
+  if (!process.env.GOOGLE_OAUTH_CLIENT_ID) return oauthNotConfigured(res, 'Google');
+  const q = new URLSearchParams({
+    client_id: process.env.GOOGLE_OAUTH_CLIENT_ID,
+    redirect_uri: oauthBase() + '/api/auth/google/callback',
+    response_type: 'code', scope: 'openid email profile',
+    access_type: 'offline', prompt: 'select_account',
+    state: oauthRole(req),
+  });
+  res.redirect('https://accounts.google.com/o/oauth2/v2/auth?' + q.toString());
+});
+app.get('/api/auth/google/callback', async (req, res) => {
+  if (req.query.error) return oauthFail(res, 'Google sign-in was cancelled.');
+  const { code, state } = req.query || {};
+  if (!code) return oauthFail(res, 'Google did not return a code.');
+  try {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code: String(code), client_id: process.env.GOOGLE_OAUTH_CLIENT_ID,
+        client_secret: process.env.GOOGLE_OAUTH_CLIENT_SECRET || '',
+        redirect_uri: oauthBase() + '/api/auth/google/callback', grant_type: 'authorization_code',
+      }),
+    });
+    const tok = await tokenRes.json();
+    if (!tok.access_token) throw new Error('Google would not swap the code for a token.');
+    const meRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: 'Bearer ' + tok.access_token } });
+    const me = await meRes.json();
+    if (!me.sub) throw new Error('Google would not share your profile.');
+    const user = await findOrCreateSocial('google', { id: me.sub, email: me.email, name: me.name, picture: me.picture }, oauthRole({ query: { role: state } }));
+    return oauthFinish(res, user);
+  } catch (e) { return oauthFail(res, 'Google sign-in failed: ' + e.message); }
+});
+app.get('/api/auth/facebook', (req, res) => {
+  if (!process.env.FACEBOOK_APP_ID) return oauthNotConfigured(res, 'Facebook');
+  const q = new URLSearchParams({
+    client_id: process.env.FACEBOOK_APP_ID,
+    redirect_uri: oauthBase() + '/api/auth/facebook/callback',
+    response_type: 'code', scope: 'email,public_profile',
+    state: oauthRole(req),
+  });
+  res.redirect('https://www.facebook.com/v27.0/dialog/oauth?' + q.toString());
+});
+app.get('/api/auth/facebook/callback', async (req, res) => {
+  if (req.query.error) return oauthFail(res, 'Facebook sign-in was cancelled.');
+  const { code, state } = req.query || {};
+  if (!code) return oauthFail(res, 'Facebook did not return a code.');
+  try {
+    const tokRes = await fetch('https://graph.facebook.com/v27.0/oauth/access_token?' + new URLSearchParams({
+      client_id: process.env.FACEBOOK_APP_ID, redirect_uri: oauthBase() + '/api/auth/facebook/callback',
+      client_secret: process.env.FACEBOOK_APP_SECRET || '', code: String(code),
+    }).toString());
+    const tok = await tokRes.json();
+    if (!tok.access_token) throw new Error('Facebook would not swap the code for a token.');
+    const meRes = await fetch('https://graph.facebook.com/v27.0/me?fields=id,name,email,picture.type(large)&access_token=' + encodeURIComponent(tok.access_token));
+    const me = await meRes.json();
+    if (!me.id) throw new Error('Facebook would not share your profile.');
+    const user = await findOrCreateSocial('facebook', { id: me.id, email: me.email, name: me.name, picture: me.picture && me.picture.data && me.picture.data.url }, oauthRole({ query: { role: state } }));
+    return oauthFinish(res, user);
+  } catch (e) { return oauthFail(res, 'Facebook sign-in failed: ' + e.message); }
+});
+
 // --- Forgot password -------------------------------------------------------
 // One-time reset tokens: random, SHA-256 hashed in the database, expire
 // after 1 hour, single-use (deleted after use). The response NEVER reveals
 // whether the email has an account — the same message either way.
-// EMAIL LIMIT (honest): this port has no SMTP/email sender configured,
-// so no reset email is actually delivered yet. Interim path: the owner
-// admin sees pending requests in GET /api/admin/overview and can create
-// a reset link for the user (POST /api/admin/reset-link, owner only)
-// and send it to them directly (e.g. WhatsApp). Real email delivery
-// needs an SMTP / transactional-email account configured later.
+// EMAIL DELIVERY: Gmail SMTP via Nodemailer, free, no domain needed.
+// Env vars (Render -> Environment, never in chat or in git):
+//   GMAIL_USER - the Gmail address to send from (marcrodneyxx@gmail.com)
+//   GMAIL_APP_PASSWORD - a 16-character Gmail App Password (NOT the Gmail
+//     password; needs 2-Step Verification on first). The owner creates it
+//     in Google Account -> Security -> App passwords.
+//   APP_URL - the site URL, e.g. https://homework237.onrender.com
+// Until those are set, emailConfigured() is false and no email is sent:
+// the owner admin still sees pending requests in GET /api/admin/overview
+// and can create a reset link (POST /api/admin/reset-link, owner only)
+// and send it directly (e.g. WhatsApp). When a domain is bought later,
+// swap this for Resend (RESEND_API_KEY) - same sendResetEmail shape.
+let mailTransporter = null;
+function emailConfigured() {
+  return !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+}
+function mailer() {
+  if (!emailConfigured()) return null;
+  if (!mailTransporter) {
+    mailTransporter = nodemailer.createTransport({
+      host: 'smtp.gmail.com', port: 587, secure: false,
+      auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+    });
+  }
+  return mailTransporter;
+}
+async function sendResetEmail(to, token) {
+  const transport = mailer();
+  if (!transport) return false;
+  const base = (process.env.APP_URL || '').replace(/\/$/, '') || 'https://homework237.onrender.com';
+  const link = base + '/?reset=' + token;
+  await transport.sendMail({
+    from: process.env.EMAIL_FROM || ('HomeWork237 <' + process.env.GMAIL_USER + '>'),
+    to,
+    subject: 'Reset your HomeWork237 password',
+    text: 'Hello,\n\nSomeone asked to reset the password for this HomeWork237 account.\n\nReset your password here (works once, expires in 1 hour):\n' + link + '\n\nIf you did not ask for this, just ignore this email - your password will not change.\n\n- HomeWork237',
+    html: '<p>Hello,</p><p>Someone asked to reset the password for this HomeWork237 account.</p><p><a href="' + link + '">Reset your password</a> (works once, expires in 1 hour).</p><p>If you did not ask for this, just ignore this email - your password will not change.</p><p>- HomeWork237</p>',
+  });
+  return true;
+}
 function resetTokenHash(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 app.post('/api/auth/forgot-password', async (req, res) => {
   const email = String((req.body && req.body.email) || '').trim().toLowerCase();
-  const neutral = 'If an account exists for that email, a reset link has been sent. No email sender is set up yet — ask the owner (NJODZEKA MARC-RODNEY) for your reset link.';
+  const neutralSent = 'If an account exists for that email, a reset link has been sent to that email.';
+  const neutralOwner = 'If an account exists for that email, a reset link has been created. No email sender is set up yet — ask the owner (NJODZEKA MARC-RODNEY) for your reset link.';
+  const neutral = emailConfigured() ? neutralSent : neutralOwner;
   if (!email) return res.json({ message: neutral });
   try {
     const { rows } = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
@@ -1289,9 +1447,11 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       await pool.query(
         "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')",
         [user.id, resetTokenHash(token)]);
-      // The raw token is NOT returned and NOT logged: without an email
-      // sender there is no safe way to deliver it to the requester.
-      // The owner admin creates a fresh link for the user instead.
+      // Deliver the link by email when a sender is configured; a mail
+      // failure is logged but never breaks the endpoint or reveals
+      // whether the account exists. Without a sender, the owner admin
+      // creates the link for the user instead (see /api/admin/reset-link).
+      try { await sendResetEmail(email, token); } catch (e) { console.error('reset email failed:', e.message); }
     }
     res.json({ message: neutral });
   } catch (e) { sendError(res, 500, e.message); }

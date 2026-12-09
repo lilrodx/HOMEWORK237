@@ -151,6 +151,8 @@ html[data-theme="dark"] .btn-primary { color: #0d1512; }
 .btn-danger { background: transparent; border-color: var(--red); color: var(--red); }
 .btn-lg { padding: 0.8rem 1.4rem; font-size: 1rem; }
 .btn-block { width: 100%; }
+.social-row { display: grid; gap: 8px; margin: 4px 0 12px; }
+.social-row .btn { min-height: 44px; }
 .icon-btn { font: inherit; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; padding: 0.4rem 0.6rem; cursor: pointer; transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease; }
 .icon-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
 .icon-btn:active, .icon-btn.is-pressing { transform: scale(0.96); }

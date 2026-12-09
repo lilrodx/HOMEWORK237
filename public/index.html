@@ -23,7 +23,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208g">
+  <link rel="stylesheet" href="styles.css?v=20261208h">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -226,12 +226,17 @@
           </div>
           <button class="btn btn-primary btn-block" type="submit" id="loginSubmitBtn" data-i18n="authLogin">LOG IN</button>
           <p class="form-msg" id="loginMsg" role="status"></p>
+          <p class="center dim" data-i18n="socialOr">OR CONTINUE WITH</p>
+          <div class="social-row">
+            <button class="btn btn-ghost btn-block" type="button" data-oauth="google">G&nbsp;·&nbsp;<span data-i18n="googleBtn">CONTINUE WITH GOOGLE</span></button>
+            <button class="btn btn-ghost btn-block" type="button" data-oauth="facebook">f&nbsp;·&nbsp;<span data-i18n="facebookBtn">CONTINUE WITH FACEBOOK</span></button>
+          </div>
           <p class="center"><button class="btn btn-ghost" type="button" id="forgotLink" data-i18n="forgot">Forgot password?</button></p>
         </form>
 
         <form id="forgotForm" class="form hidden">
           <h3 data-i18n="resetTitle">RESET YOUR PASSWORD</h3>
-          <p class="dim" data-i18n="resetLead">Enter the email of your account. If an account exists, a reset link will be sent — and because no email sender is set up yet, ask the owner (NJODZEKA MARC-RODNEY) for your reset link.</p>
+          <p class="dim" data-i18n="resetLead">Enter the email of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the owner (NJODZEKA MARC-RODNEY) for your reset link.</p>
           <label><span data-i18n="email">EMAIL</span> <input type="email" id="forgotEmail" required autocomplete="email"></label>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="resetSend">SEND RESET LINK</button>
           <p class="form-msg" id="forgotMsg" role="status"></p>
@@ -266,7 +271,12 @@
             <label class="radio"><input type="radio" name="role" value="employer"> <span data-i18n="employerRole">EMPLOYER</span> <span data-i18n="employerRoleSub">hiring people</span></label>
             <label class="radio"><input type="radio" name="role" value="landlord"> <span data-i18n="landlordRole">LANDLORD / AGENT</span> <span data-i18n="landlordRoleSub">offering houses</span></label>
           </fieldset>
-          <p class="notice" data-i18n="googleNote">Google and Facebook sign-in are not available yet — accounts are email + password for now.</p>
+          <p class="notice" data-i18n="googleNote">Google and Facebook sign-in work once the owner adds the app keys in Render — email + password works right now.</p>
+          <p class="center dim" data-i18n="socialOr">OR CONTINUE WITH</p>
+          <div class="social-row">
+            <button class="btn btn-ghost btn-block" type="button" data-oauth="google">G&nbsp;·&nbsp;<span data-i18n="googleBtn">CONTINUE WITH GOOGLE</span></button>
+            <button class="btn btn-ghost btn-block" type="button" data-oauth="facebook">f&nbsp;·&nbsp;<span data-i18n="facebookBtn">CONTINUE WITH FACEBOOK</span></button>
+          </div>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="createAccountBtn">CREATE ACCOUNT</button>
           <p class="form-msg" id="registerMsg" role="status"></p>
         </form>
@@ -691,6 +701,6 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=20261208g"></script>
+  <script src="app.js?v=20261208h"></script>
 </body>
 </html>
