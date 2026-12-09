@@ -433,8 +433,7 @@ Object.assign(I18N.en, {
   contactName: 'YOUR NAME', contactEmail: 'YOUR EMAIL', contactMessage: 'YOUR MESSAGE', contactSend: 'SEND MESSAGE',
   contactThanks: 'Thank you — your message was sent.',
   contactFail: 'Could not send: ',
-  footerTag: '<strong>HOMEWORK237</strong> — Find work · Find home · Cameroon.',
-  footerPilot: 'Pilot city: Douala, Cameroon.',
+  footerCopyright: '© 2026 HomeWork237.',
   askNoAnswer: 'No answer came back — please try again.',
   askTryAgain: ' Please try again.',
   hidden: 'HIDDEN', acceptBtn: 'ACCEPT', rejectBtn: 'REJECT',
@@ -878,8 +877,7 @@ Object.assign(I18N.fr, {
   contactName: 'VOTRE NOM', contactEmail: 'VOTRE E-MAIL', contactMessage: 'VOTRE MESSAGE', contactSend: 'ENVOYER LE MESSAGE',
   contactThanks: 'Merci — votre message a été envoyé.',
   contactFail: 'Impossible d’envoyer : ',
-  footerTag: '<strong>HOMEWORK237</strong> — Trouver du travail · Trouver un logement · Cameroun.',
-  footerPilot: 'Ville pilote : Douala, Cameroun.',
+  footerCopyright: '© 2026 HomeWork237.',
   authLogin: 'SE CONNECTER', authRegister: 'CRÉER UN COMPTE',
   email: 'E-MAIL', password: 'MOT DE PASSE', forgot: 'Mot de passe oublié ?',
   resetTitle: 'RÉINITIALISER VOTRE MOT DE PASSE',
@@ -1308,8 +1306,7 @@ Object.assign(I18N.pidgin, {
   contactName: 'YOUR NAME', contactEmail: 'YOUR EMAIL', contactMessage: 'YOUR MESSAGE', contactSend: 'SEND MESSAGE',
   contactThanks: 'Tank you — your message don go.',
   contactFail: 'E no fit send: ',
-  footerTag: '<strong>HOMEWORK237</strong> — Find wok · Find haus · Cameroon.',
-  footerPilot: 'Pilot town: Douala, Cameroon.',
+  footerCopyright: '© 2026 HomeWork237.',
   authLogin: 'ENTER', authRegister: 'MEK ACCOUNT',
   email: 'EMAIL', password: 'PASSWORD', forgot: 'You forget password?',
   resetTitle: 'RESET YOUR PASSWORD',
@@ -1764,9 +1761,9 @@ async function loadHealth() {
     // only returns the app page). It also reports whether photo storage
     // is configured, so a broken photo service is visible, not silent.
     const data = await api('/health'); // GET /health
-    $('#healthLine').textContent = t('serverOnline', { status: data.ok ? 'online' : 'having trouble right now' });
+    const hl = $('#healthLine'); if (hl) hl.textContent = t('serverOnline', { status: data.ok ? 'online' : 'having trouble right now' });
   } catch (e) {
-    $('#healthLine').textContent = t('serverOffline');
+    const hl = $('#healthLine'); if (hl) hl.textContent = t('serverOffline');
   }
 }
 
