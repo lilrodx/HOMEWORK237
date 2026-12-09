@@ -1,5 +1,40 @@
 # HomeWork237 — port status (2026-12-08, after the user created the accounts)
 
+## 2026-12-09 — AI box + filter controls + sticky search — presentability pass — NOT LIVE YET
+
+The founder re-sent the AI-box screenshot: "can you make this smaller and more presentable it looks crowded". Then, in the same build: "this too" for the NEAR ME / SAVE THIS SEARCH / MAP VIEW buttons and the ALL / DELIVERY PERSON / APARTMENT category pills. Then: "Make the search bar more evident and maybe make its own tab if possible on the home page suspend it at the top so you dont need to scroll back up to search for something but it should not be too large".
+
+**Note on the re-sent screenshot.** It is the same file as before (`Screenshot_2026-12-09_141104.png`, taken 14:11 WAT — before the 38px fix, commit `2e5b6c7`, went live at ~15:03 WAT). The tall input / two-line ASK AI button in it is the OLD build, very likely a cached page on his phone — the live stylesheet already had the 38px pins. This pass still does a full presentability redesign (not just height), and bumps the cache-buster `v=20261208k` → **`v=20261208l`** so a phone cannot keep serving the old build. If he still sees the old crowded box after this goes live, he needs a hard refresh (pull-to-refresh / close and reopen the tab) to drop the cached CSS.
+
+**1. AI box — smaller and more presentable.**
+- Suggestion chips: **only 3 short chips** (chips 4–6 removed from `#askChips`; their i18n strings stay in the dictionaries — chip 4 is still used as a quick reply in the Messages AI thread). Chip 2 shortened in EN/FR/Pidgin ("Is 50,000 FCFA fair?" / "50 000 FCFA, c’est juste ?" / "50,000 FCFA fair?").
+- Chips now sit in a neat **wrapped row with NO scrolling and NO scrollbar at all** (was a long scrolling strip with a thick scrollbar) — `flex-wrap: wrap; overflow: visible`, 0.72rem, 0.18rem 0.55rem.
+- Heading: one small clean line, 0.78rem, with a **tiny styled badge** (`.helper-tag` had no CSS at all before — it rendered at full heading size, adding to the crowded look).
+- Box: **white** (`var(--surface)`) with a soft shadow instead of the big beige `surface-alt` block; padding 0.45rem 0.55rem.
+- Chat area: max-height 120px → **100px**, and **hidden while empty** (`.ask-chat:empty { display: none; }`) — the box is short until the AI actually answers.
+- Input row unchanged in height: input + ASK AI + mic still pinned to **38px**, one line, row never stacks on phones. Messages-tab AI thread composer unchanged (40px) and its quick replies got the same small-chip treatment.
+- Label "ASK HOMEWORK AI" + AI ADVISOR badge, conversation, EN/FR/Pidgin, no long explanations — all unchanged. No payment wording touched.
+
+**2. Filter controls — same smaller, cleaner pass.**
+- NEAR ME / SAVE SEARCH / MAP VIEW: small neat **pills** — 32px min-height, 0.78rem, 0.3rem 0.65rem padding, 999px radius — instead of big chunky `.btn` blocks. "SAVE THIS SEARCH" shortened to **"☆ SAVE SEARCH"** (EN) / "☆ ENREGISTRER" (FR); Pidgin "☆ SAVE DIS SEARCH" was already short.
+- Category pills (ALL / DELIVERY PERSON (1) / OTHER (1) / APARTMENT (1), rendered by `renderPopular`): **0.72rem**, 0.18rem 0.55rem, tighter gaps. JOBS / HOUSES / LIST / REEL pills in the feed filter: **0.75rem**, 0.25rem 0.7rem.
+- Functions unchanged: Near Me, Save This Search, Map View, ALL/category filters, `renderPopular` / `toggleNearMe` — only CSS + two label shortenings. EN/FR/Pidgin, branding and colours unchanged.
+
+**3. Sticky search — slim, evident, pinned at the top of Home.**
+- `.search-row` is now `position: sticky; top: 52px` (top bar 48px + flag strip 4px), z-index 40, so it stays visible while the feed scrolls — no need to scroll back up to search.
+- More evident but **not large**: a slim pill — clear 1.5px green border, soft shadow, 34px borderless input inside, ~44px total height, with a focus ring.
+- Placeholder is now plain and clear: **"Search jobs and houses…"** (EN) / "Chercher un emploi ou un logement…" (FR) / "Find wok or haus…" (Pidgin).
+- On phones the row stays one slim horizontal line (the old ≤480px `flex-direction: column` is overridden by a later `row` rule in the same block).
+- **No dedicated Search tab was added** — deliberately: the agreed Home / Profile / Messages / Menu four-tab structure stays, and the sticky bar does the job a fifth tab would have done.
+- Search behaviour unchanged: same `#searchInput`, same `input`/`keydown` handlers, jobs + houses, filters, Near Me all work as before.
+
+**Files changed:** `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`. Cache-buster `v=20261208k` → `v=20261208l` (app.js + styles.css).
+
+**Verification done here.** `node --check` clean on app.js/test; `npm test` **276 passed, 0 failed** (was 274; +2 new checks: compact filter controls, slim sticky search — the AI-box check was rewritten, not added). No jsdom in this tree, so no simulated-browser tap-through was possible here.
+
+**NOT live yet — parent action required.** Same constraint as every pass: no git repo in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route) and wait for the Render redeploy. **Live verification still needed after the deploy:** (a) homepage serves `v=20261208l`; (b) live `styles.css` contains the wrapped 3-chip row, `max-height: 100px`, `.ask-chat:empty`, the 32px `.search-actions .btn`, the 0.72rem `.popular-chip`, and `position: sticky; top: 52px` on `.search-row`; (c) a real phone-width browser screenshot shows the AI box as a small clean strip (3 short chips, no scrollbar, short input row), the filter buttons/pills small, and the search bar staying pinned at the top while scrolling the feed. Do not tell the user the look is confirmed until that screenshot check passes. **Hard-refresh instruction for his phone:** if he still sees the old crowded box after the deploy, close the tab completely and reopen https://homework237.onrender.com (or pull down to refresh on the tab) — the old CSS was cached under `v=20261208k`.
+
+
 ## 2026-12-09 — Ask HomeWork AI input + ASK AI button made MUCH smaller (founder screenshot) — NOT LIVE YET
 
 The founder sent a screenshot of the AI box after the compact pass: the text box was still a huge tall box and the ASK AI button was a huge tall green block, with a big scrollbar under the chips. He said: "see the size of the text box and the size of the ask AI box they don't have to be that big".

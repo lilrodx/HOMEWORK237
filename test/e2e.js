@@ -688,14 +688,15 @@ async function main() {
     const page = await req('GET', '/');
     check('landing page serves (HTML, mentions HomeWork237)', page.status === 200 && page.text.includes('HomeWork237'));
     check('Ask HomeWork box is on the page (askInput + askBtn)', page.text.includes('askInput') && page.text.includes('askBtn') && page.text.includes('ASK HOMEWORK'));
-    // AI BOX COMPACT (2026-12-09): the founder said the AI box was too
-    // big and it must not explain itself in long paragraphs. The Home
-    // box is now just the ASK HOMEWORK AI label + AI badge, the short
-    // input prompt and the chat — no askLead paragraph on the page, a
-    // 120px chat area (was 320px, then 160px), chips on one scrollable
-    // row with the scrollbar hidden.
+    // AI BOX PRESENTABLE (2026-12-09, founder re-sent the screenshot:
+    // "make this smaller and more presentable it looks crowded"). The
+    // Home box is now just the ASK HOMEWORK AI label + tiny AI badge,
+    // 3 short chips in a neat WRAPPED row with NO scrolling and NO
+    // scrollbar at all, a white (not beige) box, and the chat area
+    // hidden while empty (100px max once it has an answer) — so the
+    // box is short until the AI actually answers.
     const stylesCssCompact = await req('GET', '/styles.css');
-    check('Ask HomeWork AI box is compact and minimal: no long explanation paragraph, short chat area, chips on one scrollable row', !page.text.includes('data-i18n="askLead"') && !page.text.includes('It is an AI advisor in the app') && stylesCssCompact.text.includes('max-height: 120px') && stylesCssCompact.text.includes('.ask-box .ask-chips { flex-wrap: nowrap; overflow-x: auto;') && stylesCssCompact.text.includes('padding: 0.5rem 0.6rem'));
+    check('Ask HomeWork AI box is compact and presentable: no long explanation, 3 short chips wrapped with no scrollbar, white box, chat hidden when empty', !page.text.includes('data-i18n="askLead"') && !page.text.includes('It is an AI advisor in the app') && stylesCssCompact.text.includes('max-height: 100px') && stylesCssCompact.text.includes('.ask-chat:empty { display: none;') && stylesCssCompact.text.includes('.ask-box .ask-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; overflow: visible;') && stylesCssCompact.text.includes('.ask-box { background: var(--surface);') && (page.text.match(/data-i18n="askChip/g) || []).length === 3 && !page.text.includes('data-i18n="askChip4"'));
     // AI BOX MUCH SMALLER (2026-12-09, founder screenshot): the text
     // box and the ASK AI button were still tall blocks. Root cause: the
     // flex row stretched its children and the ASK button wrapped to two
@@ -704,7 +705,22 @@ async function main() {
     // input and the button are pinned to 38px, the button never wraps,
     // the row stays one short horizontal row on every screen, and the
     // Messages thread composer is the same compact 40px.
-    check('Ask HomeWork AI input + ASK AI button are a small one-line row, not tall blocks', stylesCssCompact.text.includes('#askInput { flex: 1 1 auto; width: auto; min-width: 0; height: 38px; min-height: 38px; max-height: 38px;') && stylesCssCompact.text.includes('#askBtn { flex: 0 0 auto; height: 38px; min-height: 38px; max-height: 38px;') && stylesCssCompact.text.includes('white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; }') && stylesCssCompact.text.includes('.ask-row { display: flex; gap: 0.4rem; align-items: center; }') && stylesCssCompact.text.includes('.ask-box .ask-chips::-webkit-scrollbar { display: none; }') && stylesCssCompact.text.includes('.ask-row { flex-direction: row; }') && stylesCssCompact.text.includes('.thread-send { width: 40px; height: 40px; min-height: 40px;'));
+    check('Ask HomeWork AI input + ASK AI button are a small one-line row, not tall blocks', stylesCssCompact.text.includes('#askInput { flex: 1 1 auto; width: auto; min-width: 0; height: 38px; min-height: 38px; max-height: 38px;') && stylesCssCompact.text.includes('#askBtn { flex: 0 0 auto; height: 38px; min-height: 38px; max-height: 38px;') && stylesCssCompact.text.includes('white-space: nowrap; display: inline-flex; align-items: center; justify-content: center;') && stylesCssCompact.text.includes('.ask-row { display: flex; gap: 0.35rem; align-items: center; }') && stylesCssCompact.text.includes('.ask-box .ask-chips::-webkit-scrollbar { display: none; }') && stylesCssCompact.text.includes('.ask-row { flex-direction: row; }') && stylesCssCompact.text.includes('.thread-send { width: 40px; height: 40px; min-height: 40px;'));
+    // FILTER CONTROLS PRESENTABLE (2026-12-09, same pass — founder:
+    // "this too"): NEAR ME / SAVE SEARCH / MAP VIEW were big chunky
+    // blocks and the category pills were big and crowded. They are
+    // now small neat pills (32px buttons, 0.72rem category pills,
+    // 0.75rem feed pills) — same buttons, same handlers, same filters.
+    const appJsFilter = await req('GET', '/app.js');
+    check('Filter controls are small and presentable: compact NEAR ME / SAVE / MAP buttons and small category pills', stylesCssCompact.text.includes('.search-actions .btn { padding: 0.3rem 0.65rem; font-size: 0.78rem;') && stylesCssCompact.text.includes('.popular-chip { font-size: 0.72rem;') && stylesCssCompact.text.includes('.feed-filter .chip { font-size: 0.75rem;') && page.text.includes('nearMeBtn') && page.text.includes('saveSearchBtn') && page.text.includes('mapToggleBtn') && appJsFilter.text.includes("saveSearch: '☆ SAVE SEARCH'") && appJsFilter.text.includes('renderPopular') && appJsFilter.text.includes('toggleNearMe'));
+    // STICKY SEARCH (2026-12-09, same build — founder: "make the
+    // search bar more evident… suspend it at the top so you dont need
+    // to scroll back up to search… but it should not be too large").
+    // Slim sticky pill under the top bar, clear green border + shadow,
+    // 34px input, "Search jobs and houses…" placeholder. No dedicated
+    // Search tab was added — the four-tab structure (Home / Profile /
+    // Messages / Menu) stays as agreed; the sticky bar does that job.
+    check('Home search is a slim sticky bar at the top of the feed', stylesCssCompact.text.includes('.search-row { display: flex; gap: 0.5rem; align-items: center; position: sticky; top: 52px;') && stylesCssCompact.text.includes('#searchInput { border: 0; background: transparent; height: 34px;') && page.text.includes('Search jobs and houses') && appJsFilter.text.includes("searchPh: 'Search jobs and houses…") && page.text.includes('searchInput'));
     // AI ADVISER IN MESSAGES (2026-12-09): Ask HomeWork AI is pinned at
     // the top of the Messages list as a chat (not a person — it never
     // touches /api/messages) and opens a thread that shares the Home
