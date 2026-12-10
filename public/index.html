@@ -30,7 +30,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208ae">
+  <link rel="stylesheet" href="styles.css?v=20261208ag">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -439,10 +439,12 @@
       <div id="tab-profile" class="tab-panel hidden">
         <div class="profile-card" id="profileCard"></div>
         <!-- Social-profile actions: the edit form folds away, so the
-             profile itself — photo, stats, posts — is what you see first. -->
+             profile itself — photo, stats, posts — is what you see first.
+             The profile IS the public view: what you see is exactly what
+             everybody else sees, so there is no "view as others see it"
+             preview button — just EDIT PROFILE to go in and change it. -->
         <div class="profile-actions">
           <button class="btn btn-primary btn-icon" type="button" id="profileEditToggle"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg><span>EDIT PROFILE</span></button>
-          <button class="btn btn-outline btn-icon" type="button" id="profileViewPublicBtn"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>VIEW AS OTHERS SEE IT</span></button>
         </div>
         <div class="profile-segments" role="tablist" aria-label="Profile sections">
           <button type="button" class="profile-seg active" data-profile-seg="posts" role="tab" data-i18n="posts">POSTS</button>
@@ -504,11 +506,6 @@
            from a listing or an application — there is no compose button. -->
       <div id="tab-messages" class="tab-panel hidden">
         <div id="conversationsView">
-          <p class="dim" data-i18n="messagesLead">Talk directly with employers, landlords and applicants — no agent in the middle.</p>
-          <div class="msg-filters" role="group" aria-label="Filter conversations">
-            <button type="button" class="chip msg-filter active" data-msg-filter="all" data-i18n="msgFilterAll">ALL</button>
-            <button type="button" class="chip msg-filter" data-msg-filter="unread" data-i18n="msgFilterUnread">UNREAD</button>
-          </div>
           <!-- APPLICATIONS — a clear section in Messages (a young developer:
                "my applications should go to the messages tab… remove
                applications from the homepages"). Sent applications
@@ -795,6 +792,6 @@
        theme, nav…) and magnifies the icon like a zoom lens, the
        same magnifying effect as the tab bar bubble. -->
   <span class="zoom-bubble" id="zoomBubble" aria-hidden="true"></span>
-  <script src="app.js?v=20261208ae"></script>
+  <script src="app.js?v=20261208ag"></script>
 </body>
 </html>

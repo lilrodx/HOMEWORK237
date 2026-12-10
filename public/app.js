@@ -229,7 +229,6 @@ const state = {
   notifPollStarted: false,
   savedSearches: [],  // saved searches / alerts
   mapMode: false,     // map view = listings grouped by place
-  msgFilter: 'all',   // messages filter: 'all' | 'unread'
   profileSegment: 'posts', // profile section shown below the header: posts | reviews | saved
   likes: new Set(),   // "job:12" / "house:7" ids the user liked
   featured: [],       // newest jobs + houses for the Featured row
@@ -402,7 +401,6 @@ function applyI18n() {
   const menuBtn = $('#themeToggleMenu');
   if (menuBtn) menuBtn.textContent = t(dark ? 'switchLight' : 'switchDark');
   updateNearMeBtn(); updateMapBtn(); updateDashTitle();
-  const vpb = $('#profileViewPublicBtn'); if (vpb) vpb.innerHTML = iconSvg('eye') + ' <span>' + esc(t('viewPublicBtn')) + '</span>';
   // Post form title depends on what is being posted or edited.
   if (!$('#view-post').classList.contains('hidden')) {
     const kind = $('#postKind').value || 'job';
@@ -636,7 +634,6 @@ Object.assign(I18N.en, {
   feedEmpty: 'NO {TYPE}S POSTED YET…',
   feedEmptySub: 'Check back soon — or be the first to post one.',
   myApps: 'MY APPLICATIONS', myAppsEmpty: 'NO APPLICATIONS YET',
-  myAppsEmptySub: 'Apply to a job and it will show here, with its status.',
   applied: 'APPLIED',
   acceptedNote: ' → ✓ ACCEPTED — message the employer to agree on the start.',
   rejectedNote: ' → NOT ACCEPTED THIS TIME',
@@ -651,9 +648,8 @@ Object.assign(I18N.en, {
   myHousesEmpty: 'You have not listed a house yet. Tap “List a new house” above.',
   myJobsCount: '{n} job(s) posted.', myHousesCount: '{n} house(s) listed.',
   appsReceived: 'APPLICATIONS RECEIVED', appsEmpty: 'NO APPLICATIONS RECEIVED YET',
-  appsTitle: 'APPLICATIONS', appsLead: 'Your applications — the ones you sent and the ones you received — all in one place.', appsReceivedTitle: 'APPLICATIONS RECEIVED',
+  appsTitle: 'APPLICATIONS', appsReceivedTitle: 'APPLICATIONS RECEIVED',
   backToApps: '← APPLICATIONS', appYourMessage: 'WHAT YOU WROTE IN YOUR APPLICATION', appEditNote: 'You can only change it while the employer has not decided yet.', appEdited: 'Your application was updated.', appEditFail: 'Could not update your application: ',
-  appsEmptySub: 'When a seeker applies to one of your jobs, their application shows here.',
   takenNote: 'A Taken house disappears from the public feed and comes back when you set it to Available again.',
   editPost: 'EDIT POST', deletePost: 'DELETE POST',
   deleteConfirm: 'Delete this post? This cannot be undone.',
@@ -732,7 +728,7 @@ Object.assign(I18N.en, {
   voiceStorageFail: 'Your voice note could not be saved — the site\u2019s photo storage needs fixing. Try again later.',
   myRatings: 'MY RATINGS & REVIEWS', savedListings: 'SAVED LISTINGS',
   editProfileBtn: 'EDIT PROFILE', hideEditForm: 'HIDE EDIT FORM',
-  viewPublicBtn: 'VIEW AS OTHERS SEE IT', segSaved: 'SAVED',
+  segSaved: 'SAVED',
   nothingSaved: 'NOTHING SAVED YET',
   nothingSavedSub: 'Tap ☆ SAVE on any job or house to keep it here.',
   removeSaved: 'REMOVE FROM SAVED',
@@ -748,11 +744,9 @@ Object.assign(I18N.en, {
   ratedBy: 'Rated by {name}', theirListings: 'THEIR LISTINGS', noListings: 'No listings yet.',
   loadingProfile: 'Loading profile…', profileLoadFail2: 'Could not load this profile: ',
   ratingsReviews: 'RATINGS & REVIEWS',
-  // Messages
-  messagesLead: 'Talk directly with employers, landlords and applicants — no agent in the middle.',
-  msgFilterAll: 'ALL', msgFilterUnread: 'UNREAD',
-  noConvos: 'NO CONVERSATIONS YET',
-  noConvosSub: 'Open any job or house and tap Message to start one.',
+  // Messages — WhatsApp-style: just MESSAGES, then APPLICATIONS, then
+  // the chat list. No lead paragraph, no filters, no extra writing.
+  noConvos: 'NO MESSAGES YET',
   convosLoadFail: 'Could not load messages: ',
   allMessages: '← ALL MESSAGES',
   scamBannerShort: 'Never pay before you have seen the job or house in person. Never pay an agent fee upfront.',
@@ -1048,7 +1042,6 @@ Object.assign(I18N.fr, {
   feedEmpty: 'AUCUN(E) {TYPE} PUBLIÉ(E) POUR L’INSTANT…',
   feedEmptySub: 'Revenez bientôt — ou soyez le premier à en publier un.',
   myApps: 'MES CANDIDATURES', myAppsEmpty: 'AUCUNE CANDIDATURE POUR L’INSTANT',
-  myAppsEmptySub: 'Postulez à un emploi et il apparaîtra ici, avec son statut.',
   applied: 'CANDIDATURE ENVOYÉE',
   acceptedNote: ' → ✓ ACCEPTÉ — écrivez à l’employeur pour convenir du début.',
   rejectedNote: ' → NON ACCEPTÉ CETTE FOIS-CI',
@@ -1062,9 +1055,8 @@ Object.assign(I18N.fr, {
   myHousesEmpty: 'Vous n’avez pas encore proposé de logement. Touchez « Proposer un nouveau logement » ci-dessus.',
   myJobsCount: '{n} emploi(s) publié(s).', myHousesCount: '{n} logement(s) proposé(s).',
   appsReceived: 'CANDIDATURES REÇUES', appsEmpty: 'AUCUNE CANDIDATURE REÇUE POUR L’INSTANT',
-  appsTitle: 'CANDIDATURES', appsLead: 'Vos candidatures — celles que vous avez envoyées et celles que vous avez reçues — toutes au même endroit.', appsReceivedTitle: 'CANDIDATURES REÇUES',
+  appsTitle: 'CANDIDATURES', appsReceivedTitle: 'CANDIDATURES REÇUES',
   backToApps: '← CANDIDATURES', appYourMessage: 'CE QUE VOUS AVEZ ÉCRIT DANS VOTRE CANDIDATURE', appEditNote: 'Vous ne pouvez le modifier que tant que l’employeur n’a pas encore décidé.', appEdited: 'Votre candidature a été mise à jour.', appEditFail: 'Impossible de mettre à jour votre candidature : ',
-  appsEmptySub: 'Quand un chercheur postule à l’un de vos emplois, sa candidature apparaît ici.',
   takenNote: 'Un logement Pris disparaît du fil public et revient quand vous le remettez à Disponible.',
   editPost: 'MODIFIER L’ANNONCE', deletePost: 'SUPPRIMER L’ANNONCE',
   deleteConfirm: 'Supprimer cette annonce ? Cette action est définitive.',
@@ -1140,7 +1132,7 @@ Object.assign(I18N.fr, {
   voiceStorageFail: 'Votre note vocale n’a pas pu être enregistrée — le stockage des photos du site doit être réparé. Réessayez plus tard.',
   myRatings: 'MES NOTES ET AVIS', savedListings: 'ANNONCES ENREGISTRÉES',
   editProfileBtn: 'MODIFIER MON PROFIL', hideEditForm: 'MASQUER LE FORMULAIRE',
-  viewPublicBtn: 'VOIR COMME LES AUTRES LE VOIENT', segSaved: 'ENREGISTRÉES',
+  segSaved: 'ENREGISTRÉES',
   nothingSaved: 'RIEN D’ENREGISTRÉ POUR L’INSTANT',
   nothingSavedSub: 'Touchez ☆ ENREGISTRER sur n’importe quel emploi ou logement pour le garder ici.',
   removeSaved: 'RETIRER DES ENREGISTRÉS',
@@ -1156,10 +1148,7 @@ Object.assign(I18N.fr, {
   ratedBy: 'Noté par {name}', theirListings: 'SES ANNONCES', noListings: 'Aucune annonce pour l’instant.',
   loadingProfile: 'Chargement du profil…', profileLoadFail2: 'Impossible de charger ce profil : ',
   ratingsReviews: 'NOTES ET AVIS',
-  messagesLead: 'Parlez directement avec les employeurs, les propriétaires et les candidats — aucun agent au milieu.',
-  msgFilterAll: 'TOUT', msgFilterUnread: 'NON LUS',
-  noConvos: 'AUCUNE CONVERSATION POUR L’INSTANT',
-  noConvosSub: 'Ouvrez n’importe quel emploi ou logement et touchez Message pour en commencer une.',
+  noConvos: 'AUCUN MESSAGE POUR L’INSTANT',
   convosLoadFail: 'Impossible de charger les messages : ',
   allMessages: '← TOUS LES MESSAGES',
   scamBannerShort: 'Ne payez jamais avant d’avoir vu l’emploi ou le logement en personne. Ne payez jamais de frais d’agent à l’avance.',
@@ -1478,7 +1467,6 @@ Object.assign(I18N.pidgin, {
   feedEmpty: 'NO {TYPE} POST YET…',
   feedEmptySub: 'Check back soon — or be di first to post one.',
   myApps: 'MA APPLICATION DEM', myAppsEmpty: 'NO APPLICATION YET',
-  myAppsEmptySub: 'Apply for wok and e go show here, with e status.',
   applied: 'YOU DON APPLY',
   acceptedNote: ' → ✓ DEM ACCEPT AM — message di employer to agree wen to start.',
   rejectedNote: ' → DEM NO ACCEPT AM DIS TIME',
@@ -1492,9 +1480,8 @@ Object.assign(I18N.pidgin, {
   myHousesEmpty: 'You never list haus yet. Tap “List new haus” above.',
   myJobsCount: '{n} wok post.', myHousesCount: '{n} haus list.',
   appsReceived: 'APPLICATION DEM WEY DON COME', appsEmpty: 'NO APPLICATION DON COME YET',
-  appsTitle: 'APPLICATION DEM', appsLead: 'Your application dem — di one dem you send and di one dem wey don come — all for one place.', appsReceivedTitle: 'APPLICATION DEM WEY DON COME',
+  appsTitle: 'APPLICATION DEM', appsReceivedTitle: 'APPLICATION DEM WEY DON COME',
   backToApps: '← APPLICATION DEM', appYourMessage: 'WETIN YOU WRITE FOR YOUR APPLICATION', appEditNote: 'You fit change am only before di employer don decide.', appEdited: 'Your application don update.', appEditFail: 'E no fit update your application: ',
-  appsEmptySub: 'Wen seeker apply for one of your wok, e application go show here.',
   takenNote: 'Haus wey dem don Take go disappear for public feed and e go come back wen you set am to Available again.',
   editPost: 'EDIT POST', deletePost: 'DELETE POST',
   deleteConfirm: 'Delete dis post? You no fit undo am.',
@@ -1570,7 +1557,7 @@ Object.assign(I18N.pidgin, {
   voiceStorageFail: 'Your voice note no fit save — di photo storage for site need fix. Try again later.',
   myRatings: 'MA RATING & REVIEW DEM', savedListings: 'SAVED LISTING DEM',
   editProfileBtn: 'CHANGE MA PROFILE', hideEditForm: 'HIDE DIS FORM',
-  viewPublicBtn: 'SEE AM LIKE ODA PEOPLE', segSaved: 'SAVE AM',
+  segSaved: 'SAVE AM',
   nothingSaved: 'NOTIN SAVE YET',
   nothingSavedSub: 'Tap ☆ SAVE for any wok or haus to keep am here.',
   removeSaved: 'COMOT FOR SAVED',
@@ -1586,10 +1573,7 @@ Object.assign(I18N.pidgin, {
   ratedBy: '{name} rate am', theirListings: 'DIA LISTING DEM', noListings: 'No listing yet.',
   loadingProfile: 'E dey load profile…', profileLoadFail2: 'E no fit load dis profile: ',
   ratingsReviews: 'RATING & REVIEW DEM',
-  messagesLead: 'Talk direct with employer, landlord and applicant dem — no agent for middle.',
-  msgFilterAll: 'ALL', msgFilterUnread: 'UNREAD',
-  noConvos: 'NO CHAT YET',
-  noConvosSub: 'Open any wok or haus and tap Message to start one.',
+  noConvos: 'NO MESSAGE YET',
   convosLoadFail: 'E no fit load message dem: ',
   allMessages: '← ALL MESSAGE DEM',
   scamBannerShort: 'No pay before you see di wok or haus for person. No pay agent fee before.',
@@ -3282,7 +3266,7 @@ function renderSeekerApplications() {
   wrap.classList.toggle('hidden', !isSeeker);
   if (!isSeeker) return;
   const mine = state.applications.filter(a => String(a.seeker_id || a.seekerId) === String(state.user.id));
-  if (!mine.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('myAppsEmpty')) + '</strong></p><p>' + esc(t('myAppsEmptySub')) + '</p></div>'; return; }
+  if (!mine.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('myAppsEmpty')) + '</strong></p></div>'; return; }
   list.innerHTML = '';
   mine.forEach(a => {
     const status = (a.status || 'pending').toLowerCase();
@@ -3316,7 +3300,7 @@ function renderEmployerApplications() {
   wrap.classList.toggle('hidden', !isEmployer);
   if (!isEmployer) return;
   const received = state.applications.filter(a => String(a.employer_id) === String(state.user.id));
-  if (!received.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('appsEmpty')) + '</strong></p><p>' + esc(t('appsEmptySub')) + '</p></div>'; return; }
+  if (!received.length) { list.innerHTML = '<div class="empty-state"><p><strong>' + esc(t('appsEmpty')) + '</strong></p></div>'; return; }
   list.innerHTML = '';
   received.forEach(a => {
     const status = (a.status || 'pending').toLowerCase();
@@ -4038,8 +4022,6 @@ async function loadConversations() {
   // The list keeps itself fresh too, so a new reply shows up as an
   // unread badge without leaving Messages.
   startConvoPolling();
-  // ALL / UNREAD filter chips keep the state they were left in.
-  $$('.msg-filter').forEach(b => b.classList.toggle('active', b.dataset.msgFilter === (state.msgFilter || 'all')));
   const list = $('#conversationsList');
   try {
     state.messages = itemsOf(await api('/api/messages')); // GET /api/messages
@@ -4053,7 +4035,7 @@ async function loadConversations() {
     updateTabMsgBadge();
     list.innerHTML = '';
     list.appendChild(aiConvoRow());
-    list.insertAdjacentHTML('beforeend', '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p><p>' + esc(t('noConvosSub')) + '</p></div>');
+    list.insertAdjacentHTML('beforeend', '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p></div>');
     return;
   }
   // Group by the other person, newest message last per partner.
@@ -4069,36 +4051,33 @@ async function loadConversations() {
   });
   const convos = Array.from(byPartner.values())
     .sort((a, b) => new Date(b.last.created_at || 0) - new Date(a.last.created_at || 0));
-  // Unread count per conversation, kept on the object so the UNREAD
-  // filter and the tab-bar badge use the same number.
+  // Unread count per conversation, kept on the object so the
+  // tab-bar badge uses the same number.
   convos.forEach(c => {
     c.unread = state.messages.filter(m =>
       String(m.sender_id || m.senderId) === String(c.id) &&
       String(m.receiver_id || m.receiverId) === String(state.user.id) && !m.read_at).length;
   });
   updateTabMsgBadge();
-  const shown = state.msgFilter === 'unread' ? convos.filter(c => c.unread > 0) : convos;
   list.innerHTML = '';
-  // The AI adviser stays pinned at the top in every filter — it is a
-  // chat to open, not a person with unread messages.
+  // The AI adviser stays pinned at the top — it is a chat to open,
+  // not a person with unread messages.
   list.appendChild(aiConvoRow());
-  if (!shown.length) {
-    list.insertAdjacentHTML('beforeend', '<div class="empty-state"><p><strong>' + esc(t('noConvos')) + '</strong></p><p>' + esc(t('noConvosSub')) + '</p></div>');
-    return;
-  }
-  shown.forEach(c => {
+  convos.forEach(c => {
     const unread = c.unread;
     const lastMine = String(c.last.sender_id || c.last.senderId) === String(state.user.id);
     const ticks = lastMine ? (c.last.read_at ? '✓✓' : '✓') : '';
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'convo-row' + (unread ? ' unread' : '');
+    // WhatsApp-style row: round photo, name + last message, and on the
+    // right a column with the time on top and the unread count below it.
     row.innerHTML =
       avatarHtml(c.name, c.avatar_url, 'avatar-md') +
       '<span class="convo-text"><strong>' + esc(c.name) + '</strong>' +
       '<span class="convo-last">' + (ticks ? '<span class="tick' + (c.last.read_at ? ' tick-read' : '') + '">' + ticks + '</span> ' : '') + esc(c.last.body || c.last.message || '') + '</span></span>' +
-      (unread ? '<span class="convo-unread" aria-label="' + unread + ' unread messages">' + unread + '</span>' : '') +
-      '<span class="convo-time dim">' + esc(timeAgo(c.last.created_at)) + '</span>';
+      '<span class="convo-meta"><span class="convo-time dim">' + esc(timeAgo(c.last.created_at)) + '</span>' +
+      (unread ? '<span class="convo-unread" aria-label="' + unread + ' unread messages">' + unread + '</span>' : '') + '</span>';
     row.addEventListener('click', () => openThread(c.id, c.name, c.avatar_url, c.verified));
     list.appendChild(row);
   });
@@ -5018,8 +4997,9 @@ function init() {
     updateProfileEditToggle();
     if (!form.classList.contains('hidden')) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
-  const viewPublicBtn = $('#profileViewPublicBtn');
-  if (viewPublicBtn) viewPublicBtn.addEventListener('click', () => { if (state.user) openUserProfile(state.user.id, 'app'); });
+  // (No "view as others see it" button: your profile IS the public
+  // view — what you see is exactly what everybody else sees. Edit it
+  // with EDIT PROFILE above.)
 
   // Banner pencil on your own profile banner: it is the visible sign
   // the banner can be changed. Tapping it opens the Edit Profile form
@@ -5035,9 +5015,6 @@ function init() {
     if (input) input.click();
   });
   $$('.profile-seg').forEach(b => b.addEventListener('click', () => { state.profileSegment = b.dataset.profileSeg; applyProfileSegment(); }));
-
-  // Messages: ALL / UNREAD filter chips.
-  $$('.msg-filter').forEach(b => b.addEventListener('click', () => { state.msgFilter = b.dataset.msgFilter; loadConversations(); }));
 
   // Menu: the mini-profile card jumps to the full Profile tab.
   const menuViewProfile = $('#menuViewProfileBtn');

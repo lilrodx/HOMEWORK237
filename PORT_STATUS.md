@@ -1,3 +1,13 @@
+## 2026-12-10 — No "View as others see it" + profile name under the banner, never covered
+
+The founder, on a voice call: "I don't think you need to put the option for see view as others see it for the profile. Like your profile should just come out the way others see it. Then you now have the option to edit it or you enter and do all your edits that you want. So the profile should be showing the way [everybody] sees it and now for the banner, you have made the banner now and the name like the banner is covering the name like the name has to be either under the banner or on top of the banner so choose which one is better don't cover the name because i've seen that you have covered the name now and you have put the banner"
+
+What changed (HomeWork237 only):
+- **"VIEW AS OTHERS SEE IT" is gone entirely:** the button on the Profile tab, its click handler (which opened the public profile overlay for your own account), and its EN/FR/Pidgin i18n keys (`viewPublicBtn`) are all removed. The profile IS the public view — what you see is exactly what everybody else sees, by default — and EDIT PROFILE is how you go in and change it. The password show/hide eye icon is untouched (that is a different eye, for passwords).
+- **Name under the banner (chosen layout):** the profile identity is now stacked — banner, then the round avatar overlapping the banner's bottom edge, then the name block fully below the banner in normal flow. The old side-by-side row pulled the whole name block up over the banner's bottom edge, so on a narrow phone a long name wrapping to two lines rose onto the banner image and was covered by it. Now the name, @handle, role badge and blue tick sit under the banner and can never be covered by it; long names wrap safely (`overflow-wrap: anywhere`).
+- Blurred-profile-photo default banner, the pencil edit button on the banner, public contact details, blue tick, gold stars only, and the seeker no-posts rule are all untouched.
+- Cache-buster `v=20261208af` → `v=20261208ag`. Tests: +1 new check (no view-as-others button/handler/keys anywhere in the served page or app.js, EDIT PROFILE still present, stacked identity CSS, banner pencil still there). Files changed: `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`.
+
 ## 2026-12-10 — Seeker profile has NO posts section at all
 
 The founder repeated the point, so this is now absolute: "the seekers profile is the only profile that does not have a section for posts on his profile. His profile should not show posts like the account of his posts because he's not posting. He's not posting."
