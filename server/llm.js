@@ -12,7 +12,7 @@
 // (English / French / Cameroonian Pidgin), greets and chats like a real
 // AI, advises, explains fair pay/rent, warns about scams, and helps
 // write posts/messages. It never claims to be human.
-const LLM_MODEL = process.env.LLM_MODEL || 'gemini-2.5-flash';
+const LLM_MODEL = process.env.LLM_MODEL || 'gemini-3.5-flash';
 const LLM_API_BASE = (process.env.LLM_API_BASE || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
 
 function llmConfigured() {
