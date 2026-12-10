@@ -2952,9 +2952,9 @@ app.delete('/api/contact/:id', auth, requireOwner, async (req, res) => {
 // broken image with no useful error.
 app.use('/uploads', express.static(UPLOADS_DIR, { fallthrough: false }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
-// No sitemap is published (the site is noindex) — never serve the SPA page
-// for it, or crawlers would read the homepage as a sitemap.
-app.get('/sitemap.xml', (_req, res) => res.status(404).type('text/plain').send('Not found\n'));
+// The sitemap is served from public/sitemap.xml by express.static above
+// (the site is now indexable) — never serve the SPA page for it, or
+// crawlers would read the homepage as a sitemap.
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 
 // Upload errors (e.g. not an image, file too big) come back as JSON, not HTML.

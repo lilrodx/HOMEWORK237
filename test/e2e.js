@@ -795,11 +795,11 @@ async function main() {
     const notifManifest = await req('GET', '/manifest.webmanifest');
     check('PWA manifest serves (installable, for home-screen alerts later)', notifManifest.status === 200 && /HomeWork237/.test(notifManifest.text), notifManifest.text.slice(0, 120));
     const sitemap = await req('GET', '/sitemap.xml');
-    check('sitemap.xml is gone (no sitemap served)', !/<urlset/.test(sitemap.text), sitemap.text.slice(0, 200));
+    check('sitemap.xml serves a urlset with the homepage', sitemap.status === 200 && /<urlset/.test(sitemap.text) && /homework237\.onrender\.com\//.test(sitemap.text) && !/<!DOCTYPE html>/.test(sitemap.text), sitemap.text.slice(0, 200));
     const robots = await req('GET', '/robots.txt');
-    check('robots.txt disallows all crawling and names no sitemap', robots.status === 200 && /User-agent: \*/.test(robots.text) && /Disallow: \//.test(robots.text) && !/sitemap\.xml/i.test(robots.text) && !/<!DOCTYPE html>/.test(robots.text), robots.text.slice(0, 200));
-    check('homepage carries meta (canonical, keywords, robots noindex, OG/Twitter, no Search Console tag)',
-      notifPage.text.includes('rel="canonical" href="https://homework237.onrender.com/"') && notifPage.text.includes('name="keywords"') && notifPage.text.includes('name="robots" content="noindex, nofollow"') && !notifPage.text.includes('google-site-verification') && notifPage.text.includes('property="og:title"') && notifPage.text.includes('name="twitter:card"'),
+    check('robots.txt allows all crawling and names the sitemap', robots.status === 200 && /User-agent: \*/.test(robots.text) && /Allow: \//.test(robots.text) && /Sitemap: https:\/\/homework237\.onrender\.com\/sitemap\.xml/.test(robots.text) && !/Disallow: \//.test(robots.text) && !/<!DOCTYPE html>/.test(robots.text), robots.text.slice(0, 200));
+    check('homepage carries meta (canonical, keywords, robots index/follow, OG/Twitter, no Search Console tag)',
+      notifPage.text.includes('rel="canonical" href="https://homework237.onrender.com/"') && notifPage.text.includes('name="keywords"') && notifPage.text.includes('name="robots" content="index, follow"') && !notifPage.text.includes('google-site-verification') && notifPage.text.includes('property="og:title"') && notifPage.text.includes('name="twitter:card"'),
       notifPage.text.slice(0, 200));
     check('message carries the sender avatar + name', empInbox.json.items[0].sender_name === 'Serge' && empInbox.json.items[0].sender_avatar_url === avatarUrl, JSON.stringify(empInbox.json.items[0]));
     const empApps = await req('GET', '/api/applications', { token: empToken });

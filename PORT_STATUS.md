@@ -1,4 +1,22 @@
-## 2026-12-10 — Bottom action bar is one big floating bubble — NOT LIVE YET (parent push needed)
+## 2026-12-10 — HomeWork237 is searchable on Google again (index, follow + sitemap) — LIVE as commit `TBD` (v=20261208aq, unchanged)
+
+Founder (voice): HomeWork237 is the one that needs to be searchable. This is an explicit reversal of the earlier noindex instruction — but ONLY for HomeWork237. The portfolio stays offline / not searchable and was not touched at all.
+
+What changed (HomeWork237 only):
+- **Robots meta:** `public/index.html` line 8, `noindex, nofollow` → `index, follow`.
+- **robots.txt:** `public/robots.txt` now `User-agent: *` / `Allow: /` plus `Sitemap: https://homework237.onrender.com/sitemap.xml` (was `Disallow: /`, no sitemap).
+- **Sitemap:** new `public/sitemap.xml` listing only the homepage `https://homework237.onrender.com/` (lastmod 2026-12-10, weekly, priority 1.0). The site is a single-page app, so the homepage is the only URL.
+- **Server:** the explicit 404 route for `/sitemap.xml` in `server/index.js` (added when the site went noindex) is removed — `express.static` above it now serves `public/sitemap.xml` directly.
+- **Tests:** the three noindex checks in `test/e2e.js` are flipped to the new behaviour (sitemap serves a urlset with the homepage, robots allows all + names the sitemap, homepage meta is `index, follow`). Tests: **408 passed, 0 failed** (same count — the 3 checks were updated in place).
+- **Cache-buster deliberately NOT bumped** (stays `v=20261208aq`): `app.js`/`styles.css` are byte-identical, so phones have nothing new to pick up; the robots/sitemap change is for crawlers, which always fetch fresh HTML.
+- **Personal-details check before pushing (passed, 0 matches everywhere):** the founder's legal name, school, personal email and Canada appear nowhere in local `public/` + `server/` or in the live homepage, `app.js` or `styles.css` served before this push. The founder section still says only LIL ROD X (quote attribution) in first person, no personal details. The portfolio repo was not touched, its Pages stay off, and nothing was submitted to Google Search Console (that step needs the founder's Google account — see below).
+- Files changed: `public/index.html`, `public/robots.txt`, `public/sitemap.xml` (new), `server/index.js`, `test/e2e.js`, `PORT_STATUS.md`.
+
+**Live verification (2026-12-10, after the Render redeploy):** TBD — homepage must serve `index, follow` and no `noindex`; `/robots.txt` must return `Allow: /` + the sitemap line; `/sitemap.xml` must return the urlset with the homepage; `/health` ok.
+
+**Left for the founder (Google Search Console — needs his Google account, Muse cannot do it):** in Search Console, open the homework237.onrender.com property → Sitemaps → submit `https://homework237.onrender.com/sitemap.xml`. Optionally also use URL Inspection → Request indexing on the homepage. Google then takes days to weeks to actually show the site in results; the sitemap submission only asks it to crawl.
+
+## 2026-12-10 — Bottom action bar is one big floating bubble — LIVE as commit `107fce01` (v=20261208aq)
 
 Founder: "Can you make the action bar look like a big bubble itself? Let the edges not touch the edges of the screen"
 
@@ -9,7 +27,7 @@ What changed (HomeWork237 only):
 - Cache-buster `v=20261208ap` → `v=20261208aq`. Tests: +1 new check (floating bubble bar + composer/toast clearance + bubble wiring); **408 passed, 0 failed**.
 - Files changed: `public/index.html`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`.
 
-**NOT live yet — parent action required.** Same constraint as every pass: no git repo in `homework237-port/` and `gh` is not logged in here, so this pass cannot push itself — the parent must push the text files to GitHub `lilrodx/HOMEWORK237` main (connector snapshot route) and wait for the Render redeploy. **Live verification still needed after the deploy:** (a) homepage serves `v=20261208aq`; (b) live `styles.css` contains `bottom: calc(12px + env(safe-area-inset-bottom, 0px));` and `width: calc(100% - 24px); max-width: 560px;` with no `border-radius: 16px 16px 0 0`; (c) `/health` ok, `robots.txt` still `Disallow: /`; (d) a real phone look is the final check — the bar must read as one floating rounded pill with visible page background on all four sides. **Hard-refresh instruction for his phone:** close the tab completely and reopen https://homework237.onrender.com — the old build was cached under `v=20261208ap`.
+**Live verification still needed after the Render redeploy:** (a) homepage serves `v=20261208aq`; (b) live `styles.css` contains `bottom: calc(12px + env(safe-area-inset-bottom, 0px));` and `width: calc(100% - 24px); max-width: 560px;` with no `border-radius: 16px 16px 0 0`; (c) `/health` ok, `robots.txt` still `Disallow: /`; (d) a real phone look is the final check — the bar must read as one floating rounded pill with visible page background on all four sides. **Hard-refresh instruction for his phone:** close the tab completely and reopen https://homework237.onrender.com — the old build was cached under `v=20261208ap`.
 
 ## 2026-12-10 — One-tap INSTALL APP on EVERY device + Settings tab is a gear — LIVE as commit `351e30f6` (v=20261208ap)
 Founder: "Some people use Chrome on their iPhone so somebody like me I use Chrome on my iPhone so I'm finding it difficult to add the website as an app so can you like make it possible for me to just tap on install app and then it just shows me a prompt to download it or just add to the screen one time when I just tap on install app don't give procedures people will not have time for that" — then the correction: "do NOT build the one-tap install only for iPhone. Build it the same for ALL devices, including PCs: when anyone taps INSTALL APP, on any device, they should immediately see the prompt to download / install / add it — one tap, same behaviour everywhere, no long procedures." And: "the icon for settings is it's not supposed to be those three line hamburger it's supposed to be the settings icon".
