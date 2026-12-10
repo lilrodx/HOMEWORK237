@@ -91,6 +91,123 @@ function validateUsername(value) {
 const USERNAME_RULES_MSG = 'Choose a username of 3 to 20 characters: letters, numbers and underscore only, starting with a letter (for example amina237).';
 const USERNAME_TAKEN_MSG = 'That username is already taken. Try another one.';
 
+/** Email address checks (2026-12-10, founder: friends could sign up
+    with any made-up email — the form must check the email is real).
+    Two layers, and an honest limit on both:
+    (1) Format — must look like name@domain.tld: one @, no spaces, a
+        domain with at least one dot and a letter-only TLD of 2+ chars.
+    (2) MX — the domain must publish MX records, i.e. it can receive
+        mail. Checked over DNS-over-HTTPS (https://dns.google/resolve)
+        because plain dns.resolveMx is refused by this host's resolver;
+        the same call works on Render. A domain that does not exist
+        (NXDOMAIN) or has no MX / a null MX ("0 .") fails.
+    Honest limit: an MX check proves the DOMAIN can receive mail — it
+    does NOT prove that exact mailbox exists. An invented name on a real
+    domain (asdfghjkl12345@gmail.com) PASSES the MX check, because
+    gmail.com has MX records and Google gives no public way to check
+    whether a specific Gmail mailbox exists without sending mail to it.
+    Only a verification code sent to the address proves the mailbox —
+    see the email-verification endpoints below, which only activate when
+    email sending is configured (Gmail App Password in Render). No
+    verification step is faked here. If the MX lookup itself fails or
+    times out (network blip), it returns null and the sign-up falls back
+    to format-only, so a good email is never blocked by a DNS blip. */
+const EMAIL_FORMAT_MSG = 'That email address does not look valid — check it and try again.';
+const EMAIL_NOT_REAL_MSG = "That email address doesn't look real — check it and try again.";
+/** Disposable / throwaway-mail domains (2026-12-10): addresses on
+    these are not real, registered mailboxes — they are made to be
+    thrown away. The domain itself, and any subdomain of it, is
+    rejected. This is the strongest check possible WITHOUT sending mail:
+    format + MX + this list still cannot catch an invented name on a
+    real domain (see the honest limit above) — only the verification
+    code can. */
+const DISPOSABLE_EMAIL_DOMAINS = new Set([
+  'mailinator.com', 'mailinator.net', 'mailinator.org', 'tempmail.com', 'temp-mail.org',
+  '10minutemail.com', '10minutemail.net', 'guerrillamail.com', 'guerrillamail.net',
+  'guerrillamail.biz', 'guerrillamail.org', 'yopmail.com', 'yopmail.net', 'yopmail.fr',
+  'getnada.com', 'trashmail.com', 'trash-mail.com', 'maildrop.cc', 'fakeinbox.com',
+  'throwawaymail.com', 'dispostable.com', 'mailnesia.com', 'mintemail.com',
+  'mytemp.email', 'tempail.com', 'tempmailo.com', 'moakt.com', 'emailondeck.com',
+  'spamgourmet.com', 'mailcatch.com', 'jetable.org', 'tempinbox.com', 'inboxbear.com',
+  'anonymbox.com', 'incognitomail.com', 'mailnull.com', 'spambox.us', 'deadaddress.com',
+  'sharklasers.com', 'mailmetrash.com', 'trashmail.net', 'tempmail.net', 'temp-mail.com',
+  'guerrillamail.de', 'wegwerfmail.de', 'wegwerfmail.net', 'wegwerfmail.org',
+  'mailforspam.com', 'spamfree24.org', 'spamfree24.com', 'mohmal.com', 'mail-tester.com',
+  'tempemail.co', 'tempmailaddress.com', 'throwaway.email', 'maildrop.cf', 'maildrop.ga',
+  'maildrop.ml', 'maildrop.tk', 'fakemail.net', 'fake-mail.com', 'fakemailgenerator.com',
+]);
+function isDisposableEmailDomain(domain) {
+  const d = String(domain || '').trim().toLowerCase();
+  if (DISPOSABLE_EMAIL_DOMAINS.has(d)) return true;
+  for (const base of DISPOSABLE_EMAIL_DOMAINS) if (d.endsWith('.' + base)) return true;
+  return false;
+}
+function isValidEmailFormat(email) {
+  const v = String(email || '').trim();
+  if (v.length > 254 || /\s/.test(v)) return false;
+  const parts = v.split('@');
+  if (parts.length !== 2) return false;
+  const [local, domain] = parts;
+  if (!local || !domain) return false;
+  if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+  if (!/^[A-Za-z0-9._%+-]+$/.test(local)) return false;
+  if (domain.startsWith('.') || domain.endsWith('.') || domain.startsWith('-') || domain.endsWith('-')) return false;
+  if (domain.includes('..') || !domain.includes('.')) return false;
+  const labels = domain.split('.');
+  if (labels.some((l) => !/^[A-Za-z0-9-]+$/.test(l) || l.startsWith('-') || l.endsWith('-') || !l)) return false;
+  const tld = labels[labels.length - 1];
+  if (!/^[A-Za-z]{2,}$/.test(tld)) return false;
+  return true;
+}
+const mxCache = new Map(); // domain -> true/false (never null: unknowns are retried)
+async function emailDomainHasMx(domain) {
+  const d = String(domain || '').trim().toLowerCase();
+  if (mxCache.has(d)) return mxCache.get(d);
+  let result = null; // null = unknown (lookup failed) -> caller falls back to format-only
+  try {
+    const res = await fetch('https://dns.google/resolve?name=' + encodeURIComponent(d) + '&type=MX', { signal: AbortSignal.timeout(4000) });
+    if (res.ok) {
+      const j = await res.json();
+      if (j.Status === 3) result = false; // NXDOMAIN: the domain does not exist at all
+      else if (j.Status === 0) {
+        const mx = (j.Answer || []).filter((a) => a.type === 15 && a.data && a.data.trim() !== '0 .');
+        result = mx.length > 0; // no MX answer (or a null MX) = cannot receive mail
+      }
+    }
+  } catch (_) { result = null; }
+  if (result !== null) mxCache.set(d, result);
+  return result;
+}
+/** Full email check: { ok, reason } with reason 'format' | 'disposable' | 'mx' | null. */
+async function validateEmailReal(email) {
+  if (!isValidEmailFormat(email)) return { ok: false, reason: 'format' };
+  const domain = String(email).trim().split('@')[1];
+  if (isDisposableEmailDomain(domain)) return { ok: false, reason: 'disposable' };
+  const hasMx = await emailDomainHasMx(domain);
+  if (hasMx === false) return { ok: false, reason: 'mx' };
+  return { ok: true, reason: null }; // hasMx true, or null (lookup failed -> format-only fallback)
+}
+
+/** Auto-username (2026-12-10): sign-up no longer asks for a username —
+    one is made from the person's name (lowercase, letters/numbers/_
+    only, starting with a letter, max 20 chars). If it is taken, a
+    number is appended (amina, amina2, amina3 …); a name with nothing
+    usable in it falls back to "user". The user sees it after sign-up
+    and can change it in Profile, exactly like before. */
+async function generateUsernameFromName(name) {
+  let base = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^[^a-z]+/, '');
+  if (base.length < 3) base = 'user';
+  base = base.slice(0, 17); // leave room for a number suffix inside 20 chars
+  for (let n = 0; n < 100; n++) {
+    const candidate = n === 0 ? base : (base + (n + 1)).slice(0, 20); // first duplicate is …2, not …1
+    if (!validateUsername(candidate)) continue;
+    const taken = await pool.query('SELECT id FROM users WHERE username = $1', [candidate]);
+    if (!taken.rows[0]) return candidate;
+  }
+  return 'user' + String(Date.now()).slice(-6);
+}
+
 /** Two-factor authentication (TOTP, RFC 6238) — no email sender needed:
     the user adds the secret to any authenticator app (Google
     Authenticator, Microsoft Authenticator, …) and types the 6-digit code
@@ -1552,40 +1669,61 @@ app.post('/api/contact', async (req, res) => {
 });
 
 // --- Auth ------------------------------------------------------------------
+// Sign-up asks for ONLY name, email, password, password again and role
+// (2026-12-10, founder: the form asked for too much). No username, no
+// phone, no ID card, no city, no 2FA at sign-up — a username is
+// auto-generated from the name (below), and the rest is asked for later
+// INSIDE the app, as a profile-completion prompt, never at sign-up.
+// Phone / city / ID card sent by an old client are ignored, not stored.
 app.post('/api/auth/register', async (req, res) => {
-  const { name, email, password, passwordConfirm, role, phone, city, idCardNumber, id_card_number, language, username } = req.body || {};
+  const { name, email, password, passwordConfirm, role, language, username } = req.body || {};
   if (!name || !email || !password) return sendError(res, 400, 'Name, email and password are required.');
   if (!['seeker', 'employer', 'landlord'].includes(role)) return sendError(res, 400, 'Pick a role: seeker, employer or landlord.');
   if (passwordConfirm !== undefined && String(passwordConfirm) !== String(password)) return sendError(res, 400, 'The two passwords do not match.');
   if (!strongPassword(password).ok) return sendError(res, 400, STRONG_PASSWORD_MSG);
-  // Username: the sign-up form requires one, but the API tolerates it
-  // missing (older clients, social sign-in) — an account without one
-  // just picks it later in Profile. When given, it must follow the
-  // rules and be free; the check happens here so the error names the
-  // username, not the email.
+  // Email must be a real, valid address: proper format, not a
+  // disposable domain, AND a domain that can receive mail (MX check —
+  // see validateEmailReal above for the honest limit: MX proves the
+  // domain, not the exact mailbox — Google gives no public way to
+  // check one specific Gmail mailbox without sending mail to it. The
+  // only place a code proves the exact mailbox is forgot password.)
+  const emailCheck = await validateEmailReal(email);
+  if (!emailCheck.ok) return sendError(res, 400, emailCheck.reason === 'format' ? EMAIL_FORMAT_MSG : EMAIL_NOT_REAL_MSG);
+  // Username: the sign-up form no longer asks for one. An older client
+  // may still send one — honour it if it follows the rules and is free.
+  // Otherwise one is auto-generated from the name, so every account can
+  // still sign in with a username (or its email) and change it in Profile.
   let normUsername = null;
   if (username !== undefined && String(username).trim() !== '') {
     normUsername = validateUsername(username);
     if (!normUsername) return sendError(res, 400, USERNAME_RULES_MSG);
   }
   if (language !== undefined && !validLang(language)) return sendError(res, 400, 'Language must be en, fr or pidgin.');
-  const idCard = hashIdCardNumber(idCardNumber || id_card_number);
-  if ((idCardNumber || id_card_number) && !idCard) return sendError(res, 400, 'That does not look like an ID card number. ' + ID_CARD_FORMAT_HINT);
   try {
     if (normUsername) {
       const taken = await pool.query('SELECT id FROM users WHERE username = $1', [normUsername]);
       if (taken.rows[0]) return sendError(res, 409, USERNAME_TAKEN_MSG);
+    } else {
+      normUsername = await generateUsernameFromName(name);
     }
     const hash = await bcrypt.hash(String(password), 10);
     const { rows } = await pool.query(
       `INSERT INTO users (name, email, password_hash, role, phone, city, is_owner, has_id_card, id_card_number_hash, id_card_last4, language, username)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
       [String(name).trim(), String(email).trim().toLowerCase(), hash, role,
-       phone ? String(phone).trim() : null, city ? String(city).trim() : null,
+       null, null,
        String(email).trim().toLowerCase() === OWNER_EMAIL,
-       !!idCard, idCard ? idCard.hash : null, idCard ? idCard.last4 : null,
+       false, null, null,
        validLang(language) || 'en', normUsername]);
     const user = publicUser(rows[0]);
+    // No verification code at sign-up (founder's decision, 2026-12-10):
+    // the account is created at once. The email was already checked
+    // above (format + MX + disposable list — see validateEmailReal for
+    // the honest limit: that check proves the domain, not the exact
+    // mailbox). The only 6-digit code in the app lives in forgot
+    // password, where it proves the mailbox before a new password is
+    // set. After sign-up, the profile-completion nudge inside the app
+    // prompts the user to add the rest (phone, city, ID card).
     res.status(201).json({ user, token: signToken(user) });
   } catch (e) {
     if (e.code === '23505') {
@@ -1648,6 +1786,18 @@ app.post('/api/auth/login', async (req, res) => {
   const { email, identifier, username, password } = req.body || {};
   const idValue = identifier || username || email;
   if (!idValue || !password) return sendError(res, 400, 'Username or email and password are required.');
+  // Log-in also checks the email BEFORE the password step: when the
+  // login box holds an email address, it must be a real, valid one
+  // (strict format + a domain that can receive mail + not a disposable
+  // domain). A username or phone is checked as before. Same honest
+  // limit as sign-up: this proves the domain, not that one specific
+  // Gmail mailbox exists — Google gives no public way to check that
+  // without sending mail to it.
+  const noAt = String(idValue).trim().replace(/^@/, '');
+  if (noAt.includes('@')) {
+    const emailCheck = await validateEmailReal(noAt);
+    if (!emailCheck.ok) return sendError(res, 400, emailCheck.reason === 'format' ? EMAIL_FORMAT_MSG : EMAIL_NOT_REAL_MSG);
+  }
   try {
     const user = await findUserByIdentifier(idValue);
     if (!user || !(await bcrypt.compare(String(password), user.password_hash))) {
@@ -1962,19 +2112,43 @@ app.get('/api/auth/facebook/callback', async (req, res) => {
 // and send it directly (e.g. WhatsApp). When a domain is bought later,
 // swap this for Resend (RESEND_API_KEY) - same sendResetEmail shape.
 let mailTransporter = null;
+// Last mail "sent" in test mode only — so e2e tests can read a
+// verification code out of the message body. Never set in production.
+let lastTestMail = null;
 function emailConfigured() {
-  return !!(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+  // MAIL_TRANSPORT=stream is the test mode: mail is captured in
+  // memory instead of going to Gmail, and no real credentials exist.
+  return !!(process.env.MAIL_TRANSPORT === 'stream' || (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD));
 }
 function mailer() {
   if (!emailConfigured()) return null;
   if (!mailTransporter) {
-    mailTransporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com', port: 587, secure: false,
-      auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
-    });
+    if (process.env.MAIL_TRANSPORT === 'stream') {
+      mailTransporter = nodemailer.createTransport({
+        streamTransport: true, newline: 'unix', buffer: true,
+      });
+      const realSend = mailTransporter.sendMail.bind(mailTransporter);
+      mailTransporter.sendMail = async (opts) => {
+        const info = await realSend(opts);
+        lastTestMail = { to: opts.to, subject: opts.subject, text: opts.text, html: opts.html, date: new Date().toISOString() };
+        return info;
+      };
+    } else {
+      mailTransporter = nodemailer.createTransport({
+        host: 'smtp.gmail.com', port: 587, secure: false,
+        auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
+      });
+    }
   }
   return mailTransporter;
 }
+// Test-only: read the last mail the stream transport captured. Only
+// exists when MAIL_TRANSPORT=stream — Render never sets that flag.
+app.get('/api/__test__/last-email', (req, res) => {
+  if (process.env.MAIL_TRANSPORT !== 'stream') return sendError(res, 404, 'Not found.');
+  if (!lastTestMail) return res.json({ sent: false });
+  res.json({ sent: true, ...lastTestMail });
+});
 async function sendResetEmail(to, token) {
   const transport = mailer();
   if (!transport) return false;
@@ -1992,30 +2166,143 @@ async function sendResetEmail(to, token) {
 function resetTokenHash(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
+
+// --- Forgot password: 6-digit code (2026-12-10) -------------------------
+// This is the ONLY place a verification code exists in the app —
+// founder's decision: NO code at sign-up or log-in (sign-up stays
+// Name + Email + Password x2 + Role). When someone forgets their
+// password they ask for a code, the site sends a 6-digit code to
+// their email, they enter it, then they set a new password.
+// The honest limit, stated plainly: format + MX + the disposable
+// list (used at sign-up and log-in) catch invented DOMAINS, but they
+// CANNOT catch an invented NAME on a real domain (asdfghjkl12345@
+// gmail.com passes MX — Google gives no public way to check whether
+// a specific Gmail mailbox exists without sending mail to it). Only
+// this code proves the exact mailbox exists, because it is sent to
+// it. It only runs when email sending is configured (Gmail App
+// Password in Render, /health emailConfigured: true); until then no
+// code is sent and none is faked — the user is told plainly that the
+// code could not be sent, and the owner can still share a one-time
+// reset link from the admin (POST /api/admin/reset-link).
+//
+// Code rules: 6 digits, only the SHA-256 hash is stored (never the
+// code itself, never in logs), expires after 10 minutes, single-use,
+// max 5 wrong attempts per code. Resends: at least 60 seconds
+// between codes, max 5 codes per hour per account. All four knobs
+// are env-overridable so tests can use short values.
+function resetCodeConfig() {
+  const n = (key, dflt) => {
+    const v = Number(process.env[key]);
+    return Number.isFinite(v) && v > 0 ? v : dflt;
+  };
+  return {
+    expirySeconds: n('EMAIL_CODE_EXPIRY_SECONDS', 600),
+    resendSeconds: n('EMAIL_CODE_RESEND_SECONDS', 60),
+    maxPerHour: n('EMAIL_CODE_MAX_PER_HOUR', 5),
+    maxAttempts: n('EMAIL_CODE_MAX_ATTEMPTS', 5),
+  };
+}
+function newResetCode() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+function resetCodeHash(code) {
+  return crypto.createHash('sha256').update(String(code)).digest('hex');
+}
+async function sendPasswordResetCode(to, code) {
+  const transport = mailer();
+  if (!transport) return false;
+  await transport.sendMail({
+    from: process.env.EMAIL_FROM || ('HomeWork237 <' + process.env.GMAIL_USER + '>'),
+    to,
+    subject: 'Your HomeWork237 password reset code',
+    text: 'Hello,\n\nYour HomeWork237 password reset code is: ' + code + '\n\nEnter it in the app to set a new password. It expires in 10 minutes and works only once.\n\nNever share this code with anyone. If you did not ask to reset your password, just ignore this email - your password will not change.\n\n- HomeWork237',
+    html: '<p>Hello,</p><p>Your HomeWork237 password reset code is: <strong>' + code + '</strong></p><p>Enter it in the app to set a new password. It expires in 10 minutes and works only once.</p><p>Never share this code with anyone. If you did not ask to reset your password, just ignore this email - your password will not change.</p><p>- HomeWork237</p>',
+  });
+  return true;
+}
 app.post('/api/auth/forgot-password', async (req, res) => {
-  // The box takes an email OR a username — the reset link still goes
-  // to the account's email, so nobody has to type their email here.
+  // The box takes an email OR a username — the code still goes to the
+  // account's email, so nobody has to type their email here.
   const idValue = String((req.body && (req.body.email || req.body.identifier || req.body.username)) || '').trim();
-  const neutralSent = 'If an account exists for that email or username, a reset link has been sent to that email.';
-  const neutralOwner = 'If an account exists for that email or username, a reset link has been created. No email sender is set up yet — ask the site owner for your reset link.';
-  const neutral = emailConfigured() ? neutralSent : neutralOwner;
-  if (!idValue) return res.json({ message: neutral });
+  const cfg = resetCodeConfig();
+  const neutralSent = 'If an account exists for that email or username, a 6-digit code has been sent to that email. It expires in 10 minutes.';
+  const neutralNotConfigured = 'We could not send the code — email sending is not set up yet. Ask the site owner for your reset link.';
+  if (!idValue) return res.json({ message: emailConfigured() ? neutralSent : neutralNotConfigured });
   try {
     const user = await findUserByIdentifier(idValue);
-    if (user) {
-      const email = user.email;
-      const token = crypto.randomBytes(32).toString('hex');
-      await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1 AND (expires_at < now() OR used_at IS NOT NULL)", [user.id]);
-      await pool.query(
-        "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')",
-        [user.id, resetTokenHash(token)]);
-      // Deliver the link by email when a sender is configured; a mail
-      // failure is logged but never breaks the endpoint or reveals
-      // whether the account exists. Without a sender, the owner admin
-      // creates the link for the user instead (see /api/admin/reset-link).
-      try { await sendResetEmail(email, token); } catch (e) { console.error('reset email failed:', e.message); }
+    // Nobody exists for this: stay neutral, reveal nothing.
+    if (!user) return res.json({ message: emailConfigured() ? neutralSent : neutralNotConfigured });
+    // Email sending is off: say so plainly, send nothing, create no
+    // code and never bypass it. The owner admin creates a one-time
+    // reset link for the user instead (see /api/admin/reset-link).
+    if (!emailConfigured()) return res.json({ message: neutralNotConfigured });
+    // Resend rate limits, per account, counted on ALL codes sent in
+    // the last hour (used and expired ones included — a spent code
+    // must not reset the count): at least resendSeconds since the
+    // last code, and at most maxPerHour codes in a rolling hour.
+    // A 429 here is the honest answer — the user asked too soon and
+    // must wait.
+    const { rows: recent } = await pool.query(
+      "SELECT created_at FROM password_reset_codes WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1",
+      [user.id]);
+    const last = recent[0];
+    const now = Date.now();
+    if (last) {
+      const waitLeft = Math.ceil(cfg.resendSeconds - (now - new Date(last.created_at).getTime()) / 1000);
+      if (waitLeft > 0) return sendError(res, 429, 'Please wait ' + waitLeft + ' second' + (waitLeft === 1 ? '' : 's') + ' before asking for a new code.');
+      const { rows: hourRows } = await pool.query(
+        "SELECT COUNT(*)::int AS n FROM password_reset_codes WHERE user_id = $1 AND created_at > now() - interval '1 hour'",
+        [user.id]);
+      if (hourRows[0].n >= cfg.maxPerHour) {
+        return sendError(res, 429, 'Too many codes sent to this account in the last hour. Try again later.');
+      }
     }
-    res.json({ message: neutral });
+    const code = newResetCode();
+    let sent = false;
+    try { sent = await sendPasswordResetCode(user.email, code); } catch (e) { console.error('reset code email failed:', e.message); }
+    if (!sent) return res.json({ message: neutralNotConfigured });
+    // Clean up only history older than an hour: the hourly cap counts
+    // every code sent in the last hour, so recent rows must stay.
+    await pool.query("DELETE FROM password_reset_codes WHERE user_id = $1 AND created_at < now() - interval '1 hour'", [user.id]);
+    await pool.query(
+      "INSERT INTO password_reset_codes (user_id, code_hash, expires_at) VALUES ($1, $2, now() + ($3 || ' seconds')::interval)",
+      [user.id, resetCodeHash(code), String(cfg.expirySeconds)]);
+    res.json({ message: neutralSent });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+// Reset with the 6-digit code (the forgot-password flow). The old
+// token route below stays for the owner-shared reset links only.
+app.post('/api/auth/reset-password-with-code', async (req, res) => {
+  const cfg = resetCodeConfig();
+  const identifier = String((req.body && (req.body.identifier || req.body.email || req.body.username)) || '').trim();
+  const code = String((req.body && req.body.code) || '').trim();
+  const password = String((req.body && (req.body.password || req.body.newPassword)) || '');
+  const passwordConfirm = (req.body && req.body.passwordConfirm !== undefined) ? String(req.body.passwordConfirm) : password;
+  if (!identifier || !/^\d{6}$/.test(code)) return sendError(res, 400, 'Enter the 6-digit code sent to your email.');
+  if (password !== passwordConfirm) return sendError(res, 400, 'The two passwords do not match.');
+  if (!strongPassword(password).ok) return sendError(res, 400, STRONG_PASSWORD_MSG);
+  try {
+    const user = await findUserByIdentifier(identifier);
+    // Same generic message whether the account, the code or the expiry
+    // is the problem — nothing about the account is revealed.
+    const bad = () => sendError(res, 400, 'That code is not correct or has expired. Ask for a new code.');
+    if (!user) return bad();
+    const { rows } = await pool.query(
+      "SELECT * FROM password_reset_codes WHERE user_id = $1 AND used_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1",
+      [user.id]);
+    const row = rows[0];
+    if (!row) return bad();
+    if ((row.attempts || 0) >= cfg.maxAttempts) return sendError(res, 400, 'Too many wrong attempts. Ask for a new code.');
+    if (resetCodeHash(code) !== row.code_hash) {
+      await pool.query("UPDATE password_reset_codes SET attempts = COALESCE(attempts, 0) + 1 WHERE id = $1", [row.id]);
+      if ((row.attempts || 0) + 1 >= cfg.maxAttempts) return sendError(res, 400, 'Too many wrong attempts. Ask for a new code.');
+      return bad();
+    }
+    const hash = await bcrypt.hash(password, 10);
+    await pool.query('UPDATE users SET password_hash = $1, token_version = COALESCE(token_version, 0) + 1 WHERE id = $2', [hash, user.id]);
+    await pool.query("UPDATE password_reset_codes SET used_at = now() WHERE id = $1", [row.id]);
+    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [user.id]);
+    res.json({ ok: true, message: 'Password changed — log in with your new password.' });
   } catch (e) { sendError(res, 500, e.message); }
 });
 app.post('/api/auth/reset-password', async (req, res) => {
@@ -2926,7 +3213,11 @@ app.get('/api/admin/overview', auth, requireOwner, async (_req, res) => {
       pool.query('SELECT * FROM ratings ORDER BY created_at DESC'),
       pool.query('SELECT * FROM contact_messages ORDER BY created_at DESC'),
       pool.query('SELECT * FROM reports ORDER BY created_at DESC'),
-      pool.query("SELECT prt.id, prt.created_at, prt.expires_at, u.id AS user_id, u.name, u.email FROM password_reset_tokens prt JOIN users u ON u.id = prt.user_id WHERE prt.used_at IS NULL AND prt.expires_at > now() ORDER BY prt.created_at DESC"),
+      // Pending password resets: both kinds — a 6-digit code asked for
+      // from forgot password, and a one-time link the owner created.
+      // Wrapped in a subquery so the ORDER BY works the same in
+      // Postgres and in pg-mem (the test database).
+      pool.query("SELECT * FROM (SELECT prt.id, prt.created_at, prt.expires_at, u.id AS user_id, u.name, u.email, 'link' AS kind FROM password_reset_tokens prt JOIN users u ON u.id = prt.user_id WHERE prt.used_at IS NULL AND prt.expires_at > now() UNION ALL SELECT prc.id, prc.created_at, prc.expires_at, u.id AS user_id, u.name, u.email, 'code' AS kind FROM password_reset_codes prc JOIN users u ON u.id = prc.user_id WHERE prc.used_at IS NULL AND prc.expires_at > now()) AS reset_requests ORDER BY created_at DESC"),
     ]);
     res.json({
       users: users.rows, jobs: jobs.rows, houses: houses.rows,

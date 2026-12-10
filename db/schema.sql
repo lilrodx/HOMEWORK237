@@ -112,6 +112,26 @@ alter table jobs add column if not exists longitude double precision;
 alter table houses add column if not exists latitude double precision;
 alter table houses add column if not exists longitude double precision;
 
+-- Forgot password: 6-digit reset codes (2026-12-10). This is the ONLY
+-- code in the app — there is NO code at sign-up or log-in. Only the
+-- SHA-256 hash is stored, never the code itself. Codes expire after
+-- 10 minutes, are single-use, max 5 wrong attempts. Resends are
+-- rate-limited per account from created_at (60 s between codes, max
+-- 5 per hour, counted on all codes sent in the last hour, used and
+-- expired ones included). If email sending is not configured, no
+-- code row is created at all — the owner shares a one-time reset
+-- link instead.
+create table if not exists password_reset_codes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete cascade not null,
+  code_hash text not null,
+  attempts integer default 0,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz default now()
+);
+create index if not exists password_reset_codes_user_idx on password_reset_codes (user_id, created_at desc);
+
 -- Forgot password: one-time reset tokens. Only the SHA-256 hash is
 -- stored — never the raw token, never in logs. Expires after 1 hour,
 -- single-use (deleted after use). No email sender is configured yet, so

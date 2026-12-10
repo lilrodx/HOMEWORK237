@@ -30,7 +30,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208aq">
+  <link rel="stylesheet" href="styles.css?v=20261208ar">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -231,60 +231,51 @@
           </div>
           <button class="btn btn-primary btn-block" type="submit" id="loginSubmitBtn" data-i18n="authLogin">LOG IN</button>
           <p class="form-msg" id="loginMsg" role="status"></p>
-          <p class="center dim" data-i18n="socialOr">OR CONTINUE WITH</p>
-          <div class="social-row">
-            <button class="btn btn-ghost btn-block" type="button" data-oauth="google">G&nbsp;·&nbsp;<span data-i18n="googleBtn">CONTINUE WITH GOOGLE</span></button>
-            <button class="btn btn-ghost btn-block" type="button" data-oauth="facebook">f&nbsp;·&nbsp;<span data-i18n="facebookBtn">CONTINUE WITH FACEBOOK</span></button>
-          </div>
+          <!-- No Google / Facebook buttons here any more (2026-12-10):
+               they did not work without app keys, so they are removed
+               instead of showing a broken button. Email + password only. -->
           <p class="center"><button class="btn btn-ghost" type="button" id="forgotLink" data-i18n="forgot">Forgot password?</button></p>
         </form>
 
         <form id="forgotForm" class="form hidden">
           <h3 data-i18n="resetTitle">RESET YOUR PASSWORD</h3>
-          <p class="dim" data-i18n="resetLead">Enter the email or username of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the site owner for your reset link.</p>
+          <p class="dim" data-i18n="resetLead">Enter the email or username of your account. If an account exists, a 6-digit code will be sent to that email. It expires in 10 minutes.</p>
           <label><span data-i18n="emailOrUsername">EMAIL OR USERNAME</span> <input type="text" id="forgotEmail" required autocomplete="username"></label>
-          <button class="btn btn-primary btn-block" type="submit" data-i18n="resetSend">SEND RESET LINK</button>
+          <button class="btn btn-primary btn-block" type="submit" data-i18n="resetSend">SEND CODE</button>
           <p class="form-msg" id="forgotMsg" role="status"></p>
           <p class="center"><button class="btn btn-ghost" type="button" id="forgotBack" data-i18n="backLogin">← BACK TO LOG IN</button></p>
         </form>
 
         <form id="resetForm" class="form hidden">
           <h3 data-i18n="newPassTitle">CHOOSE A NEW PASSWORD</h3>
-          <p class="dim" data-i18n="newPassLead">Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.</p>
+          <p class="dim" id="resetLead" data-i18n="newPassLead">Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.</p>
+          <label id="resetCodeRow" class="hidden"><span data-i18n="resetCodeLabel">6-DIGIT CODE</span> <input type="text" id="resetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-i18n-ph="resetCodePh" placeholder="6-digit code"></label>
           <label><span data-i18n="newPassword">NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="resetPassword" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="resetPassword" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <ul class="pw-rules" id="resetPwRules"></ul>
           <label><span data-i18n="repeatPassword">REPEAT NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="resetPassword2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="resetPassword2" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="setNewPassword">SET NEW PASSWORD</button>
+          <p class="center"><button class="btn btn-ghost hidden" type="button" id="resetResendBtn" data-i18n="resendCode">RESEND CODE</button></p>
           <p class="form-msg" id="resetMsg" role="status"></p>
         </form>
 
+        <!-- Sign-up asks for ONLY name, email, password, password again
+             and role (2026-12-10, founder: the form asked for too much).
+             No username (one is made from the name), no phone, no ID
+             card, no city, no 2FA here — the rest is asked for later,
+             INSIDE the app, as a profile-completion prompt. 2FA lives
+             in Settings, ID verification lives in Profile. -->
         <form id="registerForm" class="form hidden">
           <label><span data-i18n="fullName">FULL NAME</span> <input type="text" name="name" required autocomplete="name"></label>
-          <label><span data-i18n="username">USERNAME</span> <input type="text" name="username" id="registerUsername" required autocomplete="username" placeholder="e.g. amina237" data-i18n-ph="usernamePh" minlength="3" maxlength="20"></label>
-          <p class="dim" data-i18n="usernameHint">Your sign-in name — 3 to 20 letters, numbers or _, starting with a letter. You will use it to log in instead of your email.</p>
-          <p class="form-msg" id="usernameMsg" role="status"></p>
-          <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" required autocomplete="email"></label>
+          <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" id="registerEmail" required autocomplete="email"></label>
           <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" name="password" id="registerPassword" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="registerPassword" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <ul class="pw-rules" id="registerPwRules"></ul>
           <label><span data-i18n="confirmPassword">CONFIRM PASSWORD</span> <span class="pw-wrap"><input type="password" name="passwordConfirm" id="registerPassword2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="registerPassword2" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
-          <label class="check"><input type="checkbox" id="reg2fa"> <span data-i18n="twoFactorSetupAtSignup">Turn on two-factor authentication after creating my account</span></label>
-          <label><span data-i18n="phone">PHONE</span> <input type="tel" name="phone" autocomplete="tel" placeholder="e.g. 6XX XXX XXX"></label>
-          <label><span data-i18n="idCardOptional">ID CARD NUMBER (OPTIONAL — FOR VERIFICATION)</span> <input type="text" name="idCardNumber" autocomplete="off" placeholder="e.g. 123456789" data-i18n-ph="idCardExample" minlength="6" maxlength="20"></label>
-          <p class="dim" data-i18n="idCardNote">Only used to give you a Verified ID badge. It is stored hashed, never shown in full to anyone, and never checked against a government register.</p>
-          <p class="dim" data-i18n="idCardHint">Any number printed on your ID card works — just enter it as it appears on the card.</p>
-          <label><span data-i18n="city">CITY</span> <input type="text" name="city" value="Douala" autocomplete="address-level2"></label>
           <fieldset class="role-pick">
             <legend data-i18n="iAm">I AM A…</legend>
             <label class="radio"><input type="radio" name="role" value="seeker" checked> <span data-i18n="seekerRole">SEEKER</span> <span data-i18n="seekerRoleSub">looking for work / a home</span></label>
             <label class="radio"><input type="radio" name="role" value="employer"> <span data-i18n="employerRole">EMPLOYER</span> <span data-i18n="employerRoleSub">hiring people</span></label>
             <label class="radio"><input type="radio" name="role" value="landlord"> <span data-i18n="landlordRole">LANDLORD / AGENT</span> <span data-i18n="landlordRoleSub">offering houses</span></label>
           </fieldset>
-          <p class="notice" data-i18n="googleNote">Google and Facebook sign-in work once the owner adds the app keys in Render — email + password works right now.</p>
-          <p class="center dim" data-i18n="socialOr">OR CONTINUE WITH</p>
-          <div class="social-row">
-            <button class="btn btn-ghost btn-block" type="button" data-oauth="google">G&nbsp;·&nbsp;<span data-i18n="googleBtn">CONTINUE WITH GOOGLE</span></button>
-            <button class="btn btn-ghost btn-block" type="button" data-oauth="facebook">f&nbsp;·&nbsp;<span data-i18n="facebookBtn">CONTINUE WITH FACEBOOK</span></button>
-          </div>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="createAccountBtn">CREATE ACCOUNT</button>
           <p class="form-msg" id="registerMsg" role="status"></p>
         </form>
@@ -327,6 +318,12 @@
            employer: Post a job + Jobs you posted + public jobs feed
            landlord: List a house + Houses you listed + public houses feed -->
       <div id="tab-home" class="tab-panel">
+        <!-- Profile-completion nudge (2026-12-10): after sign-up, inside
+             the app, the user is prompted to complete the rest of their
+             information and verify — never at log-in or sign-up. It is
+             a prompt, not a blocker: the feed below still works, and
+             the nudge can be dismissed. Filled by renderProfileNudge(). -->
+        <div id="profileNudgeWrap"></div>
         <!-- Seeker Home -->
         <div id="homeSeeker">
           <!-- Featured row: newest jobs & houses, stories-style — tap one to open it. -->
@@ -853,6 +850,6 @@
       <button type="button" class="photo-sheet-row photo-sheet-cancel" data-action="close-photo-sheet"><span data-i18n="cancel">CANCEL</span></button>
     </div>
   </div>
-  <script src="app.js?v=20261208aq"></script>
+  <script src="app.js?v=20261208ar"></script>
 </body>
 </html>

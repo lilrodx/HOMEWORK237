@@ -342,7 +342,26 @@ function translateServerError(msg) {
   if (/username is already taken/i.test(m)) return t('usernameTaken');
   if (/Choose a username of 3 to 20/i.test(m)) return t('usernameInvalid');
   if (/Wrong username, email or password/i.test(m)) return t('wrongLogin');
+  if (/doesn't look real/i.test(m)) return t('emailNotReal');
+  if (/does not look valid/i.test(m)) return t('emailInvalid');
   return m;
+}
+
+/** Email format, same rules as the server (isValidEmailFormat): one @,
+    no spaces, domain with a dot and a letter-only TLD of 2+ chars.
+    The server also checks the domain can receive mail (MX) — the
+    browser cannot do that check, so this is the format half only. */
+function emailIsValid(v) {
+  const s = String(v || '').trim();
+  if (s.length > 254 || /\s/.test(s)) return false;
+  const parts = s.split('@');
+  if (parts.length !== 2) return false;
+  const [local, domain] = parts;
+  if (!local || !domain || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+  if (!/^[A-Za-z0-9._%+-]+$/.test(local)) return false;
+  if (domain.startsWith('.') || domain.endsWith('.') || !domain.includes('.') || domain.includes('..')) return false;
+  return domain.split('.').every((l) => /^[A-Za-z0-9-]+$/.test(l) && !l.startsWith('-') && !l.endsWith('-')) &&
+    /^[A-Za-z]{2,}$/.test(domain.split('.').pop());
 }
 
 /** Username rules, same as the server (validateUsername): 3–20
@@ -378,6 +397,45 @@ function wireUsernameCheck(input, msgEl) {
       }
     }, 400);
   });
+}
+
+/** Profile-completion nudge (2026-12-10, founder: after sign-up, INSIDE
+    the app, prompt the user to complete the rest of their information
+    and verify their account — do NOT put any of that at log-in or
+    create-account). A prompt, NOT a blocker: the feed and everything
+    else still work, and the nudge can be dismissed for the session.
+    It lists what is still missing — phone, city, ID card for the
+    Verified badge, profile photo — and notes the auto-generated
+    username can be changed in Profile if they want. */
+function profileCompletionItems(u) {
+  const user = u || state.user || {};
+  const items = [];
+  if (!user.phone) items.push('completeProfilePhone');
+  if (!user.city) items.push('completeProfileCity');
+  if (!user.has_id_card) items.push('completeProfileId');
+  if (!user.avatar_url) items.push('completeProfilePhoto');
+  // No email item here: there is NO email verification code at
+  // sign-up or inside the app (founder's decision, 2026-12-10). The
+  // only 6-digit code in the app is for forgot password. The email
+  // was already checked at sign-up (format + MX + disposable list).
+  return items;
+}
+function profileNudgeHtml() {
+  if (!state.user || state.profileNudgeDismissed) return '';
+  const items = profileCompletionItems(state.user);
+  if (!items.length) return '';
+  return '<div class="profile-nudge" role="status">' +
+    '<button type="button" class="profile-nudge-close" data-action="dismiss-profile-nudge" aria-label="' + esc(t('completeProfileLater')) + '">\u00d7</button>' +
+    '<strong>' + esc(t('completeProfileTitle')) + '</strong>' +
+    '<p>' + esc(t('completeProfileLead')) + '</p>' +
+    '<p class="profile-nudge-items">' + items.map((k) => '\u2022 ' + esc(t(k))).join(' &nbsp; ') + '</p>' +
+    '<p class="dim">' + esc(t('completeProfileUsername')) + '</p>' +
+    '<button type="button" class="btn btn-primary" data-action="complete-profile">' + esc(t('completeProfileBtn')) + '</button></div>';
+}
+
+function renderProfileNudge() {
+  const wrap = $('#profileNudgeWrap');
+  if (wrap) wrap.innerHTML = profileNudgeHtml();
 }
 
 /** Switch the whole site to a language, no reload. Saves the choice on
@@ -575,8 +633,11 @@ Object.assign(I18N.en, {
   pickUsername: 'PICK A USERNAME',
   pickUsernameLead: 'Pick a username so you can log in with it next time — no need to type your email every time.',
   resetTitle: 'RESET YOUR PASSWORD',
-  resetLead: 'Enter the email or username of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the site owner for your reset link.',
-  resetSend: 'SEND RESET LINK', backLogin: '← BACK TO LOG IN',
+  resetLead: 'Enter the email or username of your account. If an account exists, a 6-digit code will be sent to that email. It expires in 10 minutes.',
+  resetSend: 'SEND CODE', backLogin: '← BACK TO LOG IN',
+  forgotCodeLead: 'We sent a 6-digit code to your email. Enter it below, then choose a new password. The code expires in 10 minutes.',
+  resetCodeLabel: '6-DIGIT CODE', resetCodePh: '6-digit code', resendCode: 'RESEND CODE',
+  resetCodeBad: 'Enter the 6-digit code sent to your email.',
   newPassTitle: 'CHOOSE A NEW PASSWORD',
   newPassLead: 'Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.',
   newPassword: 'NEW PASSWORD', repeatPassword: 'REPEAT NEW PASSWORD', setNewPassword: 'SET NEW PASSWORD',
@@ -587,9 +648,22 @@ Object.assign(I18N.en, {
   seekerRole: 'SEEKER', seekerRoleSub: 'looking for work / a home',
   employerRole: 'EMPLOYER', employerRoleSub: 'hiring people',
   landlordRole: 'LANDLORD / AGENT', landlordRoleSub: 'offering houses',
-  googleNote: 'Google and Facebook sign-in work once the owner adds the app keys in Render — email + password works right now.',
-  socialOr: 'OR CONTINUE WITH', googleBtn: 'CONTINUE WITH GOOGLE', facebookBtn: 'CONTINUE WITH FACEBOOK',
   createAccountBtn: 'CREATE ACCOUNT',
+  emailInvalid: 'That email address does not look valid — check it and try again.',
+  emailNotReal: "That email address doesn't look real — check it and try again.",
+  yourUsernameIs: 'Your username is',
+  // Profile-completion nudge (in-app only, never at sign-up/log-in):
+  // a prompt, not a blocker — the user can still use the site.
+  completeProfileTitle: 'COMPLETE YOUR PROFILE',
+  completeProfileLead: 'Add the rest so people can reach you — and verify your account to get the blue Verified badge.',
+  completeProfileBtn: 'COMPLETE MY PROFILE',
+  completeProfileLater: 'Not now',
+  completeProfilePhone: 'Phone number',
+  completeProfileCity: 'City',
+  completeProfileId: 'ID card — for the Verified badge',
+  completeProfilePhoto: 'Profile photo',
+  completeProfileUsername: 'Change your username if you want',
+  completeProfilePhoto: 'Add a profile photo',
   loggingIn: 'Logging in…', creatingAccount: 'Creating your account…',
   welcomeBack: 'Welcome back!', accountCreated: 'Account created — welcome to HomeWork237!',
   loggedOut: 'Logged out. See you soon!',
@@ -1002,8 +1076,11 @@ Object.assign(I18N.fr, {
   pickUsername: 'CHOISIR UN NOM D’UTILISATEUR',
   pickUsernameLead: 'Choisissez un nom d’utilisateur pour vous connecter avec la prochaine fois — plus besoin de taper votre e-mail à chaque fois.',
   resetTitle: 'RÉINITIALISER VOTRE MOT DE PASSE',
-  resetLead: 'Entrez l’e-mail ou le nom d’utilisateur de votre compte. Si un compte existe, un lien de réinitialisation sera envoyé à cet e-mail. Si vous ne le recevez pas, demandez votre lien au propriétaire du site.',
-  resetSend: 'ENVOYER LE LIEN', backLogin: '← RETOUR À LA CONNEXION',
+  resetLead: 'Entrez l’e-mail ou le nom d’utilisateur de votre compte. Si un compte existe, un code à 6 chiffres sera envoyé à cet e-mail. Il expire dans 10 minutes.',
+  resetSend: 'ENVOYER LE CODE', backLogin: '← RETOUR À LA CONNEXION',
+  forgotCodeLead: 'Nous avons envoyé un code à 6 chiffres à votre e-mail. Entrez-le ci-dessous, puis choisissez un nouveau mot de passe. Le code expire dans 10 minutes.',
+  resetCodeLabel: 'CODE À 6 CHIFFRES', resetCodePh: 'Code à 6 chiffres', resendCode: 'RENVOYER LE CODE',
+  resetCodeBad: 'Entrez le code à 6 chiffres envoyé à votre e-mail.',
   newPassTitle: 'CHOISISSEZ UN NOUVEAU MOT DE PASSE',
   newPassLead: 'Votre ancien mot de passe cessera de fonctionner dès que vous aurez défini le nouveau. Ce lien ne fonctionne qu’une fois et expire après 1 heure.',
   newPassword: 'NOUVEAU MOT DE PASSE', repeatPassword: 'RÉPÉTEZ LE NOUVEAU MOT DE PASSE', setNewPassword: 'DÉFINIR LE NOUVEAU MOT DE PASSE',
@@ -1014,9 +1091,19 @@ Object.assign(I18N.fr, {
   seekerRole: 'CHERCHEUR', seekerRoleSub: 'à la recherche d’un emploi / d’un logement',
   employerRole: 'EMPLOYEUR', employerRoleSub: 'qui embauche',
   landlordRole: 'PROPRIÉTAIRE / AGENT', landlordRoleSub: 'qui propose des logements',
-  googleNote: 'La connexion Google et Facebook fonctionne une fois que le propriétaire a ajouté les clés dans Render — l’e-mail et le mot de passe fonctionnent dès maintenant.',
-  socialOr: 'OU CONTINUER AVEC', googleBtn: 'CONTINUER AVEC GOOGLE', facebookBtn: 'CONTINUER AVEC FACEBOOK',
   createAccountBtn: 'CRÉER UN COMPTE',
+  emailInvalid: 'Cette adresse e-mail ne semble pas valide — vérifiez-la et réessayez.',
+  emailNotReal: 'Cette adresse e-mail ne semble pas réelle — vérifiez-la et réessayez.',
+  yourUsernameIs: 'Votre nom d’utilisateur est',
+  completeProfileTitle: 'COMPLÉTEZ VOTRE PROFIL',
+  completeProfileLead: 'Ajoutez le reste pour que les gens puissent vous joindre — et vérifiez votre compte pour obtenir le badge Vérifié bleu.',
+  completeProfileBtn: 'COMPLÉTER MON PROFIL',
+  completeProfileLater: 'Pas maintenant',
+  completeProfilePhone: 'Numéro de téléphone',
+  completeProfileCity: 'Ville',
+  completeProfileId: 'Carte d’identité — pour le badge Vérifié',
+  completeProfilePhoto: 'Photo de profil',
+  completeProfileUsername: 'Changez votre nom d’utilisateur si vous voulez',
   loggingIn: 'Connexion…', creatingAccount: 'Création de votre compte…',
   welcomeBack: 'Bon retour !', accountCreated: 'Compte créé — bienvenue sur HomeWork237 !',
   loggedOut: 'Déconnecté. À bientôt !',
@@ -1444,8 +1531,11 @@ Object.assign(I18N.pidgin, {
   pickUsername: 'PICK USERNAME',
   pickUsernameLead: 'Pick username so you fit enter with am next time — you no go need to type your email every time.',
   resetTitle: 'RESET YOUR PASSWORD',
-  resetLead: 'Enter di email or username of your account. If account exist, dem go send reset link to dat email. If you no get am, ask di site owner for your reset link.',
-  resetSend: 'SEND RESET LINK', backLogin: '← BACK TO ENTER',
+  resetLead: 'Enter di email or username of your account. If account exist, dem go send 6-digit code to dat email. E go expire in 10 minutes.',
+  resetSend: 'SEND CODE', backLogin: '← BACK TO ENTER',
+  forgotCodeLead: 'We don send 6-digit code to your email. Enter am below, den choose new password. Di code go expire in 10 minutes.',
+  resetCodeLabel: '6-DIGIT CODE', resetCodePh: '6-digit code', resendCode: 'SEND CODE AGAIN',
+  resetCodeBad: 'Enter di 6-digit code wey dem send to your email.',
   newPassTitle: 'CHOOSE NEW PASSWORD',
   newPassLead: 'Your old password go stop to wok as soon as you set di new one. Dis link dey wok one time and e go expire after 1 hour.',
   newPassword: 'NEW PASSWORD', repeatPassword: 'REPEAT NEW PASSWORD', setNewPassword: 'SET NEW PASSWORD',
@@ -1456,9 +1546,19 @@ Object.assign(I18N.pidgin, {
   seekerRole: 'SEEKER', seekerRoleSub: 'dey find wok / haus',
   employerRole: 'EMPLOYER', employerRoleSub: 'dey hire people',
   landlordRole: 'LANDLORD / AGENT', landlordRoleSub: 'get haus to give',
-  googleNote: 'Google and Facebook sign-in go wok once di owner don add di app keys for Render — email + password dey wok now.',
-  socialOr: 'OR CONTINUE WIT', googleBtn: 'CONTINUE WIT GOOGLE', facebookBtn: 'CONTINUE WIT FACEBOOK',
   createAccountBtn: 'MEK ACCOUNT',
+  emailInvalid: 'Dis email address no look valid — check am and try again.',
+  emailNotReal: 'Dis email address no look real — check am and try again.',
+  yourUsernameIs: 'Your username na',
+  completeProfileTitle: 'COMPLETE YOUR PROFILE',
+  completeProfileLead: 'Add di rest so people fit reach you — and verify your account to get di blue Verified badge.',
+  completeProfileBtn: 'COMPLETE MA PROFILE',
+  completeProfileLater: 'No be now',
+  completeProfilePhone: 'Phone number',
+  completeProfileCity: 'Town',
+  completeProfileId: 'ID card — for di Verified badge',
+  completeProfilePhoto: 'Profile photo',
+  completeProfileUsername: 'Change your username if you want',
   loggingIn: 'E dey enter…', creatingAccount: 'E dey mek your account…',
   welcomeBack: 'Welcome back!', accountCreated: 'Account don ready — welcome to HomeWork237!',
   loggedOut: 'You don comot. See you soon!',
@@ -2249,6 +2349,7 @@ async function loadMe() {
       applyI18n();
     }
     updateAuthUI();
+    renderProfileNudge();
     return 'ok';
   } catch (e) {
     // The server only rejects a token with "log in" wording (401:
@@ -2975,6 +3076,7 @@ async function toggleNearMe() {
 
 /** Home tab, role-specific like the prototype. */
 function renderHome() {
+  renderProfileNudge();
   const role = state.user && state.user.role ? state.user.role : 'seeker';
   $('#homeSeeker').classList.toggle('hidden', role !== 'seeker');
   $('#homeEmployer').classList.toggle('hidden', role !== 'employer');
@@ -3975,6 +4077,8 @@ async function loadProfileTab() {
         '<div class="username-prompt"><p>' + esc(t('pickUsernameLead')) + '</p>' +
         '<button type="button" class="btn btn-primary" data-action="pick-username">' + esc(t('pickUsername')) + '</button></div>');
     }
+    const nudge = profileNudgeHtml();
+    if (nudge) card.insertAdjacentHTML('afterbegin', nudge);
     // The listings grid lives in its own wrap below the header, so the
     // POSTS / REVIEWS / SAVED segments can switch what shows under it.
     const postsWrap = $('#profilePostsWrap');
@@ -4936,6 +5040,16 @@ function init() {
     // does not block it as a popup — the API call comes after.
     let dashTab = null;
     try { dashTab = window.open('about:blank', '_blank'); } catch (_) { dashTab = null; }
+    // If the login box holds an email address, it must at least look
+    // like a real one (format) before the password step — the server
+    // then also checks the domain (MX + disposable list). A username
+    // or phone goes straight through, as before.
+    const loginId = formValue(ev.target, 'identifier').trim().replace(/^@/, '');
+    if (loginId.includes('@') && !emailIsValid(loginId)) {
+      if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) { /* ignore */ } }
+      msg.textContent = t('emailInvalid'); msg.className = 'form-msg error';
+      return;
+    }
     try {
       const data = await api('/api/auth/login', {
         method: 'POST',
@@ -4966,7 +5080,11 @@ function init() {
     }
   });
 
-  // Register — POST /api/auth/register
+  // Register — POST /api/auth/register. Sign-up asks for ONLY name,
+  // email, password, password again and role. No username (the server
+  // makes one from the name and shows it after sign-up), no phone, no
+  // ID card, no city, no 2FA here — the rest is prompted for later,
+  // inside the app, by the profile-completion nudge.
   $('#registerForm').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const msg = $('#registerMsg');
@@ -4975,39 +5093,38 @@ function init() {
     // does not block it as a popup — the API call comes after.
     let dashTab = null;
     try { dashTab = window.open('about:blank', '_blank'); } catch (_) { dashTab = null; }
+    const closeDashTab = () => { if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) {} } };
     try {
       const f = ev.target;
-      // Client-side password verification first, so a typo or a weak
-      // password is caught here in plain words, before the server.
+      // Client-side checks first, so a typo is caught here in plain
+      // words, before the server: email format, then the two passwords.
+      const emailVal = formValue(f, 'email');
+      if (!emailIsValid(emailVal)) { msg.textContent = t('emailInvalid'); msg.className = 'form-msg error'; closeDashTab(); return; }
       const pw1 = formValue(f, 'password'), pw2 = formValue(f, 'passwordConfirm');
-      if (pw1 !== pw2) { msg.textContent = t('pwMismatch'); msg.className = 'form-msg error'; if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) {} } return; }
-      if (!pwIsStrong(pw1)) { msg.textContent = t('pwWeak'); msg.className = 'form-msg error'; if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) {} } return; }
-      // Username, same rules as the server: caught here in plain words
-      // before the server, so a bad name never costs a round trip.
-      const uname = formValue(f, 'username');
-      if (!usernameIsValid(uname)) { msg.textContent = t('usernameInvalid'); msg.className = 'form-msg error'; if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) {} } return; }
+      if (pw1 !== pw2) { msg.textContent = t('pwMismatch'); msg.className = 'form-msg error'; closeDashTab(); return; }
+      if (!pwIsStrong(pw1)) { msg.textContent = t('pwWeak'); msg.className = 'form-msg error'; closeDashTab(); return; }
       const data = await api('/api/auth/register', {
         method: 'POST',
         body: {
           name: formValue(f, 'name'),
-          username: uname.toLowerCase().replace(/^@/, ''),
-          email: formValue(f, 'email'),
+          email: emailVal,
           password: pw1,
           passwordConfirm: pw2,
           role: (f.querySelector('input[name="role"]:checked') || {}).value || 'seeker',
-          phone: formValue(f, 'phone'),
-          city: formValue(f, 'city'),
-          idCardNumber: formValue(f, 'idCardNumber'),
           language: currentLang,
         },
       });
-      // "Turn on 2FA after creating my account" was ticked: the setup
-      // starts the first time the user opens Menu → Security.
-      const reg2fa = document.getElementById('reg2fa');
-      if (reg2fa && reg2fa.checked) {
-        try { localStorage.setItem('hw237_2fa_pending', '1'); } catch (_) {}
-      }
       await afterAuth(data, t('accountCreated'));
+      // The server made a username from the name — show it, so the
+      // user knows they can log in with it or with their email, and
+      // can change it in Profile.
+      if (data.user && data.user.username) {
+        msg.textContent = t('yourUsernameIs') + ' @' + data.user.username;
+        msg.className = 'form-msg ok';
+      }
+      // A fresh account has nothing else filled in yet: show the
+      // in-app profile-completion prompt once they land inside.
+      state.profileNudgeDismissed = false;
       if (dashTab && !dashTab.closed) {
         // Dashboard lives in the new tab; this tab stays on the landing page.
         try { dashTab.location.href = '/?dashboard=1'; } catch (_) { /* same-origin, should not fail */ }
@@ -5020,15 +5137,14 @@ function init() {
         if (dashTab === null) toast(t('newTabBlocked'));
       }
     } catch (e) {
-      if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) { /* ignore */ } }
+      closeDashTab();
       msg.textContent = translateServerError(e.message); msg.className = 'form-msg error';
     }
   });
 
-  // Live username check while signing up, and while picking one in
-  // Profile: the message under the box says at once whether the name
-  // is free, taken, or does not follow the rules.
-  wireUsernameCheck($('#registerUsername'), $('#usernameMsg'));
+  // Live username check while picking one in Profile: the message
+  // under the box says at once whether the name is free, taken, or
+  // does not follow the rules. (Sign-up no longer has a username box.)
   wireUsernameCheck($('#pfUsername'), $('#pfUsernameMsg'));
 
   // Role choice after sign-up — Find Work or Find a Home first.
@@ -5392,6 +5508,27 @@ function init() {
   // (No "view as others see it" button: your profile IS the public
   // view — what you see is exactly what everybody else sees. Edit it
   // with EDIT PROFILE above.)
+
+  // Profile-completion nudge: COMPLETE opens the Profile tab with
+  // the Edit Profile form open; the x dismisses it for this session.
+  // Nothing is blocked — the nudge is only a prompt.
+  document.addEventListener('click', (ev) => {
+    const go = ev.target.closest ? ev.target.closest('[data-action="complete-profile"]') : null;
+    if (go) {
+      state.profileNudgeDismissed = true;
+      renderProfileNudge();
+      showTab('profile');
+      openEditProfileForm();
+      return;
+    }
+    const x = ev.target.closest ? ev.target.closest('[data-action="dismiss-profile-nudge"]') : null;
+    if (x) {
+      state.profileNudgeDismissed = true;
+      renderProfileNudge();
+      const card = $('#profileCard');
+      if (card) { const n = card.querySelector('.profile-nudge'); if (n) n.remove(); }
+    }
+  });
 
   // "Pick a username" on a profile that has none yet: open Edit
   // Profile at once and put the cursor in the username box.
@@ -5988,8 +6125,12 @@ function init() {
   // Chat-style: the conversation stays in the session for follow-ups.
   $('#askAiHomeBtn').addEventListener('click', () => openThread(AI_PARTNER_ID, t('askTitle'), null, false));
 
-  // Forgot password — "Forgot password?" under LOG IN, reset link from
-  // ?reset=TOKEN (the owner shares the link until email delivery exists).
+  // Forgot password — 6-digit code (2026-12-10). "Forgot password?"
+  // asks for the code: the site sends a 6-digit code to the account's
+  // email, the user enters it here with a new password. The ONLY
+  // place a code exists in the app — there is no code at sign-up or
+  // log-in. ?reset=TOKEN still works for the one-time reset link the
+  // owner shares when email sending is not set up yet.
   $('#forgotLink').addEventListener('click', () => {
     $('#loginForm').classList.add('hidden');
     $('#resetForm').classList.add('hidden');
@@ -6004,11 +6145,39 @@ function init() {
     const msg = $('#forgotMsg');
     msg.textContent = t('sending'); msg.className = 'form-msg';
     try {
-      const data = await api('/api/auth/forgot-password', { method: 'POST', body: { email: $('#forgotEmail').value.trim() } });
-      msg.textContent = data.message || 'If an account exists for that email, a reset link has been sent.';
+      const idValue = $('#forgotEmail').value.trim();
+      const data = await api('/api/auth/forgot-password', { method: 'POST', body: { email: idValue } });
+      // The reply never says whether the account exists. Show the
+      // code step anyway — a wrong code simply will not work, and the
+      // user can ask for a new one. If email sending is not set up,
+      // the reply says so plainly instead of pretending a code went out.
+      msg.textContent = data.message || t('forgotCodeLead');
       msg.className = 'form-msg ok';
+      state.forgotIdentifier = idValue;
+      state.resetToken = null;
+      const codeRow = $('#resetCodeRow');
+      if (codeRow) codeRow.classList.remove('hidden');
+      const resendBtn = $('#resetResendBtn');
+      if (resendBtn) resendBtn.classList.remove('hidden');
+      const lead = $('#resetLead');
+      if (lead) lead.textContent = t('forgotCodeLead');
+      $('#forgotForm').classList.add('hidden');
+      $('#resetForm').classList.remove('hidden');
+      const codeInput = $('#resetCode');
+      if (codeInput) codeInput.focus();
     } catch (e) {
-      msg.textContent = t('forgotSendFail') + e.message; msg.className = 'form-msg error';
+      msg.textContent = t('forgotSendFail') + translateServerError(e.message); msg.className = 'form-msg error';
+    }
+  });
+  $('#resetResendBtn').addEventListener('click', async () => {
+    const msg = $('#resetMsg');
+    if (!state.forgotIdentifier) return;
+    msg.textContent = t('sending'); msg.className = 'form-msg';
+    try {
+      const data = await api('/api/auth/forgot-password', { method: 'POST', body: { email: state.forgotIdentifier } });
+      msg.textContent = data.message || t('forgotCodeLead'); msg.className = 'form-msg ok';
+    } catch (e) {
+      msg.textContent = t('forgotSendFail') + translateServerError(e.message); msg.className = 'form-msg error';
     }
   });
   $('#resetForm').addEventListener('submit', async (ev) => {
@@ -6019,20 +6188,35 @@ function init() {
     if (!pwIsStrong(p1)) { msg.textContent = t('pwWeak'); msg.className = 'form-msg error'; return; }
     msg.textContent = t('settingPassword'); msg.className = 'form-msg';
     try {
-      const data = await api('/api/auth/reset-password', { method: 'POST', body: { token: state.resetToken, password: p1 } });
+      let data;
+      if (state.resetToken) {
+        // Owner-shared one-time reset link (?reset=TOKEN).
+        data = await api('/api/auth/reset-password', { method: 'POST', body: { token: state.resetToken, password: p1 } });
+      } else {
+        // The normal forgot-password flow: 6-digit code + new password.
+        const code = ($('#resetCode').value || '').trim();
+        if (!/^\d{6}$/.test(code)) { msg.textContent = t('resetCodeBad'); msg.className = 'form-msg error'; return; }
+        data = await api('/api/auth/reset-password-with-code', { method: 'POST', body: { identifier: state.forgotIdentifier, code, password: p1, passwordConfirm: p2 } });
+      }
       msg.textContent = data.message || t('passwordChanged'); msg.className = 'form-msg ok';
       setTimeout(() => { $('#resetForm').classList.add('hidden'); $('#loginForm').classList.remove('hidden'); setAuthTab('login'); showView('auth'); toast(t('passwordChanged')); }, 1200);
     } catch (e) {
-      msg.textContent = t('resetFail') + e.message; msg.className = 'form-msg error';
+      msg.textContent = t('resetFail') + translateServerError(e.message); msg.className = 'form-msg error';
     }
   });
-  // ?reset=TOKEN — open the reset form straight away.
+  // ?reset=TOKEN — open the reset form straight away (owner-shared link).
   const resetToken = new URLSearchParams(window.location.search).get('reset');
   if (resetToken) {
     state.resetToken = resetToken;
     showView('auth'); setAuthTab('login');
     $('#loginForm').classList.add('hidden');
     $('#forgotForm').classList.add('hidden');
+    const codeRow = $('#resetCodeRow');
+    if (codeRow) codeRow.classList.add('hidden');
+    const resendBtn = $('#resetResendBtn');
+    if (resendBtn) resendBtn.classList.add('hidden');
+    const lead = $('#resetLead');
+    if (lead) lead.textContent = t('newPassLead');
     $('#resetForm').classList.remove('hidden');
   }
   // #oauth-token=<jwt> — Google/Facebook sent the browser back here after
@@ -6059,17 +6243,10 @@ function init() {
       $('#loginMsg').className = 'form-msg error';
     }
   }
-  // Social sign-in buttons: the role comes from the register form's
-  // "I AM A..." choice (seekers are the default); on the login tab the
-  // role only matters for brand-new accounts, existing ones keep theirs.
-  document.querySelectorAll('[data-oauth]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const provider = btn.getAttribute('data-oauth');
-      const roleEl = document.querySelector('#registerForm input[name="role"]:checked');
-      const role = roleEl ? roleEl.value : 'seeker';
-      window.location.href = '/api/auth/' + provider + '?role=' + encodeURIComponent(role);
-    });
-  });
+  // No social sign-in buttons any more (2026-12-10): Google and
+  // Facebook sign-in are removed from both forms until they work.
+  // The server OAuth routes stay dormant; nothing here wires a
+  // [data-oauth] button because none exists.
 }
 
 document.addEventListener('DOMContentLoaded', init);
