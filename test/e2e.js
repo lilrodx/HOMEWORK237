@@ -64,7 +64,7 @@ async function main() {
   PNG = await sharp({ create: { width: 16, height: 16, channels: 3, background: { r: 200, g: 30, b: 30 } } }).png().toBuffer();
   const server = spawn('node', [path.join(__dirname, '..', 'server', 'index.js')], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, DATABASE_URL: 'pgmem', JWT_SECRET: 'test-secret', PORT: String(PORT), OWNER_EMAIL: 'marcrodneyxx@gmail.com', LLM_API_KEY: '' },
+    env: { ...process.env, DATABASE_URL: 'pgmem', JWT_SECRET: 'test-secret', PORT: String(PORT), OWNER_EMAIL: 'owner-test@example.com', LLM_API_KEY: '' },
     stdio: 'pipe',
   });
   let serverLog = '';
@@ -98,7 +98,7 @@ async function main() {
     check('seeker registers', seek.status === 201);
     let seekToken = seek.json.token; const seekId = seek.json.user.id;
 
-    const owner = await req('POST', '/api/auth/register', { body: { name: 'Site Owner', username: 'siteowner', email: 'marcrodneyxx@gmail.com', password: 'Secret123!', role: 'seeker', city: 'Douala' } });
+    const owner = await req('POST', '/api/auth/register', { body: { name: 'Site Owner', username: 'siteowner', email: 'owner-test@example.com', password: 'Secret123!', role: 'seeker', city: 'Douala' } });
     check('owner registers and is owner', owner.status === 201 && owner.json.user.is_owner === true, JSON.stringify(owner.json.user));
     const ownerToken = owner.json.token;
 
@@ -465,7 +465,7 @@ async function main() {
     await new Promise((r) => mockLlm.listen(0, '127.0.0.1', r));
     const mockPort = mockLlm.address().port;
     const LLM_PORT = 18082; const LLM_BASE = `http://127.0.0.1:${LLM_PORT}`;
-    const llmServer = spawn('node', [path.join(__dirname, '..', 'server', 'index.js')], { cwd: path.join(__dirname, '..'), env: { ...process.env, DATABASE_URL: 'pgmem', JWT_SECRET: 'test-secret', PORT: String(LLM_PORT), OWNER_EMAIL: 'marcrodneyxx@gmail.com', LLM_API_KEY: 'test-key', LLM_API_BASE: `http://127.0.0.1:${mockPort}/v1beta` }, stdio: 'pipe' });
+    const llmServer = spawn('node', [path.join(__dirname, '..', 'server', 'index.js')], { cwd: path.join(__dirname, '..'), env: { ...process.env, DATABASE_URL: 'pgmem', JWT_SECRET: 'test-secret', PORT: String(LLM_PORT), OWNER_EMAIL: 'owner-test@example.com', LLM_API_KEY: 'test-key', LLM_API_BASE: `http://127.0.0.1:${mockPort}/v1beta` }, stdio: 'pipe' });
     let llmUp = false;
     for (let i = 0; i < 60; i++) { try { const r = await fetch(LLM_BASE + '/health'); if (r.ok) { llmUp = true; break; } } catch (_) { /* not up yet */ } await new Promise((r) => setTimeout(r, 500)); }
     check('second server boots with a (mock) LLM key', llmUp);

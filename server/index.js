@@ -14,7 +14,7 @@ const { pool, initDb, storePhoto, storeAudio, deletePhoto, storageConfigured, st
 const app = express();
 const PORT = process.env.PORT || 10000;
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-change-me';
-const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'marcrodneyxx@gmail.com').toLowerCase();
+const OWNER_EMAIL = (process.env.OWNER_EMAIL || '').toLowerCase();
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -2952,6 +2952,9 @@ app.delete('/api/contact/:id', auth, requireOwner, async (req, res) => {
 // broken image with no useful error.
 app.use('/uploads', express.static(UPLOADS_DIR, { fallthrough: false }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
+// No sitemap is published (the site is noindex) — never serve the SPA page
+// for it, or crawlers would read the homepage as a sitemap.
+app.get('/sitemap.xml', (_req, res) => res.status(404).type('text/plain').send('Not found\n'));
 app.get('*', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 
 // Upload errors (e.g. not an image, file too big) come back as JSON, not HTML.
