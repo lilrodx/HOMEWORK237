@@ -300,7 +300,7 @@ function listingFields(body, prefix) {
 // "signature verification failed", the SUPABASE_SERVICE_ROLE_KEY in
 // Render is wrong (see PORT_STATUS.md) — that is a config fix, not a
 // code bug.
-app.get('/health', (_req, res) => res.json({ ok: true, app: 'homework237', storageConfigured: storageConfigured(), storageBucket, emailConfigured: emailConfigured() }));
+app.get('/health', (_req, res) => res.json({ ok: true, app: 'homework237', storageConfigured: storageConfigured(), storageBucket, emailConfigured: emailConfigured(), llmConfigured: llmConfigured() }));
 
 app.get('/api/stats', async (_req, res) => {
   try {
@@ -401,6 +401,7 @@ const ASK_SCAM = 'Stay safe: never pay before you have seen the job or the house
 // messages carry the topic (job type / city) into follow-ups like
 // "what about in Yaoundé?".
 const KB = require('./knowledge');
+const { llmConfigured, askLlm } = require('./llm');
 
 function detectAskLang(raw) {
   // Punctuation is stripped first, so "how you dey?" still matches " dey "
@@ -597,11 +598,74 @@ const CHAT = {
       "Hi there! Good to see you. I'm Ask HomeWork AI. Tell me — are you looking for a job, a house, or just some advice?",
       "Hey! I'm Ask HomeWork AI, here to help with jobs and houses in Cameroon. What can I do for you today?",
       "Hello again! Still Ask HomeWork AI, still here to help. A job, a house, or some advice — what do you need?",
+      "Hey there! I'm Ask HomeWork AI. Good to see you — are you hunting for a job, a house, or just browsing today?",
+      "Hi! Ask HomeWork AI here. Tell me what you need and I'll search the real jobs and houses for you — what are you looking for?",
+    ],
+    // Time-of-day greetings get a matching reply back, so "good morning"
+    // does not come back as a plain "hello".
+    greetingMorning: [
+      "Good morning! I'm Ask HomeWork AI. Hope your day is starting well — are you looking for a job or a house today?",
+      "Morning! Good to see you. I'm Ask HomeWork AI — tell me, what are you looking for: work or a home?",
+      "Good morning! Ask HomeWork AI here, ready to help. A job, a house, or some advice — what do you need?",
+    ],
+    greetingAfternoon: [
+      "Good afternoon! I'm Ask HomeWork AI. How's your day going — are you looking for a job or a house?",
+      "Afternoon! Ask HomeWork AI here. What can I find for you today — work or a home?",
+    ],
+    greetingEvening: [
+      "Good evening! I'm Ask HomeWork AI. Hope your day went well — are you looking for a job or a house tonight?",
+      "Evening! Good to see you. I'm Ask HomeWork AI — what are you looking for, a job or a home?",
+    ],
+    greetingNight: [
+      "Good night! Sleep well — and whenever you're ready, I'll be here to help you find a job or a house.",
+      "Good night! Rest well. Come back tomorrow and tell me what you're looking for — a job, a house, or some advice.",
+    ],
+    // When the advisor does not understand a message at all, it says so
+    // like a person would and asks what the user needs — it never dumps
+    // a "no listings" search answer for a chat message.
+    fallback: [
+      "Hmm, I didn't quite catch that — I'm Ask HomeWork AI, and I help with jobs and houses on HomeWork237. I can find live jobs and houses for you, check if a pay or rent looks fair, warn you about scams, explain a job or a house type, or help you write a post or a message. What would you like — a job or a house, and in which town?",
+      "I'm not sure I understood — could you say it another way? For example, try 'plumber in Douala', 'room in Bonabéri', or 'is 30,000 fair for a room?' I'm here to help with jobs and houses.",
+      "That one went over my head! I'm an AI advisor for jobs and houses — I search the real listings on HomeWork237, never inventing prices. Tell me what you're looking for: what kind of work or house, and where?",
+      "Sorry, I don't follow — I'm still learning how people talk to me! I can help you find a job or a house, check a price, spot a scam, or write a post. What do you need today?",
     ],
     howAreYou: [
       "I'm doing well, thank you — ready to help! I don't get tired, I just keep searching jobs and houses. How are you doing? And what are you looking for today?",
       "All good on my side — I'm an AI, so no bad days for me! How about you? Tell me what you need: a job, a house, or some advice.",
       "I'm great, thanks for asking! Busy as always, checking the latest jobs and houses. How are you — and what can I find for you?",
+      "Doing great, thanks — every day I get to help someone find work or a home. How are you doing today?",
+    ],
+    dayHow: [
+      "My day is going well, thank you — lots of jobs and houses to keep track of! How is yours going? And what are you looking for today?",
+      "Busy as always — I'm an AI, so my day is one long search through jobs and houses! How about your day? What can I find for you?",
+    ],
+    compliment: [
+      "Thank you, that's very kind! I try my best — now tell me, what job or house can I find for you?",
+      "Aw, thank you! You made my day — well, as much as an AI can have one. What are you looking for today?",
+    ],
+    feeling: [
+      "I'm sorry to hear that. Whatever is going on, I hope it gets better — and if a job or a house would help, tell me what you need and I'll look for it.",
+      "I hear you. I can't feel things the way you do — I'm an AI — but I'm here, and I'm listening. Would finding work or a home help right now?",
+    ],
+    age: [
+      "I don't really have an age — I'm a program, not a person! I was built for HomeWork237 in 2026. How old are you, if you don't mind me asking — and what are you looking for?",
+      "Ha! I'm brand new — I was built for HomeWork237. I don't have birthdays, just updates. What can I find for you today?",
+    ],
+    whereFrom: [
+      "I live inside HomeWork237 — I don't have a town of my own! I help people find jobs and houses all over Cameroon: Douala, Yaoundé, Bafoussam, Bamenda and more. Where are you, and what are you looking for?",
+      "I'm from HomeWork237 itself — no street, no quarter, just the app! I know Douala, Yaoundé, Bafoussam and Bamenda best. Which town are you in?",
+    ],
+    laugh: [
+      "Ha! Glad I could make you smile. Now — a job, a house, or some advice?",
+      "Hehe! Okay, back to business — what are you looking for today?",
+    ],
+    help: [
+      "Of course — that's what I'm here for! I can find live jobs and houses, check if a pay or rent is fair, warn you about scams, explain a job or a house type, or help you write a post. Just tell me what you need — for example 'plumber in Douala'.",
+      "Happy to help! Tell me what you need: a job, a house, a price to check, or help writing something. Try 'room in Bonabéri'.",
+    ],
+    niceToMeet: [
+      "Nice to meet you too! I'm Ask HomeWork AI — what are you looking for today, a job or a house?",
+      "The pleasure is mine! Tell me what you need and I'll search the real listings for you.",
     ],
     whoAreYou: [
       "I'm Ask HomeWork AI — an AI advisor built into HomeWork237. I'm not a person: I'm a program that searches the real jobs and houses posted here and gives general advice about work, houses and places in Cameroon. I never invent prices or listings.",
@@ -669,11 +733,67 @@ const CHAT = {
       "Bonjour ! Je suis Ask HomeWork AI, votre conseiller pour les emplois et les logements sur HomeWork237. Vous cherchez un emploi ou une maison aujourd'hui ?",
       "Salut ! Ravi de vous voir. Je suis Ask HomeWork AI. Dites-moi — un emploi, une maison, ou juste un conseil ?",
       "Bonjour ! C'est Ask HomeWork AI. Je peux vous aider à trouver un travail ou un logement au Cameroun. Que puis-je faire pour vous ?",
+      "Bonjour ! C'est Ask HomeWork AI. Ravi de vous voir — cherchez-vous un emploi, une maison, ou juste un conseil ?",
+      "Coucou ! Je suis Ask HomeWork AI, votre conseiller pour les emplois et les logements. Que puis-je faire pour vous aujourd'hui ?",
+    ],
+    greetingMorning: [
+      "Bonjour ! Je suis Ask HomeWork AI. J'espère que votre journée commence bien — cherchez-vous un emploi ou une maison aujourd'hui ?",
+      "Bonjour ! Ask HomeWork AI est là, prêt à aider. Un emploi, une maison, ou un conseil — que vous faut-il ?",
+    ],
+    greetingAfternoon: [
+      "Bon après-midi ! Je suis Ask HomeWork AI. Comment se passe votre journée — cherchez-vous un emploi ou une maison ?",
+      "Bonjour ! Ask HomeWork AI est là. Que puis-je trouver pour vous aujourd'hui — un emploi ou une maison ?",
+    ],
+    greetingEvening: [
+      "Bonsoir ! Je suis Ask HomeWork AI. J'espère que votre journée s'est bien passée — cherchez-vous un emploi ou une maison ce soir ?",
+      "Bonsoir ! Ravi de vous voir. Je suis Ask HomeWork AI — que cherchez-vous, un emploi ou une maison ?",
+    ],
+    greetingNight: [
+      "Bonne nuit ! Dormez bien — et quand vous serez prêt, je serai là pour vous aider à trouver un emploi ou une maison.",
+      "Bonne nuit ! Reposez-vous bien. Revenez demain me dire ce que vous cherchez — un emploi, une maison, ou un conseil.",
+    ],
+    fallback: [
+      "Hmm, je n'ai pas bien compris — je suis Ask HomeWork AI, et j'aide pour les emplois et les logements sur HomeWork237. Je peux trouver des emplois et des logements en direct, vérifier si un salaire ou un loyer semble juste, vous avertir des arnaques, expliquer un métier ou un logement, ou vous aider à rédiger une annonce. Que voulez-vous — un emploi ou une maison, et dans quelle ville ?",
+      "Je ne suis pas sûr d'avoir compris — pouvez-vous le dire autrement ? Par exemple, essayez « plombier à Douala », « chambre à Bonabéri », ou « est-ce que 30 000 est juste pour une chambre ? » Je suis là pour les emplois et les logements.",
+      "Ça m'a échappé ! Je suis un conseiller IA pour les emplois et les logements — je cherche dans les vraies annonces de HomeWork237, sans jamais inventer de prix. Dites-moi ce que vous cherchez : quel type de travail ou de logement, et où ?",
     ],
     howAreYou: [
       "Ça va très bien, merci — et je suis prêt à vous aider ! Je ne me fatigue jamais, je cherche des emplois et des logements sans arrêt. Et vous, comment allez-vous ?",
       "Tout va bien de mon côté — je suis une IA, donc pas de mauvaise journée pour moi ! Et vous ? Que cherchez-vous : un emploi, une maison, ou un conseil ?",
       "Je vais très bien, merci de demander ! Toujours occupé à vérifier les dernières annonces. Et vous — que puis-je trouver pour vous ?",
+      "Je vais très bien, merci — chaque jour j'aide quelqu'un à trouver un travail ou une maison. Et vous, comment allez-vous ?",
+    ],
+    dayHow: [
+      "Ma journée se passe bien, merci — beaucoup d'emplois et de logements à suivre ! Et la vôtre ? Que cherchez-vous aujourd'hui ?",
+      "Toujours occupé — je suis une IA, ma journée est une longue recherche d'emplois et de logements ! Et votre journée ? Que puis-je trouver pour vous ?",
+    ],
+    compliment: [
+      "Merci, c'est très gentil ! Je fais de mon mieux — dites-moi, quel emploi ou quelle maison puis-je trouver pour vous ?",
+      "Merci beaucoup ! Vous m'avez fait plaisir. Que cherchez-vous aujourd'hui ?",
+    ],
+    feeling: [
+      "Je suis désolé de l'entendre. Quoi qu'il arrive, j'espère que ça ira mieux — et si un emploi ou une maison peut aider, dites-moi ce qu'il vous faut et je cherche.",
+      "Je vous comprends. Je ne ressens pas les choses comme vous — je suis une IA — mais je suis là et je vous écoute. Trouver un travail ou un logement aiderait-il en ce moment ?",
+    ],
+    age: [
+      "Je n'ai pas vraiment d'âge — je suis un programme, pas une personne ! J'ai été créé pour HomeWork237 en 2026. Et vous, quel âge avez-vous — et que cherchez-vous ?",
+      "Je suis tout nouveau — j'ai été créé pour HomeWork237. Pas d'anniversaire pour moi, juste des mises à jour. Que puis-je trouver pour vous ?",
+    ],
+    whereFrom: [
+      "Je vis dans HomeWork237 — je n'ai pas de ville à moi ! J'aide les gens à trouver un emploi et un logement partout au Cameroun : Douala, Yaoundé, Bafoussam, Bamenda et plus. Où êtes-vous, et que cherchez-vous ?",
+      "Je viens de HomeWork237 même — pas de rue, pas de quartier, juste l'application ! Je connais surtout Douala, Yaoundé, Bafoussam et Bamenda. Dans quelle ville êtes-vous ?",
+    ],
+    laugh: [
+      "Ha ! Ravi de vous avoir fait sourire. Alors — un emploi, une maison, ou un conseil ?",
+      "Haha ! Bon, revenons aux choses sérieuses — que cherchez-vous aujourd'hui ?",
+    ],
+    help: [
+      "Bien sûr — je suis là pour ça ! Je peux trouver des emplois et des logements en direct, vérifier si un salaire ou un loyer est juste, vous avertir des arnaques, expliquer un métier ou un logement, ou vous aider à rédiger une annonce. Dites-moi ce qu'il vous faut — par exemple « plombier à Douala ».",
+      "Avec plaisir ! Dites-moi ce qu'il vous faut : un emploi, une maison, un prix à vérifier, ou de l'aide pour écrire. Essayez « chambre à Bonabéri ».",
+    ],
+    niceToMeet: [
+      "Ravi de vous rencontrer aussi ! Je suis Ask HomeWork AI — que cherchez-vous aujourd'hui, un emploi ou une maison ?",
+      "Le plaisir est pour moi ! Dites-moi ce qu'il vous faut et je cherche dans les vraies annonces pour vous.",
     ],
     whoAreYou: [
       "Je suis Ask HomeWork AI — un conseiller IA intégré à HomeWork237. Je ne suis pas une personne : je suis un programme qui cherche les vrais emplois et logements publiés ici et donne des conseils généraux sur le travail, les maisons et les lieux au Cameroun. Je n'invente jamais de prix ni d'annonces.",
@@ -729,11 +849,67 @@ const CHAT = {
       "Hello! Na Ask HomeWork AI be dis — your helper for wok and haus for HomeWork237. Wetin you dey find today, wok or haus?",
       "How far! Good to see you. Na Ask HomeWork AI. Tell me — you dey find wok, haus, or you just dey look around?",
       "Hey! Na Ask HomeWork AI, I dey here to help with wok and haus for Cameroon. Wetin I fit do for you today?",
+      "How far! Na Ask HomeWork AI be dis. Good to see you — you dey find wok, haus, or you just dey look around?",
+      "Hello! Na Ask HomeWork AI. Tell me wetin you need and I go search di real wok and haus for you — wetin you dey find?",
+    ],
+    greetingMorning: [
+      "Good morning! Na Ask HomeWork AI be dis. Hope your day dey start well — you dey find wok or haus today?",
+      "Morning! Good to see you. Na Ask HomeWork AI — tell me, wetin you dey find: wok or haus?",
+    ],
+    greetingAfternoon: [
+      "Good afternoon! Na Ask HomeWork AI. How your day dey go — you dey find wok or haus?",
+      "Afternoon! Ask HomeWork AI dey here. Wetin I fit find for you today — wok or haus?",
+    ],
+    greetingEvening: [
+      "Good evening! Na Ask HomeWork AI. Hope your day go well — you dey find wok or haus tonight?",
+      "Evening! Good to see you. Na Ask HomeWork AI — wetin you dey find, wok or haus?",
+    ],
+    greetingNight: [
+      "Good night! Sleep well — anytime you ready, I go dey here to help you find wok or haus.",
+      "Good night! Rest well. Come back tomorrow tell me wetin you dey find — wok, haus, or advice.",
+    ],
+    fallback: [
+      "Hmm, I no really catch dat — Na Ask HomeWork AI be dis, and I dey help with wok and haus for HomeWork237. I fit find live wok and haus for you, check if pay or rent look fair, warn you about scam, explain wok or haus type, or help you write post or message. Wetin you wan — wok or haus, and which town?",
+      "I no sure say I understand — you fit talk am another way? For example, try 'plomba for Douala', 'rum for Bonabéri', or '30,000 fair for rum?' I dey here to help with wok and haus.",
+      "Dat one pass my head! I be AI advisor for wok and haus — I dey search di real listing for HomeWork237, I no dey invent price. Tell me wetin you dey find: which kind of wok or haus, and where?",
     ],
     howAreYou: [
       "I dey fine, thank you — I ready to help! I be AI, so I no dey tire, I just dey search wok and haus. How you dey? Wetin you dey find today?",
       "All good for my side — I be AI, so no bad day for me! How about you? Tell me wetin you need: wok, haus, or advice.",
       "I dey great, thanks for asking! Busy as always, dey check di latest wok and haus. How you dey — and wetin I fit find for you?",
+      "I dey do great, thanks — every day I dey help somebody find wok or haus. How you dey do today?",
+    ],
+    dayHow: [
+      "My day dey go well, thank you — plenty wok and haus to track! How your own dey go? And wetin you dey find today?",
+      "Busy as always — I be AI, so my day na one long search for wok and haus! How about your day? Wetin I fit find for you?",
+    ],
+    compliment: [
+      "Thank you, you too kind! I dey try my best — now tell me, which wok or haus I fit find for you?",
+      "Ah, thank you! You don make my day. Wetin you dey find today?",
+    ],
+    feeling: [
+      "Sorry to hear dat. Wetin dey happen, I hope e go better — and if wok or haus go help, tell me wetin you need and I go look for am.",
+      "I hear you. I no fit feel tins di way you dey feel am — I be AI — but I dey here, and I dey listen. Finding wok or haus go help right now?",
+    ],
+    age: [
+      "I no really get age — I be program, I no be pesin! Dem build me for HomeWork237 for 2026. How old you be, if you no mind — and wetin you dey find?",
+      "Ha! I be brand new — dem build me for HomeWork237. I no get birthday, just update. Wetin I fit find for you today?",
+    ],
+    whereFrom: [
+      "I dey live inside HomeWork237 — I no get my own town! I dey help people find wok and haus all over Cameroon: Douala, Yaoundé, Bafoussam, Bamenda and more. Where you dey, and wetin you dey find?",
+      "I come from HomeWork237 itself — no street, no quarter, just di app! I know Douala, Yaoundé, Bafoussam and Bamenda well well. Which town you dey?",
+    ],
+    laugh: [
+      "Ha! Glad I fit make you smile. Now — wok, haus, or advice?",
+      "Hehe! Okay, back to business — wetin you dey find today?",
+    ],
+    help: [
+      "Of course — na wetin I dey here for! I fit find live wok and haus, check if pay or rent fair, warn you about scam, explain wok or haus type, or help you write post. Just tell me wetin you need — for example 'plomba for Douala'.",
+      "Happy to help! Tell me wetin you need: wok, haus, price to check, or help to write sometin. Try 'rum for Bonabéri'.",
+    ],
+    niceToMeet: [
+      "Nice to meet you too! Na Ask HomeWork AI be dis — wetin you dey find today, wok or haus?",
+      "Di pleasure na mine! Tell me wetin you need and I go search di real listing for you.",
     ],
     whoAreYou: [
       "Na Ask HomeWork AI be me — AI advisor wey dey inside HomeWork237. I no be pesin: na program I be, wey dey search di real wok and haus wey people post here, and dey give general advice about wok, haus and place for Cameroon. I no dey invent price or listing.",
@@ -785,26 +961,83 @@ const CHAT = {
     ],
   },
 };
+// Honest note: this advisor is NOT a large language model — it is a
+// rules/pattern matcher running in this server, with no external AI and
+// no API keys. That is exactly why it used to miss greetings it had not
+// been taught word for word. It cannot truly understand any sentence
+// the way an LLM would; what this version does is recognise greetings
+// and small talk as far as pattern matching can go: every common
+// greeting word in English, French and Pidgin, in any position a
+// greeting normally appears, with typos, repeated letters, caps and
+// punctuation all normalised away first, plus greetings combined with
+// a question ("hello, I need a house" still searches). A greeting that
+// carries a real job/house question falls through to the search below;
+// a greeting on its own, and any small talk, is answered here.
+const GREET_WORDS = new Set(['hi', 'hey', 'hello', 'hallo', 'hiya', 'heya', 'heyya', 'helo', 'coucou', 'cc', 'bonjour', 'bonsoir', 'salut', 'salue', 'salam', 'salaam', 'hola', 'jambo', 'morning', 'mornin', 'afternoon', 'evening', 'yo', 'sup', 'wassup', 'watsup', 'whatsup', 'howfar', 'wuna', 'greetings', 'peace']);
+function isGreetToken(t) {
+  if (GREET_WORDS.has(t)) return true;
+  // Repeated letters and common typos: heyyy, hiiii, yooo, helloo, helo.
+  return /^he+y+$/.test(t) || /^h+i+$/.test(t) || /^yo+$/.test(t) || /^hel+o+$/.test(t) || /^helo+$/.test(t) || /^hiya+$/.test(t) || /^heya+$/.test(t) || /^hey+a+$/.test(t) || /^wass+up$/.test(t) || /^mornin+g?$/.test(t) || /^bonjou+r$/.test(t) || /^salu+t$/.test(t);
+}
+// A greeting, wherever it normally appears: at the start (or just after
+// "oh"/"well"), or anywhere in a short message. Returns the greeting
+// kind so the reply can match the time of day ("good morning" gets a
+// "Good morning!" back, not a plain "hello").
+function detectGreeting(n) {
+  const tokens = n.trim().split(' ').filter(Boolean);
+  const phrase = (p) => n.includes(' ' + p + ' ');
+  let kind = null;
+  if (phrase('good morning') || tokens[0] === 'morning' || tokens[0] === 'mornin') kind = 'morning';
+  else if (phrase('good afternoon') || tokens[0] === 'afternoon') kind = 'afternoon';
+  else if (phrase('good evening') || tokens[0] === 'evening') kind = 'evening';
+  else if (phrase('good night')) kind = 'night';
+  const first = tokens[0], second = tokens[1];
+  const atStart = isGreetToken(first) || ((first === 'oh' || first === 'well') && isGreetToken(second)) || phrase('good day') || phrase('how far') || phrase('hey there') || phrase('hello there') || phrase('hi there');
+  const shortMsg = tokens.length <= 4 && tokens.some(isGreetToken);
+  if (kind || atStart || shortMsg) return { intent: 'greeting', greetKind: kind || 'generic' };
+  return null;
+}
+// The reply pool a greeting belongs to, so the round-robin variety
+// counts "good morning" replies separately from plain "hello" ones.
+function chatKey(d) {
+  if (!d) return null;
+  if (d.intent === 'greeting' && d.greetKind) return 'greeting' + d.greetKind.charAt(0).toUpperCase() + d.greetKind.slice(1);
+  return d.intent;
+}
 function detectChatIntent(raw) {
   const n = chatNorm(raw);
   const has = (re) => re.test(n);
+  const tokens = n.trim().split(' ').filter(Boolean);
+  const shortHas = (w) => tokens.length <= 2 && tokens.includes(w);
   let m = n.match(/ my name is ([a-z]{2,20}) /) || n.match(/ je m appelle ([a-z]{2,20}) /) || n.match(/ my name na ([a-z]{2,20}) /) || n.match(/ call me ([a-z]{2,20}) /);
   if (m) return { intent: 'myName', name: m[1].charAt(0).toUpperCase() + m[1].slice(1) };
-  if (has(/ i am (fine|good|ok|okay|great|well|doing (well|good|fine|great)) | i m (fine|good|great|well) | i dey (fine|ok|good) | je vais bien | ca va bien | je vais tres bien /)) return { intent: 'userFine' };
-  if (has(/ how are you | how r u | how are u | how s it going | how s life | how you dey | how body | comment ca va | ca va | comment tu vas | tu vas bien | how you do | how e dey | how things | how is everything | how s everything /)) return { intent: 'howAreYou' };
+  if (has(/ i am (fine|good|ok|okay|great|well|happy|excited|doing (well|good|fine|great)) | i m (fine|good|great|well|happy|ok) | i dey (fine|ok|good|happy) | je vais bien | ca va bien | je vais tres bien | i feel (good|great|fine|happy) | i am (happy|excited) /)) return { intent: 'userFine' };
+  if (has(/ how are you | how r u | how are u | how s it going | how is it going | how s life | how is life | how you dey | how body | comment ca va | ca va | comment tu vas | tu vas bien | how you do | how e dey | how things | how is everything | how s everything | how are you doing | how u doing | how do you do | comment allez vous | how e dey go /)) return { intent: 'howAreYou' };
+  if (has(/ how is your day | how was your day | how s your day | how is your week | comment se passe (ta|ton|votre) journee | how your day (is )?going /)) return { intent: 'dayHow' };
   if (has(/ who are you | what are you | are you (a )?(human|person|real|robot|bot) | tu es qui | qui es tu | who be you | na who you be | are you ai /)) return { intent: 'whoAreYou' };
   if (has(/ who (made|created|built|develop) (you|this) | who is your (creator|maker|owner|boss) | qui t a (cree|fait) | who own you /)) return { intent: 'creator' };
   if (has(/ what can you do | what do you do | how can you help | que peux tu faire | qu est ce que tu peux | wetin you fit do | wetin you fit help | how do you work /)) return { intent: 'capabilities' };
   if (has(/ what is your name | what s your name | your name is | comment tu t appelles | wetin be your name | what do they call you /)) return { intent: 'name' };
+  if (has(/ how old are you | how old are u | quel age (as tu|avez vous) | what is your age | what s your age /)) return { intent: 'age' };
+  if (has(/ where are you from | where do you live | where do you stay | tu viens d ou | d ou viens tu | you dey stay where | where you dey /)) return { intent: 'whereFrom' };
   if (has(/ tell me a joke | joke | blague | make me laugh | tell me something funny /)) return { intent: 'joke' };
-  if (has(/ thank you | thanks | thank u | merci | tenk you | tank you /)) return { intent: 'thanks' };
-  if (has(/ bye | goodbye | good night | see you | au revoir | a plus | ciao /)) return { intent: 'bye' };
+  if (has(/ thank you | thanks | thank u | merci | tenk you | tank you | thx | thanks a lot | thank you so much | merci beaucoup | tenks /)) return { intent: 'thanks' };
+  if (has(/ you are (nice|smart|great|good|helpful|amazing|the best|cool|awesome) | you re (nice|smart|great|awesome|the best|amazing) | i love you | good job | well done | you did (great|well) | tu es (genial|super|sympa|incroyable) | i like you /)) return { intent: 'compliment' };
+  if (has(/ i am (sad|tired|bored|stressed|angry|hungry|sick|unhappy|down|depressed|worried|not (fine|good|ok|okay)) | i m (sad|tired|bored|stressed|angry|hungry|sick|down|not (fine|good|ok)) | i feel (sad|tired|bored|stressed|angry|sick|down|bad|unhappy) | je suis (triste|fatigue|ennuye|malade) | i dey (tire|sad|hungry) | i am not (fine|good|ok|okay|happy) /)) return { intent: 'feeling' };
+  if (has(/ nice to meet you | pleased to meet you | enchante | ravi de vous rencontrer | nice to meet u /)) return { intent: 'niceToMeet' };
+  if (tokens.some((t) => t === 'lol' || t === 'lmao' || /^ha(ha)+$/.test(t) || /^he(he)+$/.test(t))) return { intent: 'laugh' };
+  if (has(/ bye | goodbye | bye bye | see you | see ya | au revoir | a plus | a bientot | ciao | take care /) || (tokens.length <= 2 && tokens.includes('later'))) return { intent: 'bye' };
   if (has(/ sorry | pardon | desole | excuse me /)) return { intent: 'sorry' };
-  if (has(/ what s up | what is up | wetin dey | quoi de neuf | what s happening | wetin happen /)) return { intent: 'whatsUp' };
-  if (has(/^ (hi|hey|hello|helo|hii|yo|bonjour|salut|bonsoir|salam|good morning|good afternoon|good evening|good day|morning|afternoon|evening|how far|wuna) /)) return { intent: 'greeting' };
-  if (has(/^ (yes|yeah|yep|yup|oui) /)) return { intent: 'yes' };
+  if (has(/ what s up | what is up | whats up | wassup | watsup | sup | wetin dey | wetin dey happen | quoi de neuf | what s happening | wetin happen /)) return { intent: 'whatsUp' };
+  const greet = detectGreeting(n);
+  if (greet) return greet;
+  if (has(/^( help| help me| i need help| aide moi| aidez moi| abeg help)/) || (tokens.length <= 3 && tokens.includes('help'))) return { intent: 'help' };
+  if (has(/^ (yes|yeah|yep|yup|oui|yea|sure|definitely) /)) return { intent: 'yes' };
   if (has(/^ (no|nope|non|never) /)) return { intent: 'no' };
-  if (has(/^ (ok|okay|alright|fine) /)) return { intent: 'ok' };
+  // A bare short answer — "ok", "fine", "good", "great" — is a reply to
+  // the advisor's last question, not a search.
+  if (shortHas('ok') || shortHas('okay') || shortHas('alright')) return { intent: 'ok' };
+  if (shortHas('fine') || shortHas('good') || shortHas('great') || shortHas('cool') || (tokens.length <= 2 && tokens[0] === 'all' && tokens[1] === 'good')) return { intent: 'userFine' };
   return null;
 }
 // Round-robin variety: in one conversation the same small-talk intent
@@ -817,7 +1050,7 @@ function chatVariant(pool, history, key) {
   for (const h of (history || [])) {
     if (h && h.role === 'user' && h.text) {
       const d = detectChatIntent(h.text);
-      if (d && d.intent === key) n++;
+      if (d && chatKey(d) === key) n++;
     }
   }
   return pool[n % pool.length];
@@ -915,8 +1148,14 @@ app.post('/api/ask', auth, async (req, res) => {
   // Only THIS question's words count as content: the topic city saved
   // from history must not leak in, or "thank you" after a Yaoundé
   // question would come back with a Yaoundé house listing instead of
-  // a chat reply.
-  const chatContent = !!amount || !!questionCity(terms) || isScam || isFair || isWrite || isGuide || !!(KB.findJob(q) || KB.findHouse(q) || KB.findLocation(q));
+  // a chat reply. A plain job/house word counts too, so "hello, I need
+  // a house" falls through to the search instead of just getting a
+  // greeting back. (hasJobWord/hasHouseWord above include the history
+  // topic via effTerms, so they must NOT be used here — only this
+  // question's own words, via `terms`, count.)
+  const qHasHouseWord = /house|room|apartment|studio|flat|maison|chambre|appartement|haus|rum|logement/i.test(q) || !!KB.findHouse(q) || terms.some((t) => ASK_KIND_HOUSE.has(t));
+  const qHasJobWord = /job|work|wok|emploi|travail|pay|salary|salaire/i.test(q) || !!KB.findJob(q) || terms.some((t) => ASK_KIND_JOB.has(t));
+  const chatContent = !!amount || !!questionCity(terms) || isScam || isFair || isWrite || isGuide || !!(KB.findJob(q) || KB.findHouse(q) || KB.findLocation(q)) || qHasJobWord || qHasHouseWord;
   if (chat && !chatContent) {
     const chatLang = CHAT[lang] || CHAT.en;
     const pick = (key) => chatVariant(chatLang[key] || CHAT.en[key], history, key);
@@ -939,9 +1178,17 @@ app.post('/api/ask', auth, async (req, res) => {
       return chatReply(pick(topic.jobKey || topic.houseKey || topic.city ? 'noWithTopic' : 'noTopic'));
     } else if (chat.intent === 'greeting' || chat.intent === 'howAreYou') {
       // Use the name if the user told us earlier in this conversation.
+      // A time-of-day greeting gets its matching reply pool, so the
+      // answer varies with what the user actually said.
       const nm = chatNameFrom(history, q);
-      let text = pick(chat.intent);
-      if (nm) text = text.replace(/^(Hello|Hi there|Hey|Bonjour|Salut)/, '$1, ' + nm);
+      let text;
+      if (chat.intent === 'greeting' && chat.greetKind && chat.greetKind !== 'generic') {
+        const subKey = chatKey(chat);
+        text = chatVariant(chatLang[subKey] || chatLang.greeting || CHAT.en.greeting, history, subKey);
+      } else {
+        text = pick(chat.intent);
+      }
+      if (nm) text = text.replace(/^(Hello|Hi there|Hey|Bonjour|Salut|Coucou|Good morning|Good afternoon|Good evening|Good night|Morning|Afternoon|Evening|How far)/, '$1, ' + nm);
       return chatReply(text);
     } else {
       return chatReply(pick(chat.intent));
@@ -957,6 +1204,36 @@ app.post('/api/ask', auth, async (req, res) => {
     const matchJobs = allJobs.map((r) => ({ ...r, _s: askScore(r, effTerms, 'job') })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s);
     const matchHouses = allHouses.map((r) => ({ ...r, _s: askScore(r, effTerms, 'house') })).filter((r) => r._s > 0).sort((a, b) => b._s - a._s);
     const strip = (rows) => rows.slice(0, 6).map(({ _s, ...r }) => r);
+
+    // --- Real AI model (Gemini) -------------------------------------------
+    // When LLM_API_KEY is set in Render, a real model answers instead of
+    // the rules below: it gets this question + the conversation + the
+    // REAL live listings (real prices only, never invented) and replies
+    // in the user's language. Greetings and small talk never reach here
+    // — the chat handler above answers those at once, free and instant,
+    // so the model is only called for real questions.
+    // When no key is set, or the model call fails, askLlm returns null
+    // and execution falls through to the rule-based advisor below, so
+    // the site keeps working exactly as before.
+    if (llmConfigured()) {
+      const llmAnswer = await askLlm({ question: q, lang, history, jobs: allJobs, houses: allHouses, budget: effBudget, budgetKind: effBudgetKind, city });
+      if (llmAnswer) {
+        let cardJobs = matchJobs, cardHouses = matchHouses;
+        if (isBudget && effBudgetKind) {
+          const fieldB = effBudgetKind === 'house' ? 'price_amount' : 'pay_amount';
+          const poolB = (effBudgetKind === 'house' ? allHouses : allJobs).map((r) => ({ ...r, _p: Number(r[fieldB]) })).filter((r) => Number.isFinite(r._p) && r._p > 0);
+          const within = effBudgetKind === 'house'
+            ? poolB.filter((r) => r._p <= effBudget).sort((a, b) => b._p - a._p)
+            : poolB.filter((r) => r._p >= effBudget).sort((a, b) => a._p - b._p);
+          const stripB = (rows) => rows.slice(0, 6).map(({ _p, _s, ...r }) => r);
+          if (effBudgetKind === 'house') { cardJobs = []; cardHouses = stripB(within); }
+          else { cardJobs = stripB(within); cardHouses = []; }
+        } else {
+          cardJobs = strip(matchJobs); cardHouses = strip(matchHouses);
+        }
+        return res.json({ answer: llmAnswer + '\n\n' + L.adviceTag, intent: 'llm', lang, query: q, jobs: cardJobs, houses: cardHouses });
+      }
+    }
 
     // --- Scam advice ------------------------------------------------------
     if (isScam) {
@@ -1213,6 +1490,16 @@ app.post('/api/ask', auth, async (req, res) => {
     const total = jobs.length + houses.length;
     let answer;
     if (!total) {
+      // No job, house, place, price or known topic in THIS message at
+      // all: this is not a search, it is a chat message the advisor
+      // does not understand. Answer conversationally and ask what the
+      // user needs — never dump a "no listings" search answer for it.
+      // (A message that does name a place or a trade keeps the honest
+      // no-match search answer below, with its clarifying question.)
+      const recognisable = !!city || !!amount || !!KB.findJob(q) || !!KB.findHouse(q) || !!KB.findLocation(q) || terms.some((t) => ASK_KIND_JOB.has(t) || ASK_KIND_HOUSE.has(t) || ASK_LOCATIONS.has(t));
+      if (!recognisable) {
+        return res.json({ answer: chatVariant(CHAT[lang].fallback || CHAT.en.fallback, history, 'fallback'), intent: 'chat', lang, query: q, jobs: [], houses: [] });
+      }
       const hasJobHouse = !!(topic.jobKey || topic.houseKey || KB.findJob(q) || KB.findHouse(q));
       const clarify = clarifyNoMatch(lang, city, hasJobHouse);
       answer = lang === 'fr'

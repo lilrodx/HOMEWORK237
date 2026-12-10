@@ -39,3 +39,12 @@ services:
         sync: false
       - key: FACEBOOK_APP_SECRET
         sync: false
+      # Ask HomeWork AI — real model (Gemini). Until LLM_API_KEY is set,
+      # the built-in rule-based advisor answers instead (same live
+      # listings, no invented prices). The key is server-only, never in
+      # client code. Set it in Render -> Environment after creating it
+      # in Google AI Studio (see PORT_STATUS.md).
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
