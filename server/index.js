@@ -1594,6 +1594,11 @@ app.get('/api/profile/:id', async (req, res) => {
     const listings = [...postedJobs, ...postedHouses].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     res.json({
       id: user.id, name: user.name, role: user.role, city: user.city, bio: user.bio,
+      // Contact details are public on the profile, by the founder's
+      // decision (2026-12-10): phone and email are shown to everybody
+      // visiting the profile, so people can reach each other. The ID
+      // card number itself is never returned — only has_id_card.
+      email: user.email, phone: user.phone || null,
       avatar_url: user.avatar_url || null, banner_url: user.banner_url || null, skills: user.skills || null,
       has_id_card: !!user.has_id_card,
       created_at: user.created_at, jobs_posted: jc.rows[0].n, houses_posted: hc.rows[0].n,
