@@ -221,6 +221,7 @@ const state = {
   currentListing: null,// { type: 'job'|'house', data } open in the detail view
   adminData: null,     // GET /api/admin/overview result
   threadPartner: null, // { id, name, avatar_url } — open Messages thread
+  msgSubTab: 'messages', // Messages sub-tab: 'messages' | 'applications'
   myJobs: [],          // employer's own jobs (Home)
   myHouses: [],        // landlord's own houses (Home)
   notifications: [],  // in-app notifications (bell)
@@ -606,6 +607,7 @@ Object.assign(I18N.en, {
   dashProfile: 'MY PROFILE', dashMessages: 'MESSAGES', dashMenu: 'SETTINGS',
   dashSearch: 'SEARCH JOBS & HOUSES',
   tabHome: 'HOME', tabSearch: 'SEARCH', tabProfile: 'PROFILE', tabMessages: 'MESSAGES', tabMenu: 'SETTINGS',
+  msgSubMessages: 'MESSAGES', msgSubApplications: 'APPLICATIONS',
   searchRecent: 'RECENT SEARCHES', searchPopularJobs: 'POPULAR JOBS', searchPopularHouses: 'POPULAR HOUSES',
   searchClear: 'CLEAR', searchNoResults: 'No jobs or houses match that search yet.', searchHint: 'Type to search jobs and houses — try “plumber” or “room in Douala”.',
   searchAll: 'ALL', searchJobs: 'JOBS', searchHouses: 'HOUSES',
@@ -1016,6 +1018,7 @@ Object.assign(I18N.fr, {
   dashProfile: 'MON PROFIL', dashMessages: 'MESSAGES', dashMenu: 'RÉGLAGES',
   dashSearch: 'CHERCHER UN EMPLOI OU UN LOGEMENT',
   tabHome: 'ACCUEIL', tabSearch: 'RECHERCHE', tabProfile: 'PROFIL', tabMessages: 'MESSAGES', tabMenu: 'RÉGLAGES',
+  msgSubMessages: 'MESSAGES', msgSubApplications: 'CANDIDATURES',
   searchRecent: 'RECHERCHES RÉCENTES', searchPopularJobs: 'EMPLOIS POPULAIRES', searchPopularHouses: 'LOGEMENTS POPULAIRES',
   searchClear: 'EFFACER', searchNoResults: 'Aucun emploi ni logement ne correspond à cette recherche.', searchHint: 'Tapez pour chercher — essayez « plombier » ou « chambre à Douala ».',
   searchAll: 'TOUT', searchJobs: 'EMPLOIS', searchHouses: 'LOGEMENTS',
@@ -1442,6 +1445,7 @@ Object.assign(I18N.pidgin, {
   dashProfile: 'MA PROFILE', dashMessages: 'MESSAGE DEM', dashMenu: 'SETTING DEM',
   dashSearch: 'FIND WOK & HAUS',
   tabHome: 'HAUS', tabSearch: 'SEARCH', tabProfile: 'PROFILE', tabMessages: 'MESSAGE DEM', tabMenu: 'SETTINGS',
+  msgSubMessages: 'MESSAGE DEM', msgSubApplications: 'APPLICATION DEM',
   searchRecent: 'RECENT SEARCH DEM', searchPopularJobs: 'POPULAR WOK DEM', searchPopularHouses: 'POPULAR HAUS DEM',
   searchClear: 'CLEAR AM', searchNoResults: 'No wok or haus match dat search yet.', searchHint: 'Type to find wok or haus — try “plomba” or “room for Douala”.',
   searchAll: 'ALL', searchJobs: 'WOK DEM', searchHouses: 'HAUS DEM',
@@ -1818,7 +1822,7 @@ function showTab(tab) {
   // would wipe the partner (showConversationsList nulls it) and the
   // thread composer could never send again ("Pick a conversation
   // first"), which is exactly how a chat got stuck after one message.
-  if (tab === 'messages' && !state.threadPartner) { loadConversations(); loadApplications(); }
+  if (tab === 'messages' && !state.threadPartner) { setMsgSubTab(state.msgSubTab || 'messages'); loadConversations(); loadApplications(); }
   if (tab === 'menu') { loadNotifSettings(); fillMenuProfile(); loadTwoFaStatus(); }
 }
 
@@ -3361,6 +3365,59 @@ function buildListingFormData(kind) {
 
 /* ---------- applications ---------- */
 
+/* ---------- messages / applications sub-tabs ---------- */
+
+// The Messages tab has two sub-tabs at the top, like the Jobs/Houses
+// feed chooser: MESSAGES (the chat list) and APPLICATIONS (sent /
+// received applications). Each pill carries its real count on it —
+// the number of chats on MESSAGES, the number of applications on
+// APPLICATIONS — plus the unread-message count on MESSAGES when
+// there is one. Tapping a pill shows only that list; the other list
+// is hidden, never removed, so the counts and the lists stay live.
+function setMsgSubTab(tab) {
+  state.msgSubTab = tab === 'applications' ? 'applications' : 'messages';
+  $$('.msg-subtab').forEach(b => {
+    const on = b.dataset.msgSubtab === state.msgSubTab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const apps = $('#appsSection');
+  if (apps) apps.classList.toggle('hidden', state.msgSubTab !== 'applications');
+  const convos = $('#conversationsList');
+  if (convos) convos.classList.toggle('hidden', state.msgSubTab !== 'messages');
+  updateMsgSubTabCounts();
+}
+
+/** Real counts on the two sub-tab pills, from live state only:
+    - MESSAGES: distinct chat partners + 1 for the Ask HomeWork AI
+      chat pinned at the top of the list (it is a chat row too).
+    - APPLICATIONS: every application the API returned for this user
+      (sent for a seeker, received for an employer).
+    The unread badge on MESSAGES is the same incoming-unread count
+    as the bottom tab-bar badge. */
+function updateMsgSubTabCounts() {
+  const msgCount = $('#msgSubTabMsgCount');
+  const appCount = $('#msgSubTabAppCount');
+  const unreadEl = $('#msgSubTabUnread');
+  if (!msgCount || !appCount) return;
+  const partners = new Set();
+  (state.messages || []).forEach(m => {
+    const mine = String(m.sender_id || m.senderId) === String(state.user && state.user.id);
+    const pid = mine ? (m.receiver_id || m.receiverId) : (m.sender_id || m.senderId);
+    if (pid != null) partners.add(String(pid));
+  });
+  const chats = partners.size + 1; // +1: Ask HomeWork AI, pinned at the top
+  msgCount.textContent = String(chats);
+  appCount.textContent = String((state.applications || []).length);
+  if (unreadEl && state.user) {
+    const unread = (state.messages || []).filter(m =>
+      String(m.receiver_id || m.receiverId) === String(state.user.id) &&
+      String(m.sender_id || m.senderId) !== String(state.user.id) && !m.read_at).length;
+    unreadEl.textContent = unread > 9 ? '9+' : String(unread);
+    unreadEl.classList.toggle('hidden', !unread);
+  }
+}
+
 async function loadApplications() {
   if (!state.user) return;
   try {
@@ -3368,6 +3425,15 @@ async function loadApplications() {
   } catch (e) { state.applications = []; }
   renderSeekerApplications();
   renderEmployerApplications();
+  // A landlord has neither a sent list nor a received list, so both
+  // wraps stay hidden — show the one-line empty state instead.
+  const emptyAll = $('#appsEmptyAll');
+  if (emptyAll) {
+    const anyWrap = ($('#appsMineWrap') && !$('#appsMineWrap').classList.contains('hidden')) ||
+      ($('#appsReceivedWrap') && !$('#appsReceivedWrap').classList.contains('hidden'));
+    emptyAll.classList.toggle('hidden', anyWrap || (state.applications || []).length > 0);
+  }
+  updateMsgSubTabCounts();
 }
 
 /** Seeker's applications — in the Messages tab, in a clear
@@ -3612,6 +3678,7 @@ function openApplication(a, kind) {
 function closeAppDetail() {
   $('#appDetailView').classList.add('hidden');
   $('#conversationsView').classList.remove('hidden');
+  setMsgSubTab('applications'); // an application chat lives under APPLICATIONS
 }
 
 /* ---------- profile tab ---------- */
@@ -3887,6 +3954,7 @@ function updateTabMsgBadge() {
     String(m.sender_id || m.senderId) !== String(state.user.id) && !m.read_at).length;
   badge.textContent = unread > 9 ? '9+' : String(unread);
   badge.classList.toggle('hidden', !unread);
+  updateMsgSubTabCounts(); // the MESSAGES pill shows the same unread count
 }
 
 /** Public profile overlay — opened from a listing or an application. */
@@ -5316,7 +5384,9 @@ function init() {
   // Ask HomeWork AI chat used to do nothing at all. Closing the thread
   // (showConversationsList clears state.threadPartner) and then loading
   // the list makes Back work every time, from the AI thread or any chat.
-  $('#threadBackBtn').addEventListener('click', () => { showConversationsList(); loadConversations(); });
+  $('#threadBackBtn').addEventListener('click', () => { showConversationsList(); setMsgSubTab('messages'); loadConversations(); });
+  // Messages / Applications sub-tabs at the top of the Messages tab.
+  $$('.msg-subtab').forEach(b => b.addEventListener('click', () => setMsgSubTab(b.dataset.msgSubtab)));
   const appDetailBackBtn = $('#appDetailBackBtn');
   if (appDetailBackBtn) appDetailBackBtn.addEventListener('click', () => closeAppDetail());
   $('#threadForm').addEventListener('submit', async (ev) => {

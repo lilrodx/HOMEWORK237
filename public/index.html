@@ -30,7 +30,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208aj">
+  <link rel="stylesheet" href="styles.css?v=20261208ak">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -506,12 +506,21 @@
            from a listing or an application — there is no compose button. -->
       <div id="tab-messages" class="tab-panel hidden">
         <div id="conversationsView">
+          <!-- MESSAGES / APPLICATIONS sub-tabs — like the Jobs/Houses
+               feed chooser: two pills at the top of the Messages tab,
+               each with its real count on it. MESSAGES shows the chat
+               list (Ask HomeWork AI pinned on top), APPLICATIONS shows
+               the sent/received applications. -->
+          <div class="msg-subtabs" role="tablist" aria-label="Messages">
+            <button type="button" class="feed-tab msg-subtab active" id="msgSubTabMessages" data-msg-subtab="messages" role="tab" aria-selected="true"><span data-i18n="msgSubMessages">MESSAGES</span> <span class="msg-subtab-count" id="msgSubTabMsgCount">0</span><span class="msg-subtab-unread hidden" id="msgSubTabUnread"></span></button>
+            <button type="button" class="feed-tab msg-subtab" id="msgSubTabApps" data-msg-subtab="applications" role="tab" aria-selected="false"><span data-i18n="msgSubApplications">APPLICATIONS</span> <span class="msg-subtab-count" id="msgSubTabAppCount">0</span></button>
+          </div>
           <!-- APPLICATIONS — a clear section in Messages (a young developer:
                "my applications should go to the messages tab… remove
                applications from the homepages"). Sent applications
                (seeker: status + withdraw) and received ones (employer:
                accept / reject / message / profile / rate) in one place. -->
-          <div id="appsSection">
+          <div id="appsSection" class="hidden">
             <h3 data-i18n="appsTitle">APPLICATIONS</h3>
             <div id="appsMineWrap" class="hidden">
               <h4 data-i18n="myApps">MY APPLICATIONS</h4>
@@ -521,6 +530,7 @@
               <h4 data-i18n="appsReceivedTitle">APPLICATIONS RECEIVED</h4>
               <div id="appsReceivedList"></div>
             </div>
+            <div id="appsEmptyAll" class="empty-state hidden"><p><strong data-i18n="myAppsEmpty">NO APPLICATIONS YET</strong></p></div>
           </div>
           <div id="conversationsList"></div>
         </div>
@@ -822,6 +832,6 @@
       <button type="button" class="photo-sheet-row photo-sheet-cancel" data-action="close-photo-sheet"><span data-i18n="cancel">CANCEL</span></button>
     </div>
   </div>
-  <script src="app.js?v=20261208aj"></script>
+  <script src="app.js?v=20261208ak"></script>
 </body>
 </html>

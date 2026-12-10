@@ -1,3 +1,14 @@
+## 2026-12-10 — Messages tab has MESSAGES / APPLICATIONS sub-tabs with counts — NOT LIVE YET (push pending)
+
+The founder: "And and I think in the messages tab, there should be two places, there should be two tabs that you can choose in the messages tab that is for messages and for for applications like the way you choose between the job feed and the and the home feed you should also choose the messages tab and the application tab it should just be there then um it shows a count on top like the number of messages you have you have in messages and the number of applications you have in application"
+
+What changed (HomeWork237 only):
+- **Two sub-tabs at the top of the Messages tab**, like the Jobs/Houses feed chooser (same `feed-tab` pills): MESSAGES and APPLICATIONS. Tapping a pill shows only that list — the chat list (Ask HomeWork AI pinned on top, WhatsApp-style rows, ticks, unread badges) or the applications section (sent + received, compact rows with status pills). The other list is hidden, never removed.
+- **Real counts on top of each pill:** MESSAGES shows the number of chats (distinct chat partners + 1 for the Ask HomeWork AI chat pinned at the top, since it is a chat row too), APPLICATIONS shows the number of applications the API returned for this user (sent for a seeker, received for an employer). MESSAGES also shows the unread-message count as a small badge when there is one — the same incoming-unread count as the bottom tab-bar badge. Counts update whenever conversations or applications load.
+- **Back navigation respects the sub-tab:** Back from a chat thread returns to MESSAGES; Back from an application chat returns to APPLICATIONS. Opening the Messages tab keeps the sub-tab you were last on.
+- A landlord (neither a sent list nor a received list) gets the one-line "NO APPLICATIONS YET" empty state on the APPLICATIONS sub-tab instead of a blank page.
+- Glassy style kept, EN/FR/Pidgin keys added (`msgSubMessages` / `msgSubApplications`: MESSAGES/APPLICATIONS, MESSAGES/CANDIDATURES, MESSAGE DEM/APPLICATION DEM). The APPLICATIONS section heading and both sub-lists are unchanged.
+- Cache-buster `v=20261208aj` → `v=20261208ak`. Tests: +1 new check (sub-tab pills + counts + wiring + i18n in all three languages + CSS). Files changed: `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`.
 ## 2026-12-10 — Muse-style bubble hover preview while dragging — NOT LIVE YET (push below)
 
 The founder: "Yes, it's still it's still not the way I want it the bubble when you're dragging it when you hover with the bubble on top of another place it immediately shows that it is on that place without actually entering it like do the same can you take the same action the way the bubble moves on Muse and put the same thing there if possible"

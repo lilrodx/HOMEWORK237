@@ -225,6 +225,15 @@ label { display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.8
 .feed-tabs { display: flex; gap: 0.4rem; }
 .feed-tab { font: inherit; font-weight: 800; cursor: pointer; border: 1px solid var(--border); border-radius: 999px; padding: 0.45rem 1rem; background: var(--surface); color: var(--dim); transition: background-color .18s ease, color .18s ease; }
 .feed-tab.active { background: var(--green); color: #fff; border-color: var(--green); }
+/* ---------- messages: MESSAGES / APPLICATIONS sub-tabs ---------- */
+/* Two pills at the top of the Messages tab, like the Jobs/Houses
+   feed chooser. Each pill carries its real count in a small round
+   pill, plus the unread-message count on MESSAGES when there is one. */
+.msg-subtabs { display: flex; gap: 0.4rem; margin-bottom: 0.6rem; }
+.msg-subtab { display: inline-flex; align-items: center; gap: 0.4rem; }
+.msg-subtab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.35rem; height: 1.35rem; padding: 0 0.35rem; border-radius: 999px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 0.75rem; font-weight: 800; line-height: 1; }
+.msg-subtab.active .msg-subtab-count { background: rgba(255, 255, 255, 0.25); border-color: transparent; color: #fff; }
+.msg-subtab-unread { display: inline-flex; align-items: center; justify-content: center; min-width: 1.35rem; height: 1.35rem; padding: 0 0.35rem; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 0.75rem; font-weight: 800; line-height: 1; }
 .empty-state { border: 2px dashed var(--border); background: var(--surface-alt); border-radius: 24px; padding: 2rem 1rem; text-align: center; }
 .empty-state .empty-icon { font-size: 2rem; }
 .empty-state p { margin: 0.5rem 0 1rem; }
