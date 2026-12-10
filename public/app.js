@@ -33,6 +33,48 @@ function esc(value) {
 }
 
 /** Format an amount as FCFA, e.g. 50000 -> "50,000 FCFA". */
+
+/** Standard icons — thin outline drawings, like TikTok / Instagram today.
+    Every icon on the site is one of these: no colour, no emoji, no
+    realistic pictures. They are drawn in stroke="currentColor", so they
+    are dim at rest and turn plain black in light mode / plain white in
+    dark mode (just var(--text)) on hover or when active. The eye is a
+    simple outline drawing of an eye, the pencil a plain outline pencil.
+    Gold stars are the one exception — the founder wants ratings shown
+    as gold stars only. */
+const ICONS = {
+  eye: '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M2 12s3.5-6.5 10-6.5c1.8 0 3.4.5 4.8 1.2M22 12s-3.5 6.5-10 6.5c-1.8 0-3.4-.5-4.8-1.2"/><path d="M4 4l16 16"/>',
+  pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+  camera: '<path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
+  shield: '<path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
+  chat: '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21l3-4"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+  moon: '<path d="M20 13A8 8 0 1 1 11 4a6.5 6.5 0 0 0 9 9z"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>',
+  heart: '<path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
+  download: '<path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M4 21h16"/>',
+  warning: '<path d="M12 3L2 20h20L12 3z"/><path d="M12 10v4M12 17.5h.01"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  send: '<path d="M3 11l18-8-8 18-2.5-7.5L3 11z"/><path d="M21 3L10.5 13.5"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
+  idCard: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5.5 16c.5-1.5 1.5-2 2.5-2s2 .5 2.5 2M14 9h5M14 13h5"/>',
+};
+function iconSvg(name) {
+  return '<svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.search) + '</svg>';
+}
+
 function fcfa(amount) {
   const n = Number(amount);
   if (!Number.isFinite(n)) return t('priceOnRequest');
@@ -253,7 +295,7 @@ function applyTheme(theme) {
   localStorage.setItem('hw237_theme', theme);
   const dark = theme === 'dark';
   const topBtn = $('#themeToggleTop');
-  if (topBtn) topBtn.textContent = dark ? '☀️' : '🌙';
+  if (topBtn) topBtn.innerHTML = iconSvg(dark ? 'sun' : 'moon');
   const menuBtn = $('#themeToggleMenu');
   if (menuBtn) menuBtn.textContent = t(dark ? 'switchLight' : 'switchDark');
 }
@@ -323,11 +365,11 @@ function syncLangSelectors() {
 }
 function updateNearMeBtn() {
   const btn = $('#nearMeBtn'); if (!btn) return;
-  btn.textContent = state.nearOn ? t('nearMeOn') : t('nearMe');
+  btn.innerHTML = iconSvg('pin') + ' <span>' + esc(state.nearOn ? t('nearMeOn') : t('nearMe')) + '</span>';
 }
 function updateMapBtn() {
   const btn = $('#mapToggleBtn'); if (!btn) return;
-  btn.textContent = state.mapMode ? t('closeMap') : t('mapView');
+  btn.innerHTML = iconSvg(state.mapMode ? 'close' : 'map') + ' <span>' + esc(state.mapMode ? t('closeMap') : t('mapView')) + '</span>';
 }
 /** Dashboard title + subtitle for the open tab, in the current language. */
 function updateDashTitle() {
@@ -360,6 +402,7 @@ function applyI18n() {
   const menuBtn = $('#themeToggleMenu');
   if (menuBtn) menuBtn.textContent = t(dark ? 'switchLight' : 'switchDark');
   updateNearMeBtn(); updateMapBtn(); updateDashTitle();
+  const vpb = $('#profileViewPublicBtn'); if (vpb) vpb.innerHTML = iconSvg('eye') + ' <span>' + esc(t('viewPublicBtn')) + '</span>';
   // Post form title depends on what is being posted or edited.
   if (!$('#view-post').classList.contains('hidden')) {
     const kind = $('#postKind').value || 'job';
@@ -388,8 +431,8 @@ Object.assign(I18N.en, {
   heroEyebrow: 'DOUALA · YAOUNDÉ · ALL OF CAMEROON',
   heroL1: 'FIND WORK.', heroL2: 'FIND A HOME.', heroL3: 'WITHOUT BEING CHEATED.',
   heroSub: 'Young people in Cameroon struggle to find real jobs, and families searching for a house get scammed by agents who only want their money. HomeWork237 puts verified employers, real jobs, landlords and real houses in one place — with the price written clearly, before you pay anything.',
-  heroCtaWork: '💼 FIND WORK', heroCtaHome: '🏠 FIND A HOME',
-  heroTrust1: '✓ VERIFIED ID BADGES', heroTrust2: '📷 REAL PHOTOS', heroTrust3: '🛡 NO AGENT FEES UPFRONT',
+  heroCtaWork: 'FIND WORK', heroCtaHome: 'FIND A HOME',
+  heroTrust1: 'VERIFIED ID BADGES', heroTrust2: 'REAL PHOTOS', heroTrust3: 'NO AGENT FEES UPFRONT',
   statJobs: 'JOBS OPEN', statHouses: 'HOUSES OPEN', statUsers: 'MEMBERS',
   statsNote: 'Live numbers from HomeWork237.',
   statsUnavailable: 'Live stats are unavailable right now — please try again later.',
@@ -555,11 +598,11 @@ Object.assign(I18N.en, {
   searchAll: 'ALL', searchJobs: 'JOBS', searchHouses: 'HOUSES',
   searchResults: 'Showing {n} result{s}.',
   // Seeker home
-  featuredTitle: '✨ FEATURED — NEW TODAY',
+  featuredTitle: 'FEATURED — NEW TODAY',
   featuredEmpty: 'No featured listings yet.', featuredFail: 'Could not load featured listings.',
   searchPh: 'Search jobs and houses…',
-  nearMe: '📍 NEAR ME', nearMeOn: '📍 NEAR ME ✓', locating: '📍 LOCATING…',
-  saveSearch: '☆ SAVE SEARCH', mapView: '🗺 MAP VIEW', closeMap: '✕ CLOSE MAP',
+  nearMe: 'NEAR ME', nearMeOn: 'NEAR ME ✓', locating: 'LOCATING…',
+  saveSearch: '☆ SAVE SEARCH', mapView: 'MAP VIEW', closeMap: 'CLOSE MAP',
   savedSearches: 'MY SAVED SEARCHES',
   askTitle: 'ASK HOMEWORK AI',
   askLead: 'Ask HomeWork AI in English, French or Pidgin — by text or voice. It is an AI advisor in the app: it advises from the real jobs and houses on HomeWork237 and general guidance about jobs, houses and places — and it never invents prices or listings.',
@@ -596,7 +639,7 @@ Object.assign(I18N.en, {
   myAppsEmptySub: 'Apply to a job and it will show here, with its status.',
   applied: 'APPLIED',
   acceptedNote: ' → ✓ ACCEPTED — message the employer to agree on the start.',
-  rejectedNote: ' → ✕ NOT ACCEPTED THIS TIME',
+  rejectedNote: ' → NOT ACCEPTED THIS TIME',
   waitingNote: ' → WAITING FOR THE EMPLOYER',
   withdraw: 'WITHDRAW APPLICATION', withdrawConfirm: 'Withdraw this application?',
   withdrawn: 'Application withdrawn.', withdrawFail: 'Could not withdraw: ',
@@ -634,7 +677,7 @@ Object.assign(I18N.en, {
   locationL: 'LOCATION:', companyL: 'COMPANY:', categoryL: 'CATEGORY:',
   typeL: 'TYPE:', roomsL: 'ROOMS:',
   reqTitle: 'REQUIREMENTS & CONDITIONS',
-  idReqChip: '🪪 ID REQUIRED', cleanChip: '✔ CLEAN RECORD',
+  idReqChip: 'ID REQUIRED', cleanChip: '✓ CLEAN RECORD',
   noIdCheck: 'No ID or clean-record check listed for this job.',
   requirementsL: 'Requirements:', conditionsL: 'Conditions:', notSpecified: 'Not specified.',
   jobChecksNote: 'Job posts on HomeWork237 include ID-card and clean-record checks where the employer requires them — see the chips above.',
@@ -661,17 +704,17 @@ Object.assign(I18N.en, {
   msgFail: 'Could not send: ', msgNoPoster: 'Could not find the poster to message.',
   msgPhJob: 'Hello, I am interested in your job: {title}.',
   msgPhHouse: 'Hello, I am interested in your house: {title}.',
-  report: '🚩 REPORT THIS LISTING',
+  report: 'REPORT THIS LISTING',
   reportPrompt: 'What is wrong with this listing? (scam, wrong information, offensive…)',
   reported: 'Reported — the site owner will review it.', reportFail: 'Could not report: ',
-  shareWhatsApp: '💬 SHARE ON WHATSAPP',
+  shareWhatsApp: 'SHARE ON WHATSAPP',
   rateEmployer: 'RATE THIS EMPLOYER',
   rateEmployerLead: 'You applied to this job — leave a rating for the employer.',
   rateWorker: 'RATE THIS WORKER (1–5)',
   stars: 'STARS (1–5)', comment: 'COMMENT', sendRating: 'SEND RATING',
   ratingThanks: 'Thank you — your rating was sent.', ratingFail: 'Could not send rating: ',
   loginToApply: 'LOG IN TO APPLY / MESSAGE',
-  scamBanner: '⚠️ Stay safe: never pay before you have seen the job or house in person, and never pay an agent fee upfront.',
+  scamBanner: 'Stay safe: never pay before you have seen the job or house in person, and never pay an agent fee upfront.',
   // Profile tab
   editProfile: 'EDIT MY PROFILE', changePhoto: 'CHANGE PROFILE PHOTO',
   removePhoto: 'REMOVE CURRENT PHOTO', changeBanner: 'CHANGE BANNER',
@@ -688,8 +731,8 @@ Object.assign(I18N.en, {
   photoFail: 'Your photo could not be saved — the site\u2019s photo storage needs fixing. Try again later.',
   voiceStorageFail: 'Your voice note could not be saved — the site\u2019s photo storage needs fixing. Try again later.',
   myRatings: 'MY RATINGS & REVIEWS', savedListings: 'SAVED LISTINGS',
-  editProfileBtn: '✏️ EDIT PROFILE', hideEditForm: 'HIDE EDIT FORM',
-  viewPublicBtn: '👀 VIEW AS OTHERS SEE IT', segSaved: 'SAVED',
+  editProfileBtn: 'EDIT PROFILE', hideEditForm: 'HIDE EDIT FORM',
+  viewPublicBtn: 'VIEW AS OTHERS SEE IT', segSaved: 'SAVED',
   nothingSaved: 'NOTHING SAVED YET',
   nothingSavedSub: 'Tap ☆ SAVE on any job or house to keep it here.',
   removeSaved: 'REMOVE FROM SAVED',
@@ -698,8 +741,8 @@ Object.assign(I18N.en, {
   noBio: 'No bio yet — add one below.',
   idNotVerified: 'ID card not yet verified.',
   idBadgeNote: 'ID number provided — not checked against a government register.',
-  newAccountWarn: '⚠️ NEW ACCOUNT — NO REVIEWS YET. Meet in person and check their work before paying anything.',
-  phonePrivate: 'Your phone number is private and never shown to other users.',
+  newAccountWarn: 'NEW ACCOUNT — NO REVIEWS YET. Meet in person and check their work before paying anything.',
+  contactPublic: 'Your phone number and email are shown on your profile so people can reach you.',
   ratingsLoadFail: 'Could not load ratings: ', ratingsFail: 'Could not load ratings.',
   noRatingsYet: 'No ratings yet — ratings appear here after a job or a tenancy.',
   ratedBy: 'Rated by {name}', theirListings: 'THEIR LISTINGS', noListings: 'No listings yet.',
@@ -712,7 +755,7 @@ Object.assign(I18N.en, {
   noConvosSub: 'Open any job or house and tap Message to start one.',
   convosLoadFail: 'Could not load messages: ',
   allMessages: '← ALL MESSAGES',
-  scamBannerShort: '⚠️ Never pay before you have seen the job or house in person. Never pay an agent fee upfront.',
+  scamBannerShort: 'Never pay before you have seen the job or house in person. Never pay an agent fee upfront.',
   writeMsgPh: 'Write a message…', pickConvo: 'Pick a conversation first.',
   voiceNotSupported: 'Voice notes are not supported in this browser.',
   voiceRecording: 'Recording… tap STOP when done.',
@@ -755,11 +798,12 @@ Object.assign(I18N.en, {
   notifSaveFail: 'Could not save notification settings: ',
   cancel: 'CANCEL',
   menuSettings: 'MENU / SETTINGS', theme: 'THEME',
+  settingsSearchPh: 'SEARCH SETTINGS', settingsNoMatch: 'NO SETTING MATCHES THAT SEARCH', settingsAccount: 'ACCOUNT', settingsPreferences: 'PREFERENCES', settingsPrivacy: 'PRIVACY & SECURITY', settingsSupport: 'SUPPORT & ABOUT', settingsAboutLead: 'HomeWork237 — find work, find a home in Cameroon.', settingsVersion: 'VERSION',
   switchDark: 'SWITCH TO DARK', switchLight: 'SWITCH TO LIGHT',
   myRole: 'MY ROLE', signedInAs: 'SIGNED IN AS', ownerAdmin: 'OWNER ADMIN',
   openAdmin: 'OPEN ADMIN', account: 'ACCOUNT', logout: 'LOG OUT',
   languageSetting: 'LANGUAGE',
-  installApp: '📲 INSTALL APP',
+  installApp: 'INSTALL APP',
   installAppLabel: 'INSTALL APP',
   installIosSteps: 'On iPhone: tap Share (the square with an arrow) at the bottom of Safari, then tap “Add to Home Screen”. HomeWork237 will appear on your home screen like an app.',
   installBrowserSteps: 'In your browser menu, tap “Install app” or “Add to Home screen”. If you do not see it, open this site in Chrome on Android.',
@@ -779,7 +823,7 @@ Object.assign(I18N.en, {
   houseTypeL: 'HOUSE TYPE', chooseType: '— choose a type —',
   priceAmountL: 'PRICE AMOUNT (FCFA)', pricePeriodL: 'PRICE PERIOD',
   roomsLabel: 'ROOMS', locationQuarter: 'LOCATION / QUARTER', locationPh: 'e.g. Bonaberi',
-  cityL: 'CITY', useLocation: '📍 USE MY CURRENT LOCATION',
+  cityL: 'CITY', useLocation: 'USE MY CURRENT LOCATION',
   locationNote: 'Optional: fills your city and quarter from your location. Only your city and quarter are shown to others — never your exact address or coordinates. You can also type them yourself.',
   requirementsPh: 'For jobs: include ID-card and clean-record checks where needed.',
   publish: 'PUBLISH LISTING', saveChanges: 'SAVE CHANGES',
@@ -832,8 +876,8 @@ Object.assign(I18N.fr, {
   heroEyebrow: 'DOUALA · YAOUNDÉ · TOUT LE CAMEROUN',
   heroL1: 'TROUVER DU TRAVAIL.', heroL2: 'TROUVER UN LOGEMENT.', heroL3: 'SANS VOUS FAIRE ARNAQUER.',
   heroSub: 'Les jeunes du Cameroun ont du mal à trouver un vrai travail, et les familles qui cherchent un logement se font arnaquer par des agents qui ne veulent que leur argent. HomeWork237 réunit des employeurs vérifiés, de vrais emplois, des propriétaires et de vrais logements en un seul endroit — avec le prix écrit clairement, avant de payer quoi que ce soit.',
-  heroCtaWork: '💼 TROUVER DU TRAVAIL', heroCtaHome: '🏠 TROUVER UN LOGEMENT',
-  heroTrust1: '✓ BADGES D’IDENTITÉ VÉRIFIÉE', heroTrust2: '📷 VRAIES PHOTOS', heroTrust3: '🛡 AUCUN FRAIS D’AGENT À L’AVANCE',
+  heroCtaWork: 'TROUVER DU TRAVAIL', heroCtaHome: 'TROUVER UN LOGEMENT',
+  heroTrust1: 'BADGES D’IDENTITÉ VÉRIFIÉE', heroTrust2: 'VRAIES PHOTOS', heroTrust3: 'AUCUN FRAIS D’AGENT À L’AVANCE',
   statJobs: 'EMPLOIS DISPONIBLES', statHouses: 'LOGEMENTS DISPONIBLES', statUsers: 'MEMBRES',
   statsNote: 'Chiffres en direct de HomeWork237.',
   statsUnavailable: 'Les chiffres en direct ne sont pas disponibles pour l’instant — réessayez plus tard.',
@@ -966,11 +1010,11 @@ Object.assign(I18N.fr, {
   searchClear: 'EFFACER', searchNoResults: 'Aucun emploi ni logement ne correspond à cette recherche.', searchHint: 'Tapez pour chercher — essayez « plombier » ou « chambre à Douala ».',
   searchAll: 'TOUT', searchJobs: 'EMPLOIS', searchHouses: 'LOGEMENTS',
   searchResults: 'Affichage de {n} résultat{s}.',
-  featuredTitle: '✨ À LA UNE — NOUVEAU AUJOURD’HUI',
+  featuredTitle: 'À LA UNE — NOUVEAU AUJOURD’HUI',
   featuredEmpty: 'Aucune annonce à la une pour l’instant.', featuredFail: 'Impossible de charger les annonces à la une.',
   searchPh: 'Chercher un emploi ou un logement…',
-  nearMe: '📍 PRÈS DE MOI', nearMeOn: '📍 PRÈS DE MOI ✓', locating: '📍 LOCALISATION…',
-  saveSearch: '☆ ENREGISTRER', mapView: '🗺 VUE CARTE', closeMap: '✕ FERMER LA CARTE',
+  nearMe: 'PRÈS DE MOI', nearMeOn: 'PRÈS DE MOI ✓', locating: 'LOCALISATION…',
+  saveSearch: '☆ ENREGISTRER', mapView: 'VUE CARTE', closeMap: 'FERMER LA CARTE',
   savedSearches: 'MES RECHERCHES ENREGISTRÉES',
   askTitle: 'DEMANDER À HOMEWORK AI',
   askLead: 'Demandez à HomeWork AI en anglais, en français ou en pidgin — par texte ou par voix. C’est un conseiller IA dans l’application : il conseille à partir des vrais emplois et logements sur HomeWork237 et de conseils généraux sur les emplois, les logements et les lieux — et il n’invente jamais de prix ni d’annonces.',
@@ -1007,7 +1051,7 @@ Object.assign(I18N.fr, {
   myAppsEmptySub: 'Postulez à un emploi et il apparaîtra ici, avec son statut.',
   applied: 'CANDIDATURE ENVOYÉE',
   acceptedNote: ' → ✓ ACCEPTÉ — écrivez à l’employeur pour convenir du début.',
-  rejectedNote: ' → ✕ NON ACCEPTÉ CETTE FOIS-CI',
+  rejectedNote: ' → NON ACCEPTÉ CETTE FOIS-CI',
   waitingNote: ' → EN ATTENTE DE L’EMPLOYEUR',
   withdraw: 'RETIRER LA CANDIDATURE', withdrawConfirm: 'Retirer cette candidature ?',
   withdrawn: 'Candidature retirée.', withdrawFail: 'Impossible de retirer : ',
@@ -1042,7 +1086,7 @@ Object.assign(I18N.fr, {
   locationL: 'LIEU :', companyL: 'ENTREPRISE :', categoryL: 'CATÉGORIE :',
   typeL: 'TYPE :', roomsL: 'PIÈCES :',
   reqTitle: 'EXIGENCES ET CONDITIONS',
-  idReqChip: '🪪 CARTE D’IDENTITÉ REQUISE', cleanChip: '✔ CASIER VIERGE',
+  idReqChip: 'CARTE D’IDENTITÉ REQUISE', cleanChip: '✓ CASIER VIERGE',
   noIdCheck: 'Aucune vérification d’identité ou de casier judiciaire indiquée pour cet emploi.',
   requirementsL: 'Exigences :', conditionsL: 'Conditions :', notSpecified: 'Non précisé.',
   jobChecksNote: 'Les annonces d’emploi sur HomeWork237 incluent des vérifications de carte d’identité et de casier judiciaire quand l’employeur les exige — voir les pastilles ci-dessus.',
@@ -1069,17 +1113,17 @@ Object.assign(I18N.fr, {
   msgFail: 'Impossible d’envoyer : ', msgNoPoster: 'Impossible de trouver l’auteur à contacter.',
   msgPhJob: 'Bonjour, je suis intéressé(e) par votre emploi : {title}.',
   msgPhHouse: 'Bonjour, je suis intéressé(e) par votre logement : {title}.',
-  report: '🚩 SIGNALER CETTE ANNONCE',
+  report: 'SIGNALER CETTE ANNONCE',
   reportPrompt: 'Qu’est-ce qui ne va pas avec cette annonce ? (arnaque, fausse information, offensant…)',
   reported: 'Signalé — le propriétaire du site va l’examiner.', reportFail: 'Impossible de signaler : ',
-  shareWhatsApp: '💬 PARTAGER SUR WHATSAPP',
+  shareWhatsApp: 'PARTAGER SUR WHATSAPP',
   rateEmployer: 'NOTER CET EMPLOYEUR',
   rateEmployerLead: 'Vous avez postulé à cet emploi — laissez une note pour l’employeur.',
   rateWorker: 'NOTER CE TRAVAILLEUR (1–5)',
   stars: 'ÉTOILES (1–5)', comment: 'COMMENTAIRE', sendRating: 'ENVOYER LA NOTE',
   ratingThanks: 'Merci — votre note a été envoyée.', ratingFail: 'Impossible d’envoyer la note : ',
   loginToApply: 'CONNECTEZ-VOUS POUR POSTULER / ENVOYER UN MESSAGE',
-  scamBanner: '⚠️ Restez prudent : ne payez jamais avant d’avoir vu l’emploi ou le logement en personne, et ne payez jamais de frais d’agent à l’avance.',
+  scamBanner: 'Restez prudent : ne payez jamais avant d’avoir vu l’emploi ou le logement en personne, et ne payez jamais de frais d’agent à l’avance.',
   editProfile: 'MODIFIER MON PROFIL', changePhoto: 'CHANGER LA PHOTO DE PROFIL',
   removePhoto: 'SUPPRIMER LA PHOTO ACTUELLE', changeBanner: 'CHANGER LA BANNIÈRE',
   removeBanner: 'SUPPRIMER LA BANNIÈRE ACTUELLE', town: 'VILLE', skills: 'COMPÉTENCES',
@@ -1095,8 +1139,8 @@ Object.assign(I18N.fr, {
   photoFail: 'Votre photo n’a pas pu être enregistrée — le stockage des photos du site doit être réparé. Réessayez plus tard.',
   voiceStorageFail: 'Votre note vocale n’a pas pu être enregistrée — le stockage des photos du site doit être réparé. Réessayez plus tard.',
   myRatings: 'MES NOTES ET AVIS', savedListings: 'ANNONCES ENREGISTRÉES',
-  editProfileBtn: '✏️ MODIFIER MON PROFIL', hideEditForm: 'MASQUER LE FORMULAIRE',
-  viewPublicBtn: '👀 VOIR COMME LES AUTRES LE VOIENT', segSaved: 'ENREGISTRÉES',
+  editProfileBtn: 'MODIFIER MON PROFIL', hideEditForm: 'MASQUER LE FORMULAIRE',
+  viewPublicBtn: 'VOIR COMME LES AUTRES LE VOIENT', segSaved: 'ENREGISTRÉES',
   nothingSaved: 'RIEN D’ENREGISTRÉ POUR L’INSTANT',
   nothingSavedSub: 'Touchez ☆ ENREGISTRER sur n’importe quel emploi ou logement pour le garder ici.',
   removeSaved: 'RETIRER DES ENREGISTRÉS',
@@ -1105,8 +1149,8 @@ Object.assign(I18N.fr, {
   noBio: 'Pas encore de bio — ajoutez-en une ci-dessous.',
   idNotVerified: 'Carte d’identité pas encore vérifiée.',
   idBadgeNote: 'Numéro d’identité fourni — non vérifié auprès d’un registre officiel.',
-  newAccountWarn: '⚠️ NOUVEAU COMPTE — AUCUN AVIS POUR L’INSTANT. Rencontrez la personne et vérifiez son travail avant de payer quoi que ce soit.',
-  phonePrivate: 'Votre numéro de téléphone est privé et n’est jamais montré aux autres utilisateurs.',
+  newAccountWarn: 'NOUVEAU COMPTE — AUCUN AVIS POUR L’INSTANT. Rencontrez la personne et vérifiez son travail avant de payer quoi que ce soit.',
+  contactPublic: 'Votre numéro de téléphone et votre e-mail sont affichés sur votre profil pour que les gens puissent vous joindre.',
   ratingsLoadFail: 'Impossible de charger les avis : ', ratingsFail: 'Impossible de charger les avis.',
   noRatingsYet: 'Aucun avis pour l’instant — les avis apparaissent ici après un emploi ou une location.',
   ratedBy: 'Noté par {name}', theirListings: 'SES ANNONCES', noListings: 'Aucune annonce pour l’instant.',
@@ -1118,7 +1162,7 @@ Object.assign(I18N.fr, {
   noConvosSub: 'Ouvrez n’importe quel emploi ou logement et touchez Message pour en commencer une.',
   convosLoadFail: 'Impossible de charger les messages : ',
   allMessages: '← TOUS LES MESSAGES',
-  scamBannerShort: '⚠️ Ne payez jamais avant d’avoir vu l’emploi ou le logement en personne. Ne payez jamais de frais d’agent à l’avance.',
+  scamBannerShort: 'Ne payez jamais avant d’avoir vu l’emploi ou le logement en personne. Ne payez jamais de frais d’agent à l’avance.',
   writeMsgPh: 'Écrivez un message…', pickConvo: 'Choisissez d’abord une conversation.',
   voiceNotSupported: 'Les notes vocales ne sont pas prises en charge par ce navigateur.',
   voiceRecording: 'Enregistrement… touchez ARRÊT quand vous avez terminé.',
@@ -1160,11 +1204,12 @@ Object.assign(I18N.fr, {
   notifSaveFail: 'Impossible d’enregistrer les réglages des notifications : ',
   cancel: 'ANNULER',
   menuSettings: 'MENU / RÉGLAGES', theme: 'THÈME',
+  settingsSearchPh: 'RECHERCHER DANS LES RÉGLAGES', settingsNoMatch: 'AUCUN RÉGLAGE NE CORRESPOND À CETTE RECHERCHE', settingsAccount: 'COMPTE', settingsPreferences: 'PRÉFÉRENCES', settingsPrivacy: 'CONFIDENTIALITÉ ET SÉCURITÉ', settingsSupport: 'AIDE ET À PROPOS', settingsAboutLead: 'HomeWork237 — trouver un travail, trouver un logement au Cameroun.', settingsVersion: 'VERSION',
   switchDark: 'PASSER AU SOMBRE', switchLight: 'PASSER AU CLAIR',
   myRole: 'MON RÔLE', signedInAs: 'CONNECTÉ(E) EN TANT QUE', ownerAdmin: 'ADMIN PROPRIÉTAIRE',
   openAdmin: 'OUVRIR L’ADMIN', account: 'COMPTE', logout: 'SE DÉCONNECTER',
   languageSetting: 'LANGUE',
-  installApp: '📲 INSTALLER L’APPLI',
+  installApp: 'INSTALLER L’APPLI',
   installAppLabel: 'INSTALLER L’APPLI',
   installIosSteps: 'Sur iPhone : touchez Partager (le carré avec une flèche) en bas de Safari, puis « Sur l’écran d’accueil ». HomeWork237 apparaîtra sur votre écran d’accueil comme une appli.',
   installBrowserSteps: 'Dans le menu de votre navigateur, touchez « Installer l’application » ou « Ajouter à l’écran d’accueil ». Si vous ne le voyez pas, ouvrez ce site dans Chrome sur Android.',
@@ -1183,7 +1228,7 @@ Object.assign(I18N.fr, {
   houseTypeL: 'TYPE DE LOGEMENT', chooseType: '— choisissez un type —',
   priceAmountL: 'PRIX (FCFA)', pricePeriodL: 'PÉRIODE DE PAIEMENT',
   roomsLabel: 'PIÈCES', locationQuarter: 'LIEU / QUARTIER', locationPh: 'ex. Bonabéri',
-  cityL: 'VILLE', useLocation: '📍 UTILISER MA POSITION ACTUELLE',
+  cityL: 'VILLE', useLocation: 'UTILISER MA POSITION ACTUELLE',
   locationNote: 'Facultatif : remplit votre ville et votre quartier à partir de votre position. Seuls votre ville et votre quartier sont montrés aux autres — jamais votre adresse exacte ni vos coordonnées. Vous pouvez aussi les taper vous-même.',
   requirementsPh: 'Pour les emplois : incluez les vérifications de carte d’identité et de casier judiciaire si nécessaire.',
   publish: 'PUBLIER L’ANNONCE', saveChanges: 'ENREGISTRER LES MODIFICATIONS',
@@ -1261,8 +1306,8 @@ Object.assign(I18N.pidgin, {
   heroEyebrow: 'DOUALA · YAOUNDÉ · ALL CAMEROON',
   heroL1: 'FIND WOK.', heroL2: 'FIND HAUS.', heroL3: 'WITHOUT DEM CHEAT YOU.',
   heroSub: 'Young people for Cameroon dey find real wok, and family wey dey find haus, agent dem dey scam dem — agent dem just want dia moni. HomeWork237 put verified employer dem, real wok dem, landlord dem and real haus dem for one place — with di price write clear, before you pay anything.',
-  heroCtaWork: '💼 FIND WOK', heroCtaHome: '🏠 FIND HAUS',
-  heroTrust1: '✓ VERIFIED ID BADGE DEM', heroTrust2: '📷 REAL PHOTO DEM', heroTrust3: '🛡 NO AGENT FEE BEFORE',
+  heroCtaWork: 'FIND WOK', heroCtaHome: 'FIND HAUS',
+  heroTrust1: 'VERIFIED ID BADGE DEM', heroTrust2: 'REAL PHOTO DEM', heroTrust3: 'NO AGENT FEE BEFORE',
   statJobs: 'WOK DEM OPEN', statHouses: 'HAUS DEM OPEN', statUsers: 'MEMBER DEM',
   statsNote: 'Live number dem from HomeWork237.',
   statsUnavailable: 'Live stat dem no dey show right now — try again later.',
@@ -1395,11 +1440,11 @@ Object.assign(I18N.pidgin, {
   searchClear: 'CLEAR AM', searchNoResults: 'No wok or haus match dat search yet.', searchHint: 'Type to find wok or haus — try “plomba” or “room for Douala”.',
   searchAll: 'ALL', searchJobs: 'WOK DEM', searchHouses: 'HAUS DEM',
   searchResults: 'E dey show {n} result{s}.',
-  featuredTitle: '✨ FEATURED — NEW TODAY',
+  featuredTitle: 'FEATURED — NEW TODAY',
   featuredEmpty: 'No featured listing yet.', featuredFail: 'E no fit load featured listing dem.',
   searchPh: 'Find wok or haus…',
-  nearMe: '📍 NEAR ME', nearMeOn: '📍 NEAR ME ✓', locating: '📍 E DEY FIND…',
-  saveSearch: '☆ SAVE DIS SEARCH', mapView: '🗺 MAP VIEW', closeMap: '✕ CLOSE MAP',
+  nearMe: 'NEAR ME', nearMeOn: 'NEAR ME ✓', locating: 'E DEY FIND…',
+  saveSearch: '☆ SAVE DIS SEARCH', mapView: 'MAP VIEW', closeMap: 'CLOSE MAP',
   savedSearches: 'MA SAVED SEARCH DEM',
   askTitle: 'ASK HOMEWORK AI',
   askLead: 'Ask HomeWork AI for English, French or Pidgin — by text or voice. Na AI advisor inside di app: e dey advise from di real wok and haus dem for HomeWork237 and general advice about wok, haus and place — and e no dey invent price or listing.',
@@ -1436,7 +1481,7 @@ Object.assign(I18N.pidgin, {
   myAppsEmptySub: 'Apply for wok and e go show here, with e status.',
   applied: 'YOU DON APPLY',
   acceptedNote: ' → ✓ DEM ACCEPT AM — message di employer to agree wen to start.',
-  rejectedNote: ' → ✕ DEM NO ACCEPT AM DIS TIME',
+  rejectedNote: ' → DEM NO ACCEPT AM DIS TIME',
   waitingNote: ' → E DEY WAIT FOR DI EMPLOYER',
   withdraw: 'COMOT APPLICATION', withdrawConfirm: 'You wan comot dis application?',
   withdrawn: 'Application don comot.', withdrawFail: 'E no fit comot: ',
@@ -1471,7 +1516,7 @@ Object.assign(I18N.pidgin, {
   locationL: 'PLACE:', companyL: 'COMPANY:', categoryL: 'CATEGORY:',
   typeL: 'TYPE:', roomsL: 'ROOM DEM:',
   reqTitle: 'WETIN YOU NEED & CONDITION DEM',
-  idReqChip: '🪪 ID CARD NEED', cleanChip: '✔ CLEAN RECORD',
+  idReqChip: 'ID CARD NEED', cleanChip: '✓ CLEAN RECORD',
   noIdCheck: 'No ID or clean-record check for dis wok.',
   requirementsL: 'Wetin you need:', conditionsL: 'Condition dem:', notSpecified: 'Dem no tok.',
   jobChecksNote: 'Wok post for HomeWork237 get ID-card and clean-record check wen di employer need am — see di chip dem above.',
@@ -1498,17 +1543,17 @@ Object.assign(I18N.pidgin, {
   msgFail: 'E no fit send: ', msgNoPoster: 'E no fit find di poster to message.',
   msgPhJob: 'Hello, dis wok interest me: {title}.',
   msgPhHouse: 'Hello, dis haus interest me: {title}.',
-  report: '🚩 REPORT DIS LISTING',
+  report: 'REPORT DIS LISTING',
   reportPrompt: 'Wetin wrong with dis listing? (scam, wrong tori, bad tin…)',
   reported: 'E don report — di site owner go check am.', reportFail: 'E no fit report: ',
-  shareWhatsApp: '💬 SHARE FOR WHATSAPP',
+  shareWhatsApp: 'SHARE FOR WHATSAPP',
   rateEmployer: 'RATE DIS EMPLOYER',
   rateEmployerLead: 'You apply for dis wok — leave rating for di employer.',
   rateWorker: 'RATE DIS WORKER (1–5)',
   stars: 'STAR DEM (1–5)', comment: 'COMMENT', sendRating: 'SEND RATING',
   ratingThanks: 'Tank you — your rating don go.', ratingFail: 'E no fit send rating: ',
   loginToApply: 'ENTER TO APPLY / MESSAGE',
-  scamBanner: '⚠️ Stay sharp: no pay before you see di wok or haus for person, and no pay agent fee before.',
+  scamBanner: 'Stay sharp: no pay before you see di wok or haus for person, and no pay agent fee before.',
   editProfile: 'EDIT MA PROFILE', changePhoto: 'CHANGE PROFILE PHOTO',
   removePhoto: 'COMOT DIS PHOTO', changeBanner: 'CHANGE BANNER',
   removeBanner: 'COMOT DIS BANNER', town: 'TOWN', skills: 'SKILL DEM',
@@ -1524,8 +1569,8 @@ Object.assign(I18N.pidgin, {
   photoFail: 'Your photo no fit save — di photo storage for site need fix. Try again later.',
   voiceStorageFail: 'Your voice note no fit save — di photo storage for site need fix. Try again later.',
   myRatings: 'MA RATING & REVIEW DEM', savedListings: 'SAVED LISTING DEM',
-  editProfileBtn: '✏️ CHANGE MA PROFILE', hideEditForm: 'HIDE DIS FORM',
-  viewPublicBtn: '👀 SEE AM LIKE ODA PEOPLE', segSaved: 'SAVE AM',
+  editProfileBtn: 'CHANGE MA PROFILE', hideEditForm: 'HIDE DIS FORM',
+  viewPublicBtn: 'SEE AM LIKE ODA PEOPLE', segSaved: 'SAVE AM',
   nothingSaved: 'NOTIN SAVE YET',
   nothingSavedSub: 'Tap ☆ SAVE for any wok or haus to keep am here.',
   removeSaved: 'COMOT FOR SAVED',
@@ -1534,8 +1579,8 @@ Object.assign(I18N.pidgin, {
   noBio: 'No bio yet — add one below.',
   idNotVerified: 'ID card never verify yet.',
   idBadgeNote: 'ID number don give — dem never check am for government register.',
-  newAccountWarn: '⚠️ NEW ACCOUNT — NO REVIEW YET. Meet for person and check dia wok before you pay anything.',
-  phonePrivate: 'Your phone number na private, dem no go show am to other user dem.',
+  newAccountWarn: 'NEW ACCOUNT — NO REVIEW YET. Meet for person and check dia wok before you pay anything.',
+  contactPublic: 'Your phone number and email dem dey show for your profile so people fit reach you.',
   ratingsLoadFail: 'E no fit load rating dem: ', ratingsFail: 'E no fit load rating dem.',
   noRatingsYet: 'No rating yet — rating dem go show here after wok or tenancy.',
   ratedBy: '{name} rate am', theirListings: 'DIA LISTING DEM', noListings: 'No listing yet.',
@@ -1547,7 +1592,7 @@ Object.assign(I18N.pidgin, {
   noConvosSub: 'Open any wok or haus and tap Message to start one.',
   convosLoadFail: 'E no fit load message dem: ',
   allMessages: '← ALL MESSAGE DEM',
-  scamBannerShort: '⚠️ No pay before you see di wok or haus for person. No pay agent fee before.',
+  scamBannerShort: 'No pay before you see di wok or haus for person. No pay agent fee before.',
   writeMsgPh: 'Write message…', pickConvo: 'Pick chat first.',
   voiceNotSupported: 'Voice note no dey wok for dis browser.',
   voiceRecording: 'E dey record… tap STOP wen you done.',
@@ -1589,11 +1634,12 @@ Object.assign(I18N.pidgin, {
   notifSaveFail: 'E no fit save notification settings: ',
   cancel: 'CANCEL',
   menuSettings: 'MENU / SETTING DEM', theme: 'THEME',
+  settingsSearchPh: 'FIND SETTING', settingsNoMatch: 'NO SETTING MATCH DIS SEARCH', settingsAccount: 'ACCOUNT', settingsPreferences: 'PREFERENCE DEM', settingsPrivacy: 'PRIVACY & SECURITY', settingsSupport: 'HELP & ABOUT', settingsAboutLead: 'HomeWork237 — find wok, find haus for Cameroon.', settingsVersion: 'VERSION',
   switchDark: 'SWITCH TO DARK', switchLight: 'SWITCH TO LIGHT',
   myRole: 'MA ROLE', signedInAs: 'YOU DON ENTER AS', ownerAdmin: 'OWNER ADMIN',
   openAdmin: 'OPEN ADMIN', account: 'ACCOUNT', logout: 'COMOT',
   languageSetting: 'LANGUAGE',
-  installApp: '📲 INSTALL APP',
+  installApp: 'INSTALL APP',
   installAppLabel: 'INSTALL APP',
   installIosSteps: 'For iPhone: tap Share (di square with arrow) for bottom of Safari, then tap “Add to Home Screen”. HomeWork237 go show for your home screen like app.',
   installBrowserSteps: 'For your browser menu, tap “Install app” or “Add to Home screen”. If you no see am, open dis site for Chrome for Android.',
@@ -1612,7 +1658,7 @@ Object.assign(I18N.pidgin, {
   houseTypeL: 'HAUS TYPE', chooseType: '— choose type —',
   priceAmountL: 'PRICE AMOUNT (FCFA)', pricePeriodL: 'PRICE PERIOD',
   roomsLabel: 'ROOM DEM', locationQuarter: 'PLACE / QUARTER', locationPh: 'e.g. Bonaberi',
-  cityL: 'TOWN', useLocation: '📍 USE MA CURRENT PLACE',
+  cityL: 'TOWN', useLocation: 'USE MA CURRENT PLACE',
   locationNote: 'Optional: e dey fill your town and quarter from your place. Na only your town and quarter dem go show to other people — never your exact address or coordinate. You fit type am yourself too.',
   requirementsPh: 'For wok: include ID-card and clean-record check wen e need.',
   publish: 'PUBLISH LISTING', saveChanges: 'SAVE CHANGE DEM',
@@ -1805,6 +1851,38 @@ function dragTabBubble(clientX) {
   bubble.style.left = x + 'px';
 }
 
+/* Magnifying zoom bubble for EVERY icon button (not just the tab
+   bar): the notification bell, the eye that shows a password, the
+   search-clear ×, the ASK AI pill, the voice-mic, the theme and nav
+   toggles, the thread send button… Tapping one pops a frosted glass
+   bubble out around it and magnifies the icon inside, like a zoom
+   lens (the same effect as the tab bar bubble), then it settles
+   after 380ms. Icons stay colourless outline shapes. */
+const ZOOM_SELECTOR = '.icon-btn, .bell-btn, .pw-eye, .search-clear, .ask-ai-btn, #voiceBtn, .thread-send';
+let zoomBubbleTimer = null;
+function showZoomBubble(el) {
+  const bubble = document.getElementById('zoomBubble');
+  if (!bubble || !el) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  bubble.style.width = Math.max(44, r.width + 10) + 'px';
+  bubble.style.height = Math.max(44, r.height + 10) + 'px';
+  bubble.style.left = (r.left + r.width / 2) + 'px';
+  bubble.style.top = (r.top + r.height / 2) + 'px';
+  bubble.classList.add('is-zoom');
+  el.classList.add('is-zooming');
+  if (zoomBubbleTimer) clearTimeout(zoomBubbleTimer);
+  zoomBubbleTimer = setTimeout(() => {
+    bubble.classList.remove('is-zoom');
+    document.querySelectorAll('.is-zooming').forEach(x => x.classList.remove('is-zooming'));
+  }, 380);
+}
+document.addEventListener('pointerdown', (ev) => {
+  const el = ev.target.closest ? ev.target.closest(ZOOM_SELECTOR) : null;
+  if (!el || el.disabled) return;
+  showZoomBubble(el);
+});
+
 async function loadHealth() {
   try {
     // The real health endpoint is /health (not /api/health — that path
@@ -1871,7 +1949,7 @@ function renderLandingPreview() {
     status.textContent = '';
     wrap.innerHTML =
       '<div class="empty-state">' +
-        '<div class="empty-icon" aria-hidden="true">' + (isJobs ? '💼' : '🏠') + '</div>' +
+        '<div class="empty-icon" aria-hidden="true">' + iconSvg(isJobs ? 'briefcase' : 'home') + '</div>' +
         '<p>' + (isJobs ? t('landingNoJobs') : t('landingNoHouses')) + '</p>' +
         '<button class="btn btn-primary" type="button" data-nav="register">' +
           (isJobs ? t('landingCreateEmployer') : t('landingCreateLandlord')) +
@@ -1903,7 +1981,7 @@ function renderLandingPreview() {
     card.innerHTML =
       (photo
         ? '<img src="' + esc(photo) + '" alt="" loading="lazy">'
-        : '<div class="listing-photo-placeholder">' + (isJob ? '💼' : '🏠') + ' ' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</div>') +
+        : '<div class="listing-photo-placeholder">' + iconSvg(isJob ? 'briefcase' : 'home') + ' ' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</div>') +
       '<div class="listing-body">' +
         '<span class="badge badge-' + esc(landingTab === 'jobs' ? 'job' : 'house') + '">' + esc(isJob ? t('badgeJob') : t('badgeHouse')) + '</span> ' +
         '<span class="badge badge-' + esc(statusTxt) + '">' + esc(statusLabel(statusTxt)) + '</span>' +
@@ -2158,7 +2236,7 @@ async function loadFeatured() {
   }
 }
 
-/** Like / unlike a job or house. Quick ❤️ on the card. */
+/** Like / unlike a job or house. Quick outline-heart tap on the card. */
 async function toggleLike(type, id, btn) {
   try {
     const data = await api('/api/likes/toggle', { method: 'POST', body: { type, id } });
@@ -2338,7 +2416,7 @@ function listingCard(item, type, opts) {
   card.innerHTML =
     (photo
       ? '<img src="' + esc(photo) + '" alt="" loading="lazy">'
-      : '<div class="listing-photo-placeholder">' + (isJob ? '💼' : '🏠') + ' ' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</div>') +
+      : '<div class="listing-photo-placeholder">' + iconSvg(isJob ? 'briefcase' : 'home') + ' ' + esc(isJob ? (item.category || 'JOB') : (item.house_type || 'HOUSE')) + '</div>') +
     '<div class="listing-body">' +
       '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? t('badgeJob') : t('badgeHouse')) + '</span> ' +
       '<span class="badge badge-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' +
@@ -2351,7 +2429,7 @@ function listingCard(item, type, opts) {
       (item.rooms != null && !isJob ? '<p class="listing-meta">' + esc(t('rooms', { n: item.rooms })) + '</p>' : '') +
     '</div>' +
     '<div class="card-actions">' +
-      '<button type="button" class="btn btn-outline btn-like' + ((item.liked || state.likes.has(type + ':' + id)) ? ' liked' : '') + '" aria-pressed="' + ((item.liked || state.likes.has(type + ':' + id)) ? 'true' : 'false') + '">❤️ <span class="like-count">' + esc(String(item.like_count || 0)) + '</span></button>' +
+      '<button type="button" class="btn btn-outline btn-like' + ((item.liked || state.likes.has(type + ':' + id)) ? ' liked' : '') + '" aria-pressed="' + ((item.liked || state.likes.has(type + ':' + id)) ? 'true' : 'false') + '"> ' + iconSvg('heart') + ' <span class="like-count">' + esc(String(item.like_count || 0)) + '</span></button>' +
       '<button type="button" class="btn btn-outline btn-save">' + (saved ? t('savedBtn') : t('saveBtn')) + '</button>' +
     '</div>';
   card.querySelector('.btn-like').addEventListener('click', (ev) => {
@@ -2549,7 +2627,7 @@ function renderSearchRecents() {
   wrap.innerHTML = '';
   state.searchRecents.forEach(q => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'chip recent-chip'; b.textContent = '🔍 ' + q;
+    b.type = 'button'; b.className = 'chip recent-chip'; b.innerHTML = iconSvg('search') + ' ' + esc(q);
     b.addEventListener('click', () => setSearchQuery(q));
     wrap.appendChild(b);
   });
@@ -2844,7 +2922,7 @@ async function openDetail(type, item) {
   body.innerHTML =
     (item.photo_url
       ? '<img class="detail-photo" src="' + esc(item.photo_url) + '" alt="Photo of ' + esc(item.title || 'listing') + '">'
-      : '<div class="listing-photo-placeholder detail-photo-placeholder">' + (isJob ? '💼' : '🏠') + '</div>') +
+      : '<div class="listing-photo-placeholder detail-photo-placeholder">' + iconSvg(isJob ? 'briefcase' : 'home') + '</div>') +
     '<div class="detail-body">' +
       '<span class="badge badge-' + esc(type) + '">' + esc(isJob ? t('badgeJob') : t('badgeHouse')) + '</span> ' +
       '<span class="badge badge-' + esc(status) + '">' + esc(statusLabel(status)) + '</span>' +
@@ -2883,7 +2961,8 @@ async function openDetail(type, item) {
   scam.textContent = t('scamBanner');
   body.prepend(scam);
 
-  // Poster profile + ratings — GET /api/profile/:id. Phone/email are never shown.
+  // Poster profile + ratings — GET /api/profile/:id. Phone/email are
+  // shown on the profile so people can reach the poster.
   if (posterId) {
     try {
       const profile = await api('/api/profile/' + encodeURIComponent(posterId));
@@ -3417,7 +3496,9 @@ function closeAppDetail() {
     wide cover banner (photo, or a default gradient when none is set),
     big round photo overlapping the banner, name + verified tick,
     @handle, role badge, city · member since, a stats row with real
-    counts only (listings · applications · rating · reviews), bio and
+    counts only — employers/landlords: listings · applications ·
+    rating · reviews; seekers do not post, so theirs is only
+    applications · rating · reviews, no posts/listings count — bio and
     skills chips. Instagram / TikTok style, original to HomeWork237. */
 function profileHandle(p) {
   const h = (p.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -3434,7 +3515,10 @@ function profileHeaderHtml(p, opts) {
   const role = (p.role || 'seeker').toLowerCase();
   return '<div class="profile-social">' +
     '<div class="profile-banner">' +
-      (p.banner_url ? '<img src="' + esc(p.banner_url) + '" alt="">' : '<div class="profile-banner-default" aria-hidden="true"></div>') +
+      (p.banner_url ? '<img src="' + esc(p.banner_url) + '" alt="">'
+        : p.avatar_url ? '<img class="profile-banner-blur" src="' + esc(p.avatar_url) + '" alt="" aria-hidden="true">'
+        : '<div class="profile-banner-default" aria-hidden="true"></div>') +
+      (o.editable ? '<button type="button" class="banner-edit-btn" data-action="edit-banner" aria-label="' + esc(t('changeBanner')) + '" title="' + esc(t('changeBanner')) + '">' + iconSvg('pencil') + '</button>' : '') +
     '</div>' +
     '<div class="profile-identity">' +
       avatarHtml(p.name, p.avatar_url, 'avatar-xl') +
@@ -3449,12 +3533,20 @@ function profileHeaderHtml(p, opts) {
       '</div>' +
     '</div>' +
     '<div class="profile-stats">' +
-      '<span><strong>' + esc(posts) + '</strong> ' + esc(t('posts')) + '</span>' +
+      (role !== 'seeker' ? '<span><strong>' + esc(posts) + '</strong> ' + esc(t('posts')) + '</span>' : '') +
       (apps !== null ? '<span><strong>' + esc(apps) + '</strong> ' + esc(t('applications')) + '</span>' : '') +
       '<span>' + (avg ? starsHtml(avg) : '<strong>—</strong>') + ' ' + esc(t('rating')) + '</span>' +
       '<span><strong>' + esc(reviews) + '</strong> ' + esc(t('reviews')) + '</span>' +
     '</div>' +
-    (o.showContact ? '<p>✉️ ' + esc(p.email || '') + (p.phone ? '<br>📞 ' + esc(p.phone) : '') + '</p>' : '') +
+    // Contact details are shown on EVERY profile — own and public — by
+    // the founder's decision (2026-12-10): phone and email are public so
+    // people can reach each other (tap to call / tap to email). The ID
+    // card number is never shown — only the blue verified tick, which
+    // appears when the person has provided an ID number.
+    ((p.email || p.phone) ? '<p class="profile-contact">' +
+      (p.email ? '<a href="mailto:' + esc(p.email) + '">' + iconSvg('mail') + ' ' + esc(p.email) + '</a>' : '') +
+      (p.phone ? (p.email ? '<br>' : '') + '<a href="tel:' + esc(String(p.phone).replace(/[^+0-9]/g, '')) + '">' + iconSvg('phone') + ' ' + esc(p.phone) + '</a>' : '') +
+    '</p>' : '') +
     (p.has_id_card ? '<p><span class="id-badge">' + esc(t('verifiedId')) + '</span> <span class="dim">' + esc(t('idBadgeNote')) + '</span></p>' : '<p class="dim">' + esc(t('idNotVerified')) + '</p>') +
     ((p.rating_count === 0) ? '<p class="caution">' + esc(t('newAccountWarn')) + '</p>' : '') +
     (skills.length ? '<p class="skills">' + skills.map(s => '<span class="skill-chip">' + esc(s) + '</span>').join(' ') + '</p>' : '') +
@@ -3561,7 +3653,9 @@ async function loadProfileTab() {
   const bannerPrev = $('#bannerPreviewWrap');
   if (bannerPrev) bannerPrev.innerHTML = state.user.banner_url
     ? '<img class="profile-banner-preview" src="' + esc(state.user.banner_url) + '" alt="">'
-    : '<div class="profile-banner-default profile-banner-preview" aria-hidden="true"></div>';
+    : state.user.avatar_url
+      ? '<img class="profile-banner-preview profile-banner-blur" src="' + esc(state.user.avatar_url) + '" alt="">'
+      : '<div class="profile-banner-default profile-banner-preview" aria-hidden="true"></div>';
   renderFeedSavedOnly();
   // My full profile incl. ratings/reviews — GET /api/profile/:id.
   const card = $('#profileCard');
@@ -3579,8 +3673,8 @@ async function loadProfileTab() {
       bio: profile.bio || p.bio || state.user.bio,
       created_at: profile.created_at || p.created_at || state.user.created_at,
     });
-    card.innerHTML = profileHeaderHtml(full, { showContact: true }) +
-      '<p class="dim">' + esc(t('phonePrivate')) + '</p>';
+    card.innerHTML = profileHeaderHtml(full, { showContact: true, editable: true }) +
+      '<p class="dim">' + esc(t('contactPublic')) + '</p>';
     // The listings grid lives in its own wrap below the header, so the
     // POSTS / REVIEWS / SAVED segments can switch what shows under it.
     const postsWrap = $('#profilePostsWrap');
@@ -3592,7 +3686,7 @@ async function loadProfileTab() {
     applyProfileSegment();
     updateProfileEditToggle();
   } catch (e) {
-    card.innerHTML = profileHeaderHtml(state.user, { showContact: true }) +
+    card.innerHTML = profileHeaderHtml(state.user, { showContact: true, editable: true }) +
       '<p class="dim">' + esc(t('ratingsLoadFail')) + esc(e.message) + '</p>';
     const postsWrap = $('#profilePostsWrap');
     if (postsWrap) postsWrap.innerHTML = '';
@@ -3619,7 +3713,7 @@ function applyProfileSegment() {
 function updateProfileEditToggle() {
   const btn = $('#profileEditToggle'), form = $('#profileForm');
   if (!btn || !form) return;
-  btn.textContent = form.classList.contains('hidden') ? t('editProfileBtn') : t('hideEditForm');
+  btn.innerHTML = form.classList.contains('hidden') ? iconSvg('pencil') + ' <span>' + esc(t('editProfileBtn')) + '</span>' : esc(t('hideEditForm'));
 }
 
 /** Menu tab mini-profile: your photo, name and role, with a shortcut
@@ -3657,7 +3751,7 @@ async function openUserProfile(userId, returnTo) {
   showView('userprofile');
   try {
     const profile = await api('/api/profile/' + encodeURIComponent(userId));
-    card.innerHTML = profileHeaderHtml(profile, { showContact: false }) +
+    card.innerHTML = profileHeaderHtml(profile, { showContact: true }) +
       profileGridHtml(profile.listings);
     wireProfileGrid(card, profile);
     ratingsEl.innerHTML = '<h3>' + esc(t('ratingsReviews')) + '</h3>' + ratingsHtml(profile);
@@ -3895,7 +3989,7 @@ function aiConvoRow() {
   row.type = 'button';
   row.className = 'convo-row ai-convo';
   row.innerHTML =
-    '<span class="avatar avatar-md ai-avatar" aria-hidden="true">🤖</span>' +
+    '<span class="avatar avatar-md ai-avatar" aria-hidden="true">' + iconSvg('sparkle') + '</span>' +
     '<span class="convo-text"><strong>' + esc(t('askTitle')) + '<span class="ai-tag">AI</span></strong>' +
     '<span class="convo-last">' + esc(preview.length > 70 ? preview.slice(0, 70) + '…' : preview) + '</span></span>';
   row.addEventListener('click', () => openThread(AI_PARTNER_ID, t('askTitle'), null, false));
@@ -4001,7 +4095,7 @@ async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified
   // same social header as a profile, not a bare name line. The AI
   // adviser gets a robot avatar and its AI subtitle instead.
   const avEl = $('#threadPartnerAvatar');
-  if (avEl) avEl.innerHTML = isAi ? '<span class="avatar avatar-md ai-avatar" aria-hidden="true">🤖</span>' : avatarHtml(state.threadPartner.name, state.threadPartner.avatar_url, 'avatar-md');
+  if (avEl) avEl.innerHTML = isAi ? '<span class="avatar avatar-md ai-avatar" aria-hidden="true">' + iconSvg('sparkle') + '</span>' : avatarHtml(state.threadPartner.name, state.threadPartner.avatar_url, 'avatar-md');
   $('#threadPartnerName').textContent = state.threadPartner.name.toUpperCase();
   const subEl = $('#threadPartnerSub');
   if (subEl) subEl.textContent = isAi ? t('aiChatSub') : (state.threadPartner.verified ? t('verifiedId') : t('idNotVerified'));
@@ -4866,6 +4960,20 @@ function init() {
   });
   const viewPublicBtn = $('#profileViewPublicBtn');
   if (viewPublicBtn) viewPublicBtn.addEventListener('click', () => { if (state.user) openUserProfile(state.user.id, 'app'); });
+
+  // Banner pencil on your own profile banner: it is the visible sign
+  // the banner can be changed. Tapping it opens the Edit Profile form
+  // at the banner section and opens the banner file picker.
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest ? ev.target.closest('.banner-edit-btn') : null;
+    if (!btn) return;
+    const form = $('#profileForm');
+    if (form) { form.classList.remove('hidden'); updateProfileEditToggle(); }
+    const bannerEdit = document.querySelector('.banner-edit');
+    if (bannerEdit) bannerEdit.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const input = $('#bannerInput');
+    if (input) input.click();
+  });
   $$('.profile-seg').forEach(b => b.addEventListener('click', () => { state.profileSegment = b.dataset.profileSeg; applyProfileSegment(); }));
 
   // Messages: ALL / UNREAD filter chips.
@@ -4874,6 +4982,41 @@ function init() {
   // Menu: the mini-profile card jumps to the full Profile tab.
   const menuViewProfile = $('#menuViewProfileBtn');
   if (menuViewProfile) menuViewProfile.addEventListener('click', () => showTab('profile'));
+
+  // Menu / Settings search: type to filter the grouped settings —
+  // rows that do not match hide, whole groups hide when nothing in
+  // them matches, and a note shows when nothing matches at all.
+  // Clearing the search puts everything back (the owner-admin row
+  // stays hidden unless the owner is signed in — it is never
+  // unhidden by a search).
+  const menuSearch = $('#menuSearch');
+  if (menuSearch) menuSearch.addEventListener('input', () => {
+    const q = menuSearch.value.trim().toLowerCase();
+    const panel = $('#tab-menu');
+    if (!panel) return;
+    let anyVisible = false;
+    $$('.settings-group', panel).forEach(group => {
+      const rows = $$('.menu-row, .notif-toggle', group).filter(r => r.id !== 'adminRow');
+      const rowMatch = rows.some(r => r.textContent.toLowerCase().includes(q));
+      const textMatch = group.textContent.toLowerCase().includes(q);
+      if (!q || rowMatch) {
+        rows.forEach(r => r.classList.toggle('hidden', !!q && !r.textContent.toLowerCase().includes(q)));
+        group.classList.remove('hidden');
+        anyVisible = true;
+      } else if (textMatch) {
+        rows.forEach(r => r.classList.remove('hidden'));
+        group.classList.remove('hidden');
+        anyVisible = true;
+      } else {
+        group.classList.add('hidden');
+      }
+    });
+    const card = $('#menuProfileCard');
+    if (card) card.classList.toggle('hidden', !!q && !card.textContent.toLowerCase().includes(q));
+    if (card && !card.classList.contains('hidden')) anyVisible = true;
+    const empty = $('#menuSearchEmpty');
+    if (empty) empty.classList.toggle('hidden', !q || anyVisible);
+  });
 
   // Listing photo preview as soon as a picture is picked (new post or
   // replacing the photo on edit) — same idea as the profile preview.
@@ -4952,7 +5095,7 @@ function init() {
       voiceRecorder = new MediaRecorder(voiceStream);
       voiceRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size) voiceChunks.push(ev.data); };
       voiceRecorder.onstop = async () => {
-        voiceBtn.textContent = '🎤';
+        voiceBtn.innerHTML = iconSvg('mic');
         voiceStream.getTracks().forEach(t => t.stop());
         const blob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || 'audio/webm' });
         if (!blob.size) { vmsg.textContent = t('voiceNothing'); return; }
@@ -4973,7 +5116,7 @@ function init() {
         }
       };
       voiceRecorder.start();
-      voiceBtn.textContent = '⏹ STOP';
+      voiceBtn.innerHTML = iconSvg('stop') + ' STOP';
       vmsg.textContent = t('voiceRecording');
     } catch (e) { vmsg.textContent = t('voiceMicFail'); }
   });
@@ -5030,7 +5173,7 @@ function init() {
       if (!input) return;
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
-      btn.textContent = show ? '🙈' : '👁';
+      btn.innerHTML = iconSvg(show ? 'eyeOff' : 'eye');
       btn.setAttribute('aria-label', show ? t('pwHide') : t('pwShow'));
     });
   });

@@ -30,7 +30,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208z">
+  <link rel="stylesheet" href="styles.css?v=20261208ac">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -39,7 +39,7 @@
       <img src="logo.webp" alt="HomeWork237 logo — two hands holding a house with a briefcase" class="brand-logo">
       <span class="brand-name">HOMEWORK<span class="brand-237">237</span></span>
     </a>
-    <button class="icon-btn nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="topnav" aria-label="Open menu">☰</button>
+    <button class="icon-btn nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="topnav" aria-label="Open menu"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <nav class="topnav" id="topnav" aria-label="Main navigation">
       <a href="#" data-nav="landing" data-i18n="navHome">HOME</a>
       <a href="#" data-nav="about" data-i18n="navAbout">ABOUT</a>
@@ -51,7 +51,7 @@
         <option value="fr">FR</option>
         <option value="pidgin">Pidgin</option>
       </select>
-      <button class="icon-btn" id="themeToggleTop" type="button" aria-label="Toggle light / dark theme">🌙</button>
+      <button class="icon-btn" id="themeToggleTop" type="button" aria-label="Toggle light / dark theme"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13A8 8 0 1 1 11 4a6.5 6.5 0 0 0 9 9z"/></svg></button>
       <span id="authButtons">
         <button class="btn btn-ghost" type="button" data-nav="login" data-i18n="login">LOG IN</button>
         <button class="btn btn-primary" type="button" data-nav="register" data-i18n="createAccount">CREATE ACCOUNT</button>
@@ -72,11 +72,11 @@
           <h1><span data-i18n="heroL1">FIND WORK.</span><br><span data-i18n="heroL2">FIND A HOME.</span><br><span class="hero-accent" data-i18n="heroL3">WITHOUT BEING CHEATED.</span></h1>
           <p class="hero-sub" data-i18n="heroSub">Young people in Cameroon struggle to find real jobs, and families searching for a house get scammed by agents who only want their money. HomeWork237 puts verified employers, real jobs, landlords and real houses in one place — with the price written clearly, before you pay anything.</p>
           <div class="hero-cta">
-            <button class="btn btn-primary btn-lg" type="button" data-nav="register" data-i18n="heroCtaWork">💼 FIND WORK</button>
-            <button class="btn btn-outline btn-lg" type="button" data-nav="register" data-i18n="heroCtaHome">🏠 FIND A HOME</button>
+            <button class="btn btn-primary btn-lg btn-icon" type="button" data-nav="register"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg><span data-i18n="heroCtaWork">FIND WORK</span></button>
+            <button class="btn btn-outline btn-lg btn-icon" type="button" data-nav="register"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span data-i18n="heroCtaHome">FIND A HOME</span></button>
           </div>
-          <p class="hero-trust"><span data-i18n="heroTrust1">✓ VERIFIED ID BADGES</span><span data-i18n="heroTrust2">📷 REAL PHOTOS</span><span data-i18n="heroTrust3">🛡 NO AGENT FEES UPFRONT</span></p>
-          <button class="btn btn-outline btn-lg hidden" type="button" id="installBtnHero" data-i18n="installApp">📲 INSTALL APP</button>
+          <p class="hero-trust"><span class="hero-trust-item"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span data-i18n="heroTrust1">VERIFIED ID BADGES</span></span><span class="hero-trust-item"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-i18n="heroTrust2">REAL PHOTOS</span></span><span class="hero-trust-item"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg><span data-i18n="heroTrust3">NO AGENT FEES UPFRONT</span></span></p>
+          <button class="btn btn-outline btn-lg btn-icon hidden" type="button" id="installBtnHero"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M4 21h16"/></svg><span data-i18n="installApp">INSTALL APP</span></button>
           <p class="dim hidden" id="installNoteHero" role="status"></p>
         </div>
         <div class="hero-art">
@@ -84,7 +84,7 @@
           <span class="float-bubble bubble-red" aria-hidden="true"></span>
           <span class="float-bubble bubble-yellow" aria-hidden="true"></span>
           <img src="/images/cameroon-city-aerial.jpg" alt="Aerial view of Yaoundé, Cameroon" class="hero-photo" width="1600" height="900">
-          <span class="hero-chip">📍 YAOUNDÉ · CAMEROON</span>
+          <span class="hero-chip"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg> YAOUNDÉ · CAMEROON</span>
         </div>
       </div>
 
@@ -102,11 +102,11 @@
         <div class="choice-cards">
           <button type="button" class="choice-card" data-nav="register">
             <img src="/images/builder-at-work.jpg" alt="A builder laying bricks at work in Cameroon" loading="lazy" width="1200" height="903">
-            <span class="choice-label"><strong data-i18n="heroCtaWork">💼 FIND WORK</strong><span data-i18n="choiceWorkSub">Browse jobs near you — plumbers, drivers, cleaners, builders and more.</span></span>
+            <span class="choice-label"><strong><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg><span data-i18n="heroCtaWork">FIND WORK</span></strong><span data-i18n="choiceWorkSub">Browse jobs near you — plumbers, drivers, cleaners, builders and more.</span></span>
           </button>
           <button type="button" class="choice-card" data-nav="register">
             <img src="/images/real-estate-cameroon.jpg" alt="Real estate in Cameroon — a keyboard key with the Cameroon flag" loading="lazy" width="612" height="345">
-            <span class="choice-label"><strong data-i18n="heroCtaHome">🏠 FIND A HOME</strong><span data-i18n="choiceHomeSub">Rooms, studios and houses with real photos and prices in FCFA.</span></span>
+            <span class="choice-label"><strong><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg><span data-i18n="heroCtaHome">FIND A HOME</span></strong><span data-i18n="choiceHomeSub">Rooms, studios and houses with real photos and prices in FCFA.</span></span>
           </button>
         </div>
       </div>
@@ -130,17 +130,17 @@
           <div class="problem-col">
             <h2 data-i18n="problemTitle">THE PROBLEM WE ARE SOLVING</h2>
             <ul class="pa-bullets">
-              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span><span data-i18n="problem1">Youth leave school with skills but no trusted place to find paid work nearby.</span></li>
-              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span><span data-i18n="problem2">House hunters pay “visiting fees” to agents for houses that do not exist, or are already taken.</span></li>
-              <li><span class="pa-icon pa-icon-red" aria-hidden="true">🛡</span><span data-i18n="problem3">Good employers and honest landlords have no simple way to reach people directly.</span></li>
+              <li><span class="pa-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></span><span data-i18n="problem1">Youth leave school with skills but no trusted place to find paid work nearby.</span></li>
+              <li><span class="pa-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></span><span data-i18n="problem2">House hunters pay “visiting fees” to agents for houses that do not exist, or are already taken.</span></li>
+              <li><span class="pa-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></span><span data-i18n="problem3">Good employers and honest landlords have no simple way to reach people directly.</span></li>
             </ul>
           </div>
           <div class="answer-panel">
             <h2 data-i18n="answerTitle">HOW HOMEWORK237 ANSWERS</h2>
             <ul class="pa-bullets">
-              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span><span data-i18n="answer1">Every listing shows its real price and location, written by the employer or landlord themselves.</span></li>
-              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span><span data-i18n="answer2">Listings move from Available → Reserved → Taken, so you never travel for something already gone.</span></li>
-              <li><span class="pa-icon pa-icon-white" aria-hidden="true">✓</span><span data-i18n="answer3">You message the employer or landlord directly inside the app — no middleman taking your money.</span></li>
+              <li><span class="pa-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span data-i18n="answer1">Every listing shows its real price and location, written by the employer or landlord themselves.</span></li>
+              <li><span class="pa-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span data-i18n="answer2">Listings move from Available → Reserved → Taken, so you never travel for something already gone.</span></li>
+              <li><span class="pa-icon" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span data-i18n="answer3">You message the employer or landlord directly inside the app — no middleman taking your money.</span></li>
             </ul>
           </div>
         </div>
@@ -222,7 +222,7 @@
 
         <form id="loginForm" class="form">
           <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" required autocomplete="email"></label>
-          <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" name="password" id="loginPassword" required autocomplete="current-password"><button class="pw-eye" type="button" data-eye="loginPassword" aria-label="Show password">👁</button></span></label>
+          <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" name="password" id="loginPassword" required autocomplete="current-password"><button class="pw-eye" type="button" data-eye="loginPassword" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <div id="twoFactorLoginBox" class="hidden">
             <p class="dim" data-i18n="twoFactorLoginLead">This account has two-factor authentication on. Enter the 6-digit code from your authenticator app (or a backup code).</p>
             <label><span data-i18n="twoFactorCode">6-DIGIT CODE FROM YOUR APP</span> <input type="text" id="twoFactorLoginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
@@ -251,9 +251,9 @@
         <form id="resetForm" class="form hidden">
           <h3 data-i18n="newPassTitle">CHOOSE A NEW PASSWORD</h3>
           <p class="dim" data-i18n="newPassLead">Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.</p>
-          <label><span data-i18n="newPassword">NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="resetPassword" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="resetPassword" aria-label="Show password">👁</button></span></label>
+          <label><span data-i18n="newPassword">NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="resetPassword" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="resetPassword" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <ul class="pw-rules" id="resetPwRules"></ul>
-          <label><span data-i18n="repeatPassword">REPEAT NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="resetPassword2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="resetPassword2" aria-label="Show password">👁</button></span></label>
+          <label><span data-i18n="repeatPassword">REPEAT NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="resetPassword2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="resetPassword2" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="setNewPassword">SET NEW PASSWORD</button>
           <p class="form-msg" id="resetMsg" role="status"></p>
         </form>
@@ -261,9 +261,9 @@
         <form id="registerForm" class="form hidden">
           <label><span data-i18n="fullName">FULL NAME</span> <input type="text" name="name" required autocomplete="name"></label>
           <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" required autocomplete="email"></label>
-          <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" name="password" id="registerPassword" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="registerPassword" aria-label="Show password">👁</button></span></label>
+          <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" name="password" id="registerPassword" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="registerPassword" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <ul class="pw-rules" id="registerPwRules"></ul>
-          <label><span data-i18n="confirmPassword">CONFIRM PASSWORD</span> <span class="pw-wrap"><input type="password" name="passwordConfirm" id="registerPassword2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="registerPassword2" aria-label="Show password">👁</button></span></label>
+          <label><span data-i18n="confirmPassword">CONFIRM PASSWORD</span> <span class="pw-wrap"><input type="password" name="passwordConfirm" id="registerPassword2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="registerPassword2" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <label class="check"><input type="checkbox" id="reg2fa"> <span data-i18n="twoFactorSetupAtSignup">Turn on two-factor authentication after creating my account</span></label>
           <label><span data-i18n="phone">PHONE</span> <input type="tel" name="phone" autocomplete="tel" placeholder="e.g. 6XX XXX XXX"></label>
           <label><span data-i18n="idCardOptional">ID CARD NUMBER (OPTIONAL — FOR VERIFICATION)</span> <input type="text" name="idCardNumber" autocomplete="off" placeholder="e.g. 123456789" data-i18n-ph="idCardExample" minlength="6" maxlength="20"></label>
@@ -296,11 +296,11 @@
         <p class="section-lead" data-i18n="roleChoiceLead">What are you looking for today?</p>
         <div class="role-cards">
           <button type="button" class="role-card" data-role-choice="work">
-            <span class="role-emoji" aria-hidden="true">💼</span>
+            <span class="role-emoji" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg></span>
             <strong data-i18n="roleWork">FIND WORK</strong><span data-i18n="roleChoiceWorkSub">Browse jobs near you</span>
           </button>
           <button type="button" class="role-card" data-role-choice="home">
-            <span class="role-emoji" aria-hidden="true">🏠</span>
+            <span class="role-emoji" aria-hidden="true"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></span>
             <strong data-i18n="roleHome">FIND A HOME</strong><span data-i18n="roleChoiceHomeSub">Browse houses near you</span>
           </button>
         </div>
@@ -328,19 +328,19 @@
         <div id="homeSeeker">
           <!-- Featured row: newest jobs & houses, stories-style — tap one to open it. -->
           <div id="featuredWrap">
-            <h3 class="featured-title" data-i18n="featuredTitle">✨ FEATURED — NEW TODAY</h3>
+            <h3 class="featured-title"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg><span data-i18n="featuredTitle">FEATURED — NEW TODAY</span></h3>
             <div id="featuredRow" class="featured-row" aria-label="Featured jobs and houses"></div>
           </div>
           <div class="search-row">
             <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span>
             <input type="search" id="searchInput" name="search" placeholder="Search jobs and houses…" data-i18n-ph="searchPh"
               aria-label="Search jobs or houses" data-i18n-aria="searchAria" autocomplete="off" autocapitalize="off" spellcheck="false">
-            <button class="btn btn-primary ask-ai-btn" type="button" id="askAiHomeBtn" aria-label="Ask HomeWork AI"><span aria-hidden="true">✨</span> <span data-i18n="askBtn">ASK AI</span></button>
+            <button class="btn btn-primary ask-ai-btn" type="button" id="askAiHomeBtn" aria-label="Ask HomeWork AI"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg> <span data-i18n="askBtn">ASK AI</span></button>
           </div>
           <div class="search-actions">
-            <button class="btn btn-outline" type="button" id="nearMeBtn" data-i18n="nearMe">📍 NEAR ME</button>
+            <button class="btn btn-outline btn-icon" type="button" id="nearMeBtn"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-i18n="nearMe">NEAR ME</span></button>
             <button class="btn btn-outline" type="button" id="saveSearchBtn" data-i18n="saveSearch">☆ SAVE SEARCH</button>
-            <button class="btn btn-outline" type="button" id="mapToggleBtn" data-i18n="mapView">🗺 MAP VIEW</button>
+            <button class="btn btn-outline btn-icon" type="button" id="mapToggleBtn"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span data-i18n="mapView">MAP VIEW</span></button>
           </div>
           <div id="mapView" class="map-view hidden" aria-label="Listings grouped by place"></div>
           <div id="savedSearchesWrap" class="hidden">
@@ -405,7 +405,7 @@
             <span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg></span>
             <input type="search" id="searchTabInput" name="search" placeholder="Search jobs and houses…" data-i18n-ph="searchPh"
               aria-label="Search jobs and houses" data-i18n-aria="searchAria" autocomplete="off" autocapitalize="off" spellcheck="false">
-            <button class="icon-btn search-clear hidden" type="button" id="searchTabClear" aria-label="Clear search">✕</button>
+            <button class="icon-btn search-clear hidden" type="button" id="searchTabClear" aria-label="Clear search"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
           </div>
           <div class="search-type-row" role="tablist" aria-label="Search jobs, houses, or both">
             <button type="button" class="chip search-type active" data-search-type="all" data-i18n="searchAll">ALL</button>
@@ -439,8 +439,8 @@
         <!-- Social-profile actions: the edit form folds away, so the
              profile itself — photo, stats, posts — is what you see first. -->
         <div class="profile-actions">
-          <button class="btn btn-primary" type="button" id="profileEditToggle">✏️ EDIT PROFILE</button>
-          <button class="btn btn-outline" type="button" id="profileViewPublicBtn">👀 VIEW AS OTHERS SEE IT</button>
+          <button class="btn btn-primary btn-icon" type="button" id="profileEditToggle"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg><span>EDIT PROFILE</span></button>
+          <button class="btn btn-outline btn-icon" type="button" id="profileViewPublicBtn"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>VIEW AS OTHERS SEE IT</span></button>
         </div>
         <div class="profile-segments" role="tablist" aria-label="Profile sections">
           <button type="button" class="profile-seg active" data-profile-seg="posts" role="tab" data-i18n="posts">POSTS</button>
@@ -528,13 +528,13 @@
         <div id="threadView" class="hidden">
           <button class="btn btn-ghost" type="button" id="threadBackBtn" data-i18n="allMessages">← ALL MESSAGES</button>
           <div class="thread-head"><span id="threadPartnerAvatar"></span><div class="thread-head-text"><h3 id="threadPartnerName"></h3><p class="dim" id="threadPartnerSub"></p></div></div>
-          <p class="scam-banner" data-i18n="scamBannerShort">⚠️ Never pay before you have seen the job or house in person. Never pay an agent fee upfront.</p>
+          <p class="scam-banner"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 20h20L12 3z"/><path d="M12 10v4M12 17.5h.01"/></svg><span data-i18n="scamBannerShort">Never pay before you have seen the job or house in person. Never pay an agent fee upfront.</span></p>
           <div id="threadMessages" class="thread"></div>
           <div class="quick-replies" id="quickReplies"></div>
           <form id="threadForm" class="thread-composer">
             <input type="text" id="threadInput" placeholder="Write a message…" data-i18n-ph="writeMsgPh" aria-label="Write a message" data-i18n-aria="writeMsgAria" autocomplete="off">
             <button class="btn btn-outline" type="button" id="voiceBtn" aria-label="Record a voice message" data-i18n-aria="voiceAria"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-            <button class="btn btn-primary thread-send" type="submit" aria-label="Send message" data-i18n-aria="sendMsgAria">➤</button>
+            <button class="btn btn-primary thread-send" type="submit" aria-label="Send message" data-i18n-aria="sendMsgAria"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-8-8 18-2.5-7.5L3 11z"/><path d="M21 3L10.5 13.5"/></svg></button>
           </form>
           <p class="form-msg" id="voiceMsg" role="status"></p>
           <p class="form-msg" id="threadMsg" role="status"></p>
@@ -552,87 +552,127 @@
         </div>
       </div>
 
-      <!-- MENU / SETTINGS tab -->
+      <!-- MENU / SETTINGS tab — a real settings place (Instagram /
+           TikTok / Facebook merged): grouped sections with headers,
+           a settings search, a profile card on top, clean rows with
+           outline icons, toggles and chevrons. Every function from
+           the old basic list is still here, same ids. -->
       <div id="tab-menu" class="tab-panel hidden">
-        <div class="menu-profile" id="menuProfileCard">
+        <div class="settings-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+          <input type="search" id="menuSearch" autocomplete="off" data-i18n-ph="settingsSearchPh" placeholder="SEARCH SETTINGS" aria-label="Search settings">
+        </div>
+        <p class="dim hidden" id="menuSearchEmpty" data-i18n="settingsNoMatch">NO SETTING MATCHES THAT SEARCH</p>
+        <div class="menu-profile settings-profile-card" id="menuProfileCard">
           <span id="menuProfileAvatar"></span>
           <div class="menu-profile-text"><strong id="menuProfileName">—</strong><span class="dim" id="menuProfileRole">—</span></div>
           <button class="btn btn-outline" type="button" id="menuViewProfileBtn" data-i18n="menuProfileView">VIEW PROFILE</button>
         </div>
-        <h3 data-i18n="activityTitle">ACTIVITY</h3>
-        <h3><span data-i18n="notifications">NOTIFICATIONS</span> <button class="btn btn-outline" type="button" id="markAllReadBtn" data-i18n="markAllRead">MARK ALL READ</button></h3>
-        <div id="notifList"></div>
-        <div class="notif-settings" id="notifSettingsBox">
-          <h4 data-i18n="notifSettingsTitle">NOTIFICATION SETTINGS</h4>
-          <p class="dim" data-i18n="notifSettingsLead">Choose what you want to be told about. New messages, new jobs and houses, and application updates arrive here in the app (bell + badge) as soon as they happen.</p>
-          <label class="notif-toggle"><input type="checkbox" id="notifSetMessages" checked> <span data-i18n="notifMessages">New messages and replies</span></label>
-          <label class="notif-toggle"><input type="checkbox" id="notifSetListings" checked> <span data-i18n="notifListings">New jobs and houses in my city</span></label>
-          <label class="notif-toggle"><input type="checkbox" id="notifSetApplications" checked> <span data-i18n="notifApplications">Application updates (accepted / not accepted)</span></label>
-          <label class="notif-toggle"><input type="checkbox" id="notifSetSaved" checked> <span data-i18n="notifSavedSearches">Saved-search alerts — new listings that match a search I saved</span></label>
-          <div class="menu-row"><span data-i18n="notifBrowserTitle">ALERTS ON MY PHONE</span><button class="btn btn-outline" type="button" id="notifBrowserBtn" data-i18n="notifBrowserBtn">TURN ON PHONE ALERTS</button></div>
-          <p class="dim" id="notifBrowserStatus" data-i18n="notifBrowserOff">Phone alerts are off.</p>
-          <p class="dim" data-i18n="notifPhoneNote">Honest note: a website cannot wake your phone when it is closed — real push notifications like that need the mobile app, which comes later. With phone alerts on, you get a pop-up on your phone or computer while HomeWork237 is open, or after you add it to your home screen.</p>
-          <p class="form-msg" id="notifSettingsMsg" role="status"></p>
-        </div>
-        <h3 data-i18n="securityTitle">SECURITY</h3>
-        <div class="menu-list" id="securitySection">
-          <div class="menu-row"><span data-i18n="twoFactorTitle">TWO-FACTOR AUTHENTICATION (2FA)</span><strong id="twoFaStatus">—</strong></div>
-          <p class="dim" data-i18n="twoFactorLead">With 2FA on, logging in needs your password AND a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator or any TOTP app) — so even if someone knows your password, they cannot get in.</p>
-          <div class="menu-row"><span></span><span><button class="btn btn-outline" type="button" id="twoFaSetupBtn" data-i18n="twoFactorSetup">SET UP 2FA</button> <button class="btn btn-outline hidden" type="button" id="twoFaDisableBtn" data-i18n="twoFactorDisable">TURN OFF 2FA</button></span></div>
-          <div id="twoFaSetupBox" class="hidden">
-            <p class="dim" data-i18n="twoFactorSetupLead">1. Open your authenticator app, add a new account and type in the secret below. 2. Type the 6-digit code the app shows, then tap Enable.</p>
-            <p><span data-i18n="twoFactorSecret">Your secret key — type it into the app:</span> <code id="twoFaSecret"></code></p>
-            <label><span data-i18n="twoFactorCode">6-DIGIT CODE FROM YOUR APP</span> <input type="text" id="twoFaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
-            <button class="btn btn-primary" type="button" id="twoFaEnableBtn" data-i18n="twoFactorEnable">ENABLE 2FA</button>
-            <p class="form-msg" id="twoFaMsg" role="status"></p>
+
+        <section class="settings-group" data-settings-group="account">
+          <h3 class="settings-group-title" data-i18n="settingsAccount">ACCOUNT</h3>
+          <div class="settings-card">
+            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5"/></svg></span><span data-i18n="signedInAs">SIGNED IN AS</span><strong id="menuEmail">—</strong></div>
+            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span><span data-i18n="myRole">MY ROLE</span><strong id="menuRole">—</strong></div>
+            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V21h14V9.5"/></svg></span><span data-i18n="landingPage">LANDING PAGE</span><button class="btn btn-outline" type="button" data-nav="landing" data-i18n="viewLandingPage">VIEW LANDING PAGE</button></div>
+            <div class="menu-row hidden" id="adminRow"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/></svg></span><span data-i18n="ownerAdmin">OWNER ADMIN</span><button class="btn btn-primary" type="button" data-nav="admin" data-i18n="openAdmin">OPEN ADMIN</button></div>
+            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M4 21h16"/></svg></span><span data-i18n="installAppLabel">INSTALL APP</span><button class="btn btn-primary btn-icon" type="button" id="installBtnMenu"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M4 21h16"/></svg><span data-i18n="installApp">INSTALL APP</span></button></div>
+            <p class="dim hidden" id="installNoteMenu" role="status"></p>
           </div>
-          <div id="twoFaBackupBox" class="hidden">
-            <h4 data-i18n="twoFactorBackupTitle">YOUR BACKUP CODES — SAVE THESE NOW</h4>
-            <p class="dim" data-i18n="twoFactorBackupLead">If you lose your phone, one of these codes lets you log in once each. They are shown only once — write them down or save them somewhere safe.</p>
-            <p><code id="twoFaBackupList"></code></p>
+        </section>
+
+        <section class="settings-group" data-settings-group="notifications">
+          <h3 class="settings-group-title" data-i18n="notifications">NOTIFICATIONS</h3>
+          <div class="settings-card">
+            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span data-i18n="activityTitle">ACTIVITY</span><button class="btn btn-outline" type="button" id="markAllReadBtn" data-i18n="markAllRead">MARK ALL READ</button></div>
+            <div id="notifList"></div>
+            <div class="notif-settings" id="notifSettingsBox">
+              <h4 data-i18n="notifSettingsTitle">NOTIFICATION SETTINGS</h4>
+              <p class="dim" data-i18n="notifSettingsLead">Choose what you want to be told about. New messages, new jobs and houses, and application updates arrive here in the app (bell + badge) as soon as they happen.</p>
+              <label class="notif-toggle"><input type="checkbox" id="notifSetMessages" checked> <span data-i18n="notifMessages">New messages and replies</span></label>
+              <label class="notif-toggle"><input type="checkbox" id="notifSetListings" checked> <span data-i18n="notifListings">New jobs and houses in my city</span></label>
+              <label class="notif-toggle"><input type="checkbox" id="notifSetApplications" checked> <span data-i18n="notifApplications">Application updates (accepted / not accepted)</span></label>
+              <label class="notif-toggle"><input type="checkbox" id="notifSetSaved" checked> <span data-i18n="notifSavedSearches">Saved-search alerts — new listings that match a search I saved</span></label>
+              <div class="menu-row"><span data-i18n="notifBrowserTitle">ALERTS ON MY PHONE</span><button class="btn btn-outline" type="button" id="notifBrowserBtn" data-i18n="notifBrowserBtn">TURN ON PHONE ALERTS</button></div>
+              <p class="dim" id="notifBrowserStatus" data-i18n="notifBrowserOff">Phone alerts are off.</p>
+              <p class="dim" data-i18n="notifPhoneNote">Honest note: a website cannot wake your phone when it is closed — real push notifications like that need the mobile app, which comes later. With phone alerts on, you get a pop-up on your phone or computer while HomeWork237 is open, or after you add it to your home screen.</p>
+              <p class="form-msg" id="notifSettingsMsg" role="status"></p>
+            </div>
           </div>
-          <div id="twoFaDisableBox" class="hidden">
-            <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" id="twoFaDisablePw" autocomplete="current-password"><button class="pw-eye" type="button" data-eye="twoFaDisablePw" aria-label="Show password">👁</button></span></label>
-            <label><span data-i18n="twoFactorCode">6-DIGIT CODE FROM YOUR APP</span> <input type="text" id="twoFaDisableCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
-            <button class="btn btn-danger" type="button" id="twoFaDisableConfirmBtn" data-i18n="twoFactorDisable">TURN OFF 2FA</button>
-            <p class="form-msg" id="twoFaDisableMsg" role="status"></p>
+        </section>
+
+        <section class="settings-group" data-settings-group="preferences">
+          <h3 class="settings-group-title" data-i18n="settingsPreferences">PREFERENCES</h3>
+          <div class="settings-card">
+            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 13A8 8 0 1 1 11 4a6.5 6.5 0 0 0 9 9z"/></svg></span><span data-i18n="theme">THEME</span><button class="btn btn-outline" type="button" id="themeToggleMenu">SWITCH TO DARK</button></div>
+            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg></span><span data-i18n="languageSetting">LANGUAGE</span><div class="lang-btns" role="group" aria-label="Language">
+              <button class="btn btn-outline lang-btn" type="button" data-lang-btn="en">English</button>
+              <button class="btn btn-outline lang-btn" type="button" data-lang-btn="fr">Français</button>
+              <button class="btn btn-outline lang-btn" type="button" data-lang-btn="pidgin">Pidgin</button>
+            </div></div>
           </div>
-          <form id="changePwForm" class="form">
-            <h4 data-i18n="changePasswordTitle">CHANGE PASSWORD</h4>
-            <label><span data-i18n="currentPassword">CURRENT PASSWORD</span> <span class="pw-wrap"><input type="password" id="changePwCurrent" required autocomplete="current-password"><button class="pw-eye" type="button" data-eye="changePwCurrent" aria-label="Show password">👁</button></span></label>
-            <label><span data-i18n="newPassword">NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="changePwNew" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="changePwNew" aria-label="Show password">👁</button></span></label>
-            <ul class="pw-rules" id="changePwRules"></ul>
-            <label><span data-i18n="confirmPassword">CONFIRM PASSWORD</span> <span class="pw-wrap"><input type="password" id="changePwNew2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="changePwNew2" aria-label="Show password">👁</button></span></label>
-            <button class="btn btn-primary" type="submit" data-i18n="changePasswordBtn">CHANGE PASSWORD</button>
-            <p class="form-msg" id="changePwMsg" role="status"></p>
-          </form>
-          <div class="menu-row"><span data-i18n="logoutAll">LOG OUT EVERYWHERE</span><button class="btn btn-outline" type="button" id="logoutAllBtn" data-i18n="logoutAll">LOG OUT EVERYWHERE</button></div>
-          <p class="dim" data-i18n="logoutAllLead">Signs this account out on every phone and computer, including this one.</p>
-          <p class="form-msg" id="logoutAllMsg" role="status"></p>
-          <div class="menu-row"><span data-i18n="deleteAccountTitle">DELETE MY ACCOUNT</span><button class="btn btn-danger" type="button" id="deleteAccountBtn" data-i18n="deleteAccountBtn">DELETE MY ACCOUNT</button></div>
-          <div id="deleteAccountBox" class="hidden">
-            <p class="dim" data-i18n="deleteAccountLead">This is permanent. It deletes your account, your jobs and houses, your applications, your messages and your ratings. This cannot be undone.</p>
-            <p class="dim" data-i18n="deleteAccountConfirm">Type DELETE to confirm, and enter your password. Your account, posts, applications and messages will be gone for good.</p>
-            <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" id="deletePw" autocomplete="current-password"><button class="pw-eye" type="button" data-eye="deletePw" aria-label="Show password">👁</button></span></label>
-            <label><span data-i18n="deleteAccountType">Type DELETE to confirm</span> <input type="text" id="deleteConfirmText" autocomplete="off" placeholder="DELETE"></label>
-            <button class="btn btn-danger" type="button" id="deleteAccountConfirmBtn" data-i18n="deleteAccountBtn">DELETE MY ACCOUNT</button>
-            <p class="form-msg" id="deleteMsg" role="status"></p>
+        </section>
+
+        <section class="settings-group" data-settings-group="privacy">
+          <h3 class="settings-group-title" data-i18n="settingsPrivacy">PRIVACY &amp; SECURITY</h3>
+          <div class="settings-card">
+            <div class="menu-list" id="securitySection">
+              <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/></svg></span><span data-i18n="twoFactorTitle">TWO-FACTOR AUTHENTICATION (2FA)</span><strong id="twoFaStatus">—</strong></div>
+              <p class="dim" data-i18n="twoFactorLead">With 2FA on, logging in needs your password AND a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator or any TOTP app) — so even if someone knows your password, they cannot get in.</p>
+              <div class="menu-row"><span></span><span><button class="btn btn-outline" type="button" id="twoFaSetupBtn" data-i18n="twoFactorSetup">SET UP 2FA</button> <button class="btn btn-outline hidden" type="button" id="twoFaDisableBtn" data-i18n="twoFactorDisable">TURN OFF 2FA</button></span></div>
+              <div id="twoFaSetupBox" class="hidden">
+                <p class="dim" data-i18n="twoFactorSetupLead">1. Open your authenticator app, add a new account and type in the secret below. 2. Type the 6-digit code the app shows, then tap Enable.</p>
+                <p><span data-i18n="twoFactorSecret">Your secret key — type it into the app:</span> <code id="twoFaSecret"></code></p>
+                <label><span data-i18n="twoFactorCode">6-DIGIT CODE FROM YOUR APP</span> <input type="text" id="twoFaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></label>
+                <button class="btn btn-primary" type="button" id="twoFaEnableBtn" data-i18n="twoFactorEnable">ENABLE 2FA</button>
+                <p class="form-msg" id="twoFaMsg" role="status"></p>
+              </div>
+              <div id="twoFaBackupBox" class="hidden">
+                <h4 data-i18n="twoFactorBackupTitle">YOUR BACKUP CODES — SAVE THESE NOW</h4>
+                <p class="dim" data-i18n="twoFactorBackupLead">If you lose your phone, one of these codes lets you log in once each. They are shown only once — write them down or save them somewhere safe.</p>
+                <p><code id="twoFaBackupList"></code></p>
+              </div>
+              <div id="twoFaDisableBox" class="hidden">
+                <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" id="twoFaDisablePw" autocomplete="current-password"><button class="pw-eye" type="button" data-eye="twoFaDisablePw" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+                <label><span data-i18n="twoFactorCode">6-DIGIT CODE FROM YOUR APP</span> <input type="text" id="twoFaDisableCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
+                <button class="btn btn-danger" type="button" id="twoFaDisableConfirmBtn" data-i18n="twoFactorDisable">TURN OFF 2FA</button>
+                <p class="form-msg" id="twoFaDisableMsg" role="status"></p>
+              </div>
+              <form id="changePwForm" class="form">
+                <h4 data-i18n="changePasswordTitle">CHANGE PASSWORD</h4>
+                <label><span data-i18n="currentPassword">CURRENT PASSWORD</span> <span class="pw-wrap"><input type="password" id="changePwCurrent" required autocomplete="current-password"><button class="pw-eye" type="button" data-eye="changePwCurrent" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+                <label><span data-i18n="newPassword">NEW PASSWORD</span> <span class="pw-wrap"><input type="password" id="changePwNew" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="changePwNew" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+                <ul class="pw-rules" id="changePwRules"></ul>
+                <label><span data-i18n="confirmPassword">CONFIRM PASSWORD</span> <span class="pw-wrap"><input type="password" id="changePwNew2" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="changePwNew2" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+                <button class="btn btn-primary" type="submit" data-i18n="changePasswordBtn">CHANGE PASSWORD</button>
+                <p class="form-msg" id="changePwMsg" role="status"></p>
+              </form>
+              <div class="menu-row"><span data-i18n="logoutAll">LOG OUT EVERYWHERE</span><button class="btn btn-outline" type="button" id="logoutAllBtn" data-i18n="logoutAll">LOG OUT EVERYWHERE</button></div>
+              <p class="dim" data-i18n="logoutAllLead">Signs this account out on every phone and computer, including this one.</p>
+              <p class="form-msg" id="logoutAllMsg" role="status"></p>
+              <div class="menu-row"><span data-i18n="deleteAccountTitle">DELETE MY ACCOUNT</span><button class="btn btn-danger" type="button" id="deleteAccountBtn" data-i18n="deleteAccountBtn">DELETE MY ACCOUNT</button></div>
+              <div id="deleteAccountBox" class="hidden">
+                <p class="dim" data-i18n="deleteAccountLead">This is permanent. It deletes your account, your jobs and houses, your applications, your messages and your ratings. This cannot be undone.</p>
+                <p class="dim" data-i18n="deleteAccountConfirm">Type DELETE to confirm, and enter your password. Your account, posts, applications and messages will be gone for good.</p>
+                <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" id="deletePw" autocomplete="current-password"><button class="pw-eye" type="button" data-eye="deletePw" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+                <label><span data-i18n="deleteAccountType">Type DELETE to confirm</span> <input type="text" id="deleteConfirmText" autocomplete="off" placeholder="DELETE"></label>
+                <button class="btn btn-danger" type="button" id="deleteAccountConfirmBtn" data-i18n="deleteAccountBtn">DELETE MY ACCOUNT</button>
+                <p class="form-msg" id="deleteMsg" role="status"></p>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="menu-list">
-          <div class="menu-row"><span data-i18n="theme">THEME</span><button class="btn btn-outline" type="button" id="themeToggleMenu">SWITCH TO DARK</button></div>
-          <div class="menu-row"><span data-i18n="languageSetting">LANGUAGE</span><div class="lang-btns" role="group" aria-label="Language">
-            <button class="btn btn-outline lang-btn" type="button" data-lang-btn="en">English</button>
-            <button class="btn btn-outline lang-btn" type="button" data-lang-btn="fr">Français</button>
-            <button class="btn btn-outline lang-btn" type="button" data-lang-btn="pidgin">Pidgin</button>
-          </div></div>
-          <div class="menu-row"><span data-i18n="installAppLabel">INSTALL APP</span><button class="btn btn-primary" type="button" id="installBtnMenu" data-i18n="installApp">📲 INSTALL APP</button></div>
-          <p class="dim hidden" id="installNoteMenu" role="status"></p>
-          <div class="menu-row"><span data-i18n="landingPage">LANDING PAGE</span><button class="btn btn-outline" type="button" data-nav="landing" data-i18n="viewLandingPage">VIEW LANDING PAGE</button></div>
-          <div class="menu-row"><span data-i18n="myRole">MY ROLE</span><strong id="menuRole">—</strong></div>
-          <div class="menu-row"><span data-i18n="signedInAs">SIGNED IN AS</span><strong id="menuEmail">—</strong></div>
-          <div class="menu-row hidden" id="adminRow"><span data-i18n="ownerAdmin">OWNER ADMIN</span><button class="btn btn-primary" type="button" data-nav="admin" data-i18n="openAdmin">OPEN ADMIN</button></div>
-          <div class="menu-row"><span data-i18n="account">ACCOUNT</span><button class="btn btn-danger" type="button" id="logoutBtn" data-i18n="logout">LOG OUT</button></div>
+        </section>
+
+        <section class="settings-group" data-settings-group="support">
+          <h3 class="settings-group-title" data-i18n="settingsSupport">SUPPORT &amp; ABOUT</h3>
+          <div class="settings-card">
+            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></span><span data-i18n="settingsAboutLead">HomeWork237 — find work, find a home in Cameroon.</span></div>
+            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span data-i18n="settingsVersion">VERSION</span><strong data-i18n="footerCopyright">© 2026 HomeWork237.</strong></div>
+          </div>
+        </section>
+
+        <div class="settings-card settings-logout-card">
+          <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></span><span data-i18n="account">ACCOUNT</span><button class="btn btn-danger" type="button" id="logoutBtn" data-i18n="logout">LOG OUT</button></div>
         </div>
       </div>
 
@@ -714,7 +754,7 @@
         <label><span data-i18n="cityL">CITY</span> <input type="text" name="city" id="postCity" value="Douala" required></label>
         <input type="hidden" id="postLat" value="">
         <input type="hidden" id="postLng" value="">
-        <button class="btn btn-outline" type="button" id="useMyLocationBtn" data-i18n="useLocation">📍 USE MY CURRENT LOCATION</button>
+        <button class="btn btn-outline btn-icon" type="button" id="useMyLocationBtn"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-i18n="useLocation">USE MY CURRENT LOCATION</span></button>
         <p class="dim" data-i18n="locationNote">Optional: fills your city and quarter from your location. Only your city and quarter are shown to others — never your exact address or coordinates. You can also type them yourself.</p>
         <label><span data-i18n="requirementsLabel">REQUIREMENTS</span> <textarea name="requirements" id="postRequirements" rows="3" placeholder="For jobs: include ID-card and clean-record checks where needed." data-i18n-ph="requirementsPh"></textarea></label>
         <label><span data-i18n="conditionsLabel">CONDITIONS</span> <textarea name="conditions" id="postConditions" rows="3"></textarea></label>
@@ -748,6 +788,11 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="app.js?v=20261208z"></script>
+  <!-- Floating glass zoom bubble: one bubble that pops out
+       around ANY icon button you tap (bell, eye, search, voice,
+       theme, nav…) and magnifies the icon like a zoom lens, the
+       same magnifying effect as the tab bar bubble. -->
+  <span class="zoom-bubble" id="zoomBubble" aria-hidden="true"></span>
+  <script src="app.js?v=20261208ac"></script>
 </body>
 </html>
