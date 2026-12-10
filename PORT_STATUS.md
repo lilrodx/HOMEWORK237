@@ -1,3 +1,19 @@
+## 2026-12-10 — Muse-style bubble hover preview while dragging — NOT LIVE YET (push below)
+
+The founder: "Yes, it's still it's still not the way I want it the bubble when you're dragging it when you hover with the bubble on top of another place it immediately shows that it is on that place without actually entering it like do the same can you take the same action the way the bubble moves on Muse and put the same thing there if possible"
+
+What was wrong: the old drag only lit the tab under the finger by hit-testing (`elementFromPoint`, which depends on the finger's exact y, the badge and the bubble itself), and the bubble followed the finger's x continuously — so between icons it sat off-centre from every icon, and the tab you were leaving stayed zoomed/bright at the same time as the hovered one, so you could not tell which tab the bubble was on.
+
+What changed (HomeWork237 only):
+- **Hover preview, Muse-style:** while dragging, the tab the bubble hovers shows IMMEDIATELY that it is the target — the bubble MAGNETS onto that tab's icon centre (`snapTabBubbleTo`), the icon zooms to 1.35x and turns full colour, and the tab you are leaving goes dim (`.tabbar.is-dragging .tab-btn.active` dimmed/un-zoomed in CSS), so only ONE tab is ever highlighted: the one you are hovering.
+- **No entering on hover:** the panel does NOT switch while hovering. The switch still happens only when you lift your finger on a hovered tab (`showTab(d.over.dataset.tab)` in `endTabDrag`). Drag away without lifting and the highlight simply follows the bubble to the next tab; lift between tabs and the bubble glides back to the tab you are on.
+- **Hover found by geometry, not hit-testing:** `tabAtPoint(clientX)` compares the finger's x with the tab buttons' centres and only counts a tab when the finger is actually inside that button's bounds — midway between two tabs there is no target at all, and the bubble just follows the finger (`dragTabBubble`) with no tab highlighted.
+- Icon centred in the bubble, no text labels under icons, no dot, 1:1 drag, instant switching on release/tap (140ms pop / 0.16s glide / 0.15s panel), glassy colourless icons and swipe between tabs are all unchanged.
+- Cache-buster `v=20261208ai` → `v=20261208aj`. Tests: +1 new check (hover-preview magnet + geometry + old-tab dims + switch only on release); **332 passed, 0 failed**. Files changed: `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`.
+- NOTE: this push also carries the sibling icon-only tab-bar pass that was still local in the shared tree (no text labels under the icons, aria-labels only, 24px icons) — verified together in the 332-test run, as in previous combined pushes. `server/index.js` is identical to remote head, so it is not in this push.
+
+**Live verification still needed after the Render redeploy:** (a) homepage serves `v=20261208aj`; (b) live `app.js` contains `tabAtPoint` and `snapTabBubbleTo` and no `document.elementFromPoint(x, y)`; (c) live `styles.css` contains `.tabbar.is-dragging .tab-btn.active { color: var(--dim); opacity: 0.75; }`; (d) a real phone drag is the final check — drag the bubble onto another tab and it must snap onto that icon and light it up at once without the panel switching, then lift and it switches. **Hard-refresh instruction for his phone:** close the tab completely and reopen https://homework237.onrender.com — the old build was cached under `v=20261208ai`.
+
 ## 2026-12-10 — Bottom tab bar is icon-only; no text labels under the icons
 
 The founder: "The the action bar should not have text like they should not write home there they should not write this under the icon the icon already says what it is so remove it just leave the thing like that because when you put the names like search and home and messages it overlaps the bubble so just leave the icon inside the bubble remove the name"
