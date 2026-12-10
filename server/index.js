@@ -407,7 +407,7 @@ function detectAskLang(raw) {
   // Punctuation is stripped first, so "how you dey?" still matches " dey "
   // and "est-ce que" still matches as " est ce ".
   const t = ' ' + String(raw || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ') + ' ';
-  const frWords = [' je ', ' cherche ', ' veux ', ' combien ', ' salaire ', ' loyer ', ' maison ', ' chambre ', ' appartement ', ' travail ', ' emploi ', ' logement ', ' est ce ', ' comment ', ' pourquoi ', ' pour ', ' dans ', ' avec ', ' quel ', ' quelle ', ' pouvez ', ' aide ', ' moi ', ' ecris ', ' redige ', ' arnaque ', ' avantages ', ' inconvenients ', ' plombier ', ' chauffeur ', ' cuisinier ', ' macon ', ' tailleur ', ' menage ', ' bonjour '];
+  const frWords = [' je ', ' cherche ', ' veux ', ' combien ', ' salaire ', ' loyer ', ' maison ', ' chambre ', ' appartement ', ' travail ', ' emploi ', ' logement ', ' est ce ', ' comment ', ' pourquoi ', ' pour ', ' dans ', ' avec ', ' quel ', ' quelle ', ' pouvez ', ' aide ', ' moi ', ' ecris ', ' redige ', ' arnaque ', ' avantages ', ' inconvenients ', ' plombier ', ' chauffeur ', ' cuisinier ', ' macon ', ' tailleur ', ' menage ', ' bonjour ', ' salut ', ' coucou ', ' bonsoir ', ' bonne nuit ', ' bon apres midi '];
   // "how much" is plain English too, so it must not force Pidgin: a
   // question like "how much is a house in Yaoundé?" is English.
   const piWords = [' abeg ', ' na ', ' dey ', ' wok ', ' haus ', ' moni ', ' plomba ', ' draiva ', ' kuk ', ' techa ', ' kliner ', ' sekuriti ', ' finda ', ' gimme ', ' wey ', ' fit ', ' small ', ' tori ', ' weti '];
@@ -1022,7 +1022,7 @@ function detectChatIntent(raw) {
   if (has(/ where are you from | where do you live | where do you stay | tu viens d ou | d ou viens tu | you dey stay where | where you dey /)) return { intent: 'whereFrom' };
   if (has(/ tell me a joke | joke | blague | make me laugh | tell me something funny /)) return { intent: 'joke' };
   if (has(/ thank you | thanks | thank u | merci | tenk you | tank you | thx | thanks a lot | thank you so much | merci beaucoup | tenks /)) return { intent: 'thanks' };
-  if (has(/ you are (nice|smart|great|good|helpful|amazing|the best|cool|awesome) | you re (nice|smart|great|awesome|the best|amazing) | i love you | good job | well done | you did (great|well) | tu es (genial|super|sympa|incroyable) | i like you /)) return { intent: 'compliment' };
+  if (has(/ you are (very |really |so |truly )?(nice|smart|great|good|helpful|amazing|the best|cool|awesome) | you re (very |really |so )?(nice|smart|great|good|helpful|awesome|the best|amazing) | i love you | good job | well done | you did (great|well) | tu es (genial|super|sympa|incroyable) | i like you /)) return { intent: 'compliment' };
   if (has(/ i am (sad|tired|bored|stressed|angry|hungry|sick|unhappy|down|depressed|worried|not (fine|good|ok|okay)) | i m (sad|tired|bored|stressed|angry|hungry|sick|down|not (fine|good|ok)) | i feel (sad|tired|bored|stressed|angry|sick|down|bad|unhappy) | je suis (triste|fatigue|ennuye|malade) | i dey (tire|sad|hungry) | i am not (fine|good|ok|okay|happy) /)) return { intent: 'feeling' };
   if (has(/ nice to meet you | pleased to meet you | enchante | ravi de vous rencontrer | nice to meet u /)) return { intent: 'niceToMeet' };
   if (tokens.some((t) => t === 'lol' || t === 'lmao' || /^ha(ha)+$/.test(t) || /^he(he)+$/.test(t))) return { intent: 'laugh' };
@@ -1153,9 +1153,16 @@ app.post('/api/ask', auth, async (req, res) => {
   // greeting back. (hasJobWord/hasHouseWord above include the history
   // topic via effTerms, so they must NOT be used here — only this
   // question's own words, via `terms`, count.)
-  const qHasHouseWord = /house|room|apartment|studio|flat|maison|chambre|appartement|haus|rum|logement/i.test(q) || !!KB.findHouse(q) || terms.some((t) => ASK_KIND_HOUSE.has(t));
-  const qHasJobWord = /job|work|wok|emploi|travail|pay|salary|salaire/i.test(q) || !!KB.findJob(q) || terms.some((t) => ASK_KIND_JOB.has(t));
-  const chatContent = !!amount || !!questionCity(terms) || isScam || isFair || isWrite || isGuide || !!(KB.findJob(q) || KB.findHouse(q) || KB.findLocation(q)) || qHasJobWord || qHasHouseWord;
+  const qHasHouseWord = /house|room|apartment|studio|flat|maison|chambre|appartement|haus|rum|logement/i.test(q) || terms.some((t) => ASK_KIND_HOUSE.has(t) || !!KB.findHouse(t));
+  const qHasJobWord = /job|work|wok|emploi|travail|pay|salary|salaire/i.test(q) || terms.some((t) => ASK_KIND_JOB.has(t) || (t !== 'help' && t !== 'aide' && !!KB.findJob(t)));
+  // A bare "help" is a request for help using the app — not a question
+  // about "house help" work. The knowledge base matches "help" as a
+  // substring of "househelp", so that match must not count as content
+  // when the user is just asking for help (a real house-help question
+  // with more words still falls through: it names a town, a job word,
+  // or "house help" itself).
+  const kbContent = chat && chat.intent === 'help' ? false : !!(KB.findJob(q) || KB.findHouse(q) || KB.findLocation(q));
+  const chatContent = !!amount || !!questionCity(terms) || isScam || isFair || isWrite || isGuide || kbContent || qHasJobWord || qHasHouseWord;
   if (chat && !chatContent) {
     const chatLang = CHAT[lang] || CHAT.en;
     const pick = (key) => chatVariant(chatLang[key] || CHAT.en[key], history, key);
@@ -1474,9 +1481,14 @@ app.post('/api/ask', auth, async (req, res) => {
     // A bare "house" / "job" with no town, type or budget is not a search
     // yet — it is the start of a conversation. Ask what matters (town,
     // budget, type) instead of dumping the whole list like a search bar.
-    const onlyKind = effTerms.length > 0 && effTerms.every((t) => ASK_KIND_JOB.has(t) || ASK_KIND_HOUSE.has(t)) && !city && !amount;
+    // Greeting filler ("hello", "good morning") is not a search term:
+    // "hello, I need a house" is a bare-kind question, not a search for
+    // the word "hello" — ask town/budget/type like a bare "house" does.
+    const GREET_FILLER = new Set(['hello', 'hi', 'hey', 'yo', 'bonjour', 'salut', 'bonsoir', 'coucou', 'hiya', 'heya', 'good', 'morning', 'afternoon', 'evening', 'night', 'day', 'how', 'far', 'sup', 'wassup', 'watsup', 'wuna', 'salam', 'please', 'pls']);
+    const onlyKindTerms = effTerms.filter((t) => !GREET_FILLER.has(t));
+    const onlyKind = onlyKindTerms.length > 0 && onlyKindTerms.every((t) => ASK_KIND_JOB.has(t) || ASK_KIND_HOUSE.has(t)) && !city && !amount;
     if (onlyKind) {
-      const kindOnly = effTerms.some((t) => ASK_KIND_HOUSE.has(t)) && !effTerms.some((t) => ASK_KIND_JOB.has(t)) ? 'house' : effTerms.some((t) => ASK_KIND_JOB.has(t)) && !effTerms.some((t) => ASK_KIND_HOUSE.has(t)) ? 'job' : 'both';
+      const kindOnly = onlyKindTerms.some((t) => ASK_KIND_HOUSE.has(t)) && !onlyKindTerms.some((t) => ASK_KIND_JOB.has(t)) ? 'house' : onlyKindTerms.some((t) => ASK_KIND_JOB.has(t)) && !onlyKindTerms.some((t) => ASK_KIND_HOUSE.has(t)) ? 'job' : 'both';
       const sampleHouses = allHouses.slice().sort((a, b) => Number(a.price_amount) - Number(b.price_amount)).slice(0, 3);
       const sampleJobs = allJobs.slice().sort((a, b) => Number(a.pay_amount) - Number(b.pay_amount)).slice(0, 3);
       const askQ = kindOnly === 'house'
