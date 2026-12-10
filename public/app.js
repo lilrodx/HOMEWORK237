@@ -1727,13 +1727,24 @@ function showView(name) {
   saveUiState();
 }
 
-/** Switch the dashboard tab: home | search | profile | messages | menu. */
+/** Switch the dashboard tab: home | search | profile | messages | menu.
+    The new panel glides in from the side you came from (right when
+    moving forward through the tabs, left when going back) — a fluent
+    slide, not a hard jump. */
+const TAB_ORDER = ['home', 'search', 'profile', 'messages', 'menu'];
 function showTab(tab) {
+  const prev = state.currentTab;
   state.currentTab = tab;
   ['home', 'search', 'profile', 'messages', 'menu'].forEach(t => {
     const panel = $('#tab-' + t);
     if (panel) panel.classList.toggle('hidden', t !== tab);
   });
+  const panel = $('#tab-' + tab);
+  if (panel && prev && prev !== tab) {
+    panel.classList.remove('tab-slide-left', 'tab-slide-right');
+    void panel.offsetWidth; // restart the animation
+    panel.classList.add(TAB_ORDER.indexOf(tab) > TAB_ORDER.indexOf(prev) ? 'tab-slide-right' : 'tab-slide-left');
+  }
   $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   updateDashTitle();
   saveUiState();
@@ -4461,6 +4472,73 @@ function init() {
 
   // Dashboard bottom tabs.
   $$('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // Drag across the tab bar, Muse-style: press and slide your finger
+  // along the bar and the tab under it lights up; lift to switch to
+  // it. A plain tap still just switches, as before.
+  const tabbar = document.querySelector('.tabbar');
+  if (tabbar) {
+    let tabDrag = null;
+    let suppressTabClick = false;
+    tabbar.addEventListener('pointerdown', (ev) => {
+      tabDrag = { x: ev.clientX, moved: false, over: null };
+    });
+    tabbar.addEventListener('pointermove', (ev) => {
+      if (!tabDrag) return;
+      if (Math.abs(ev.clientX - tabDrag.x) > 8) tabDrag.moved = true;
+      if (!tabDrag.moved) return;
+      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      const btn = el && el.closest ? el.closest('.tab-btn') : null;
+      tabDrag.over = btn;
+      $$('.tab-btn').forEach(b => b.classList.toggle('drag-over', b === btn));
+    });
+    const endTabDrag = () => {
+      if (!tabDrag) return;
+      const d = tabDrag;
+      tabDrag = null;
+      $$('.tab-btn').forEach(b => b.classList.remove('drag-over'));
+      if (d.moved && d.over) {
+        suppressTabClick = true;
+        setTimeout(() => { suppressTabClick = false; }, 80);
+        showTab(d.over.dataset.tab);
+      }
+    };
+    tabbar.addEventListener('pointerup', endTabDrag);
+    tabbar.addEventListener('pointercancel', () => {
+      tabDrag = null;
+      $$('.tab-btn').forEach(b => b.classList.remove('drag-over'));
+    });
+    // The tap that ends a drag would otherwise also fire a click on
+    // the tab you started on — swallow it so a drag switches once.
+    tabbar.addEventListener('click', (ev) => {
+      if (suppressTabClick) { ev.stopPropagation(); ev.preventDefault(); }
+    }, true);
+  }
+
+  // Swipe left / right across the dashboard to glide between tabs in
+  // order (home → search → profile → messages → menu). Swipes that
+  // start in a text field, a select or the sideways Featured row are
+  // left alone, so typing and scrolling those never switch tabs.
+  const appView = $('#view-app');
+  if (appView) {
+    let swipeStart = null;
+    appView.addEventListener('touchstart', (ev) => {
+      if (ev.target.closest && ev.target.closest('input, textarea, select, .featured-row')) return;
+      const t = ev.changedTouches[0];
+      swipeStart = { x: t.clientX, y: t.clientY };
+    }, { passive: true });
+    appView.addEventListener('touchend', (ev) => {
+      if (!swipeStart) return;
+      const t = ev.changedTouches[0];
+      const dx = t.clientX - swipeStart.x;
+      const dy = t.clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      const i = TAB_ORDER.indexOf(state.currentTab);
+      const next = dx < 0 ? i + 1 : i - 1;
+      if (next >= 0 && next < TAB_ORDER.length) showTab(TAB_ORDER[next]);
+    }, { passive: true });
+  }
 
   // Feed: live search (the feed filters instantly as you type, like the
   // prototype), Jobs/Houses pills, load more.
