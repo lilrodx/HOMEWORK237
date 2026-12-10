@@ -1,3 +1,11 @@
+## 2026-12-10 — The glass bubble now magnifies like a zoom lens — LIVE
+
+Follow-up from the founder on the bubble: "the bubbles should like create a magnifying effect when you put it on a profile… when you tap on it it comes out like zooms… a magnifying glass effect like a zooming glass". So the same bubble now magnifies, the way the Muse app's tab bubble does:
+- **Tap a tab → the bubble pops out:** `positionTabBubble()` now adds `.is-zoom` when the bubble lands, zooming the frosted pill to 1.22× around the tab's icon, then it settles back to resting size after 380ms. The icon inside zooms with it — `.tab-btn.active svg` scales to 1.35× with a 0.25s transform transition — so the bubble reads as a zoom lens over the icon, not just a highlight.
+- **Drag it → it stays magnified:** while you drag the bubble along the bar it sits at 1.14× (`.is-dragging`), keeping the magnified-lens look as it glides between tabs, and the icon under your finger zooms too (`.tab-btn.drag-over svg` at 1.35×). Lift on a tab and it pops to 1.22× again as it lands, then settles.
+- Frosted glass look unchanged, icons still colourless shapes turning black in light mode / white in dark mode when active. Under `prefers-reduced-motion` the zoom is off entirely (bubble and icons stay at 1×, no transitions).
+- Cache-buster `v=20261208y` → `v=20261208z`. Tests: the bubble check now also asserts the zoom pop on tap (1.22×, 380ms settle), the 1.14× drag zoom, the 1.35× icon zoom on active/drag-over, and the transform transitions; 308 passed, 0 failed. Files changed: `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`. Note: this push also carries the stars-only revision already in the local tree (version y — gold stars with no numbers anywhere), which the sibling star-ratings pass finished and tested here; the server and schema files are already live and identical locally and on remote.
+
 ## 2026-12-10 — Star ratings: tap 1–5 stars, profile shows the average out of 5 — LIVE
 
 The founder, on a voice call: ratings should be in stars — when somebody visits your profile and rates you, they tap stars out of 5, and the profile shows the average of all the stars you ever got (e.g. ten people rate you 4, 5, 2, 1… it shows the average).

@@ -1773,9 +1773,14 @@ function showTab(tab) {
    glides it to a tab (called from showTab, so a tap glides the bubble
    to the tapped tab); dragTabBubble slides it under your finger while
    you drag it along the bar, and on release showTab glides it the
-   rest of the way to the tab you landed on. Skips quietly when the
-   dashboard is hidden (buttons measure 0 wide on the landing page)
-   — the bubble is re-placed when the dashboard opens. */
+   rest of the way to the tab you landed on. Magnifying-glass effect:
+   when the bubble lands on a tab it pops out — zoomed up around the
+   icon — then settles back to resting size after 380ms; while you
+   drag it stays zoomed (see .is-dragging in CSS), so it keeps the
+   magnified-lens look as it glides between tabs. Skips quietly when
+   the dashboard is hidden (buttons measure 0 wide on the landing
+   page) — the bubble is re-placed when the dashboard opens. */
+let tabBubbleZoomTimer = null;
 function positionTabBubble(tab) {
   const bubble = document.getElementById('tabBubble');
   const btn = document.querySelector('.tab-btn[data-tab="' + tab + '"]');
@@ -1783,6 +1788,10 @@ function positionTabBubble(tab) {
   bubble.classList.remove('is-dragging');
   bubble.style.width = Math.max(40, btn.offsetWidth - 6) + 'px';
   bubble.style.left = (btn.offsetLeft + btn.offsetWidth / 2) + 'px';
+  // Zoom pop on landing, then settle back to resting size.
+  bubble.classList.add('is-zoom');
+  if (tabBubbleZoomTimer) clearTimeout(tabBubbleZoomTimer);
+  tabBubbleZoomTimer = setTimeout(() => bubble.classList.remove('is-zoom'), 380);
 }
 function dragTabBubble(clientX) {
   const bubble = document.getElementById('tabBubble');
@@ -1792,6 +1801,7 @@ function dragTabBubble(clientX) {
   const half = bubble.offsetWidth / 2;
   const x = Math.max(half + 2, Math.min(r.width - half - 2, clientX - r.left));
   bubble.classList.add('is-dragging');
+  bubble.classList.remove('is-zoom');
   bubble.style.left = x + 'px';
 }
 

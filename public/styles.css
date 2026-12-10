@@ -954,6 +954,7 @@ html[data-theme="dark"] .profile-banner-default {
 .tab-btn svg {
   width: 22px; height: 22px; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform 0.25s ease;
 }
 .tab-btn:hover { color: var(--text); opacity: 1; }
 .tab-btn.active { color: var(--text); opacity: 1; }
@@ -964,6 +965,12 @@ html[data-theme="dark"] .profile-banner-default {
 .tab-btn.active::after { background: var(--text); }
 /* Dragging across the tab bar: the tab under your finger lights up. */
 .tab-btn.drag-over { background: var(--glass-bg-strong); border-radius: 12px; color: var(--text); opacity: 1; }
+/* Magnifying-glass effect: the icon inside the bubble zooms up — the
+   active tab's icon, and the icon under your finger while you drag —
+   so the bubble reads as a zoom lens over the tab, like the Muse app.
+   The icon stays a colourless shape, black in light mode / white in
+   dark mode when active (var(--text) via .tab-btn.active). */
+.tab-btn.active svg, .tab-btn.drag-over svg { transform: scale(1.35); }
 /* Floating glass bubble: a frosted pill that hovers around the active
    tab's icon — the Muse app / iPhone floating tab indicator. It sits
    behind the tab buttons (z-index 0, pointer-events none, so taps
@@ -973,23 +980,33 @@ html[data-theme="dark"] .profile-banner-default {
    (strong glass tint + blur), so it reads as a brighter pill of glass
    on the glass bar, in light and dark mode. The icon inside stays a
    colourless shape — black in light mode / white in dark mode when
-   active, which is just var(--text) via .tab-btn.active. */
+   active, which is just var(--text) via .tab-btn.active.
+   Magnifying-glass effect: when you tap a tab the bubble pops out —
+   it zooms up to 1.22× around the icon (and the icon itself zooms to
+   1.35×, see .tab-btn.active svg above), then settles back to its
+   resting size after a moment. While you drag it, it stays zoomed to
+   1.14× so it keeps that magnified-lens look as it glides between
+   tabs, and pops again when it lands. */
 .tab-bubble {
   position: absolute; z-index: 0; pointer-events: none;
   top: 50%; left: 0;
   width: 56px; height: 46px;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(1);
   background: var(--glass-bg-strong);
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
   backdrop-filter: blur(16px) saturate(1.4);
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   box-shadow: var(--glass-shadow);
-  transition: left 0.28s ease, width 0.28s ease;
+  transition: left 0.28s ease, width 0.28s ease, transform 0.28s ease;
 }
-.tab-bubble.is-dragging { transition: none; }
+.tab-bubble.is-dragging { transition: none; transform: translate(-50%, -50%) scale(1.14); }
+.tab-bubble.is-zoom { transform: translate(-50%, -50%) scale(1.22); }
 @media (prefers-reduced-motion: reduce) {
   .tab-bubble { transition: none; }
+  .tab-bubble.is-zoom, .tab-bubble.is-dragging { transform: translate(-50%, -50%) scale(1); }
+  .tab-btn svg { transition: none; }
+  .tab-btn.active svg, .tab-btn.drag-over svg { transform: none; }
 }
 /* Badges on the glass bars stay monochrome too (text colour on the
    page background), so no red/green pops against the glass. */
