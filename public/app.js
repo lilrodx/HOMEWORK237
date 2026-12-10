@@ -215,6 +215,7 @@ const state = {
   nearLoc: null,       // { lat, lng } from browser geolocation (never sent to other users)
   nearCityFallback: null, // city on the profile, used when location is declined
   askHistory: [],      // Ask HomeWork AI conversation: { role: 'user'|'helper', text }
+  aiLastResults: null, // last Ask HomeWork AI listing cards { jobs, houses, showEmpty } — kept in state so the thread poll re-renders them instead of wiping them
   feedQuery: '',
   roleChoice: null,    // 'work' | 'home', picked on the role screen
   currentListing: null,// { type: 'job'|'house', data } open in the detail view
@@ -226,6 +227,7 @@ const state = {
   unreadNotif: 0,
   notifSettings: null, // per-type settings from /api/notification-settings
   notifSeenIds: new Set(), // notification ids already shown — so a poll never re-alerts for an old one
+  notifReturnTab: 'home', // tab to go back to when the notifications screen closes
   notifPollStarted: false,
   savedSearches: [],  // saved searches / alerts
   mapMode: false,     // map view = listings grouped by place
@@ -372,6 +374,13 @@ function updateMapBtn() {
 }
 /** Dashboard title + subtitle for the open tab, in the current language. */
 function updateDashTitle() {
+  // Notifications screen open: its own top bar says NOTIFICATIONS.
+  const nv = $('#notifView');
+  if (nv && !nv.classList.contains('hidden')) {
+    $('#dashTitle').textContent = t('notifications');
+    $('#dashSub').textContent = '';
+    return;
+  }
   const active = ['home', 'search', 'profile', 'messages', 'menu'].find(x => !$('#tab-' + x).classList.contains('hidden')) || 'home';
   const titles = {
     home: state.user && state.user.role === 'employer' ? t('dashHomeEmployer')
@@ -414,8 +423,14 @@ function applyI18n() {
   }
   if (state.user) {
     if (!$('#view-app').classList.contains('hidden')) {
-      const active = ['home', 'search', 'profile', 'messages', 'menu'].find(x => !$('#tab-' + x).classList.contains('hidden')) || 'home';
-      showTab(active); // re-renders the open tab (feed, profile, messages, menu)
+      // Notifications screen open: a language change must not close it
+      // (showTab would hide it) — just retitle it.
+      const nv = $('#notifView');
+      if (nv && !nv.classList.contains('hidden')) { updateDashTitle(); }
+      else {
+        const active = ['home', 'search', 'profile', 'messages', 'menu'].find(x => !$('#tab-' + x).classList.contains('hidden')) || 'home';
+        showTab(active); // re-renders the open tab (feed, profile, messages, menu)
+      }
     }
     if (!$('#view-detail').classList.contains('hidden') && state.currentListing) openDetail(state.currentListing.type, state.currentListing.data);
   }
@@ -588,9 +603,9 @@ Object.assign(I18N.en, {
   // Dashboard
   dashHomeSeeker: 'FIND WORK OR FIND A HOME', dashHomeEmployer: 'YOUR JOBS & APPLICATIONS',
   dashHomeLandlord: 'YOUR HOUSES & AVAILABILITY',
-  dashProfile: 'MY PROFILE', dashMessages: 'MESSAGES', dashMenu: 'MENU / SETTINGS',
+  dashProfile: 'MY PROFILE', dashMessages: 'MESSAGES', dashMenu: 'SETTINGS',
   dashSearch: 'SEARCH JOBS & HOUSES',
-  tabHome: 'HOME', tabSearch: 'SEARCH', tabProfile: 'PROFILE', tabMessages: 'MESSAGES', tabMenu: 'MENU',
+  tabHome: 'HOME', tabSearch: 'SEARCH', tabProfile: 'PROFILE', tabMessages: 'MESSAGES', tabMenu: 'SETTINGS',
   searchRecent: 'RECENT SEARCHES', searchPopularJobs: 'POPULAR JOBS', searchPopularHouses: 'POPULAR HOUSES',
   searchClear: 'CLEAR', searchNoResults: 'No jobs or houses match that search yet.', searchHint: 'Type to search jobs and houses — try “plumber” or “room in Douala”.',
   searchAll: 'ALL', searchJobs: 'JOBS', searchHouses: 'HOUSES',
@@ -713,6 +728,7 @@ Object.assign(I18N.en, {
   scamBanner: 'Stay safe: never pay before you have seen the job or house in person, and never pay an agent fee upfront.',
   // Profile tab
   editProfile: 'EDIT MY PROFILE', changePhoto: 'CHANGE PROFILE PHOTO',
+  photoSheetTitle: 'CHANGE YOUR PHOTO',
   removePhoto: 'REMOVE CURRENT PHOTO', changeBanner: 'CHANGE BANNER',
   removeBanner: 'REMOVE CURRENT BANNER', town: 'TOWN', skills: 'SKILLS',
   skillsPh: 'e.g. Plumbing, Driving, Cooking — separate with commas',
@@ -767,7 +783,7 @@ Object.assign(I18N.en, {
   qrOther1: 'Thanks for your message.', qrOther2: 'Can you come tomorrow morning?',
   qrOther3: 'Please share your ID card and experience.',
   // Menu / settings
-  notifications: 'NOTIFICATIONS', markAllRead: 'MARK ALL READ',
+  notifications: 'NOTIFICATIONS', markAllRead: 'MARK ALL READ', notifBack: 'BACK',
   activityTitle: 'ACTIVITY', menuProfileView: 'VIEW PROFILE',
   landingPage: 'LANDING PAGE', viewLandingPage: 'VIEW LANDING PAGE',
   backToDashboard: 'Back to your dashboard',
@@ -997,9 +1013,9 @@ Object.assign(I18N.fr, {
   roleSeekerPill: 'CHERCHEUR D’EMPLOI', roleEmployerPill: 'EMPLOYEUR', roleLandlordPill: 'PROPRIÉTAIRE',
   dashHomeSeeker: 'TROUVER DU TRAVAIL OU UN LOGEMENT', dashHomeEmployer: 'VOS EMPLOIS ET CANDIDATURES',
   dashHomeLandlord: 'VOS LOGEMENTS ET DISPONIBILITÉS',
-  dashProfile: 'MON PROFIL', dashMessages: 'MESSAGES', dashMenu: 'MENU / RÉGLAGES',
+  dashProfile: 'MON PROFIL', dashMessages: 'MESSAGES', dashMenu: 'RÉGLAGES',
   dashSearch: 'CHERCHER UN EMPLOI OU UN LOGEMENT',
-  tabHome: 'ACCUEIL', tabSearch: 'RECHERCHE', tabProfile: 'PROFIL', tabMessages: 'MESSAGES', tabMenu: 'MENU',
+  tabHome: 'ACCUEIL', tabSearch: 'RECHERCHE', tabProfile: 'PROFIL', tabMessages: 'MESSAGES', tabMenu: 'RÉGLAGES',
   searchRecent: 'RECHERCHES RÉCENTES', searchPopularJobs: 'EMPLOIS POPULAIRES', searchPopularHouses: 'LOGEMENTS POPULAIRES',
   searchClear: 'EFFACER', searchNoResults: 'Aucun emploi ni logement ne correspond à cette recherche.', searchHint: 'Tapez pour chercher — essayez « plombier » ou « chambre à Douala ».',
   searchAll: 'TOUT', searchJobs: 'EMPLOIS', searchHouses: 'LOGEMENTS',
@@ -1117,6 +1133,7 @@ Object.assign(I18N.fr, {
   loginToApply: 'CONNECTEZ-VOUS POUR POSTULER / ENVOYER UN MESSAGE',
   scamBanner: 'Restez prudent : ne payez jamais avant d’avoir vu l’emploi ou le logement en personne, et ne payez jamais de frais d’agent à l’avance.',
   editProfile: 'MODIFIER MON PROFIL', changePhoto: 'CHANGER LA PHOTO DE PROFIL',
+  photoSheetTitle: 'CHANGER VOTRE PHOTO',
   removePhoto: 'SUPPRIMER LA PHOTO ACTUELLE', changeBanner: 'CHANGER LA BANNIÈRE',
   removeBanner: 'SUPPRIMER LA BANNIÈRE ACTUELLE', town: 'VILLE', skills: 'COMPÉTENCES',
   skillsPh: 'ex. Plomberie, Conduite, Cuisine — séparez par des virgules',
@@ -1168,7 +1185,7 @@ Object.assign(I18N.fr, {
   qrSeeker3: 'Quel est le salaire / le loyer, s’il vous plaît ?',
   qrOther1: 'Merci pour votre message.', qrOther2: 'Pouvez-vous venir demain matin ?',
   qrOther3: 'Veuillez partager votre carte d’identité et votre expérience.',
-  notifications: 'NOTIFICATIONS', markAllRead: 'TOUT MARQUER COMME LU',
+  notifications: 'NOTIFICATIONS', markAllRead: 'TOUT MARQUER COMME LU', notifBack: 'RETOUR',
   activityTitle: 'ACTIVITÉ', menuProfileView: 'VOIR LE PROFIL',
   landingPage: 'PAGE D’ACCUEIL', viewLandingPage: 'VOIR LA PAGE D’ACCUEIL',
   backToDashboard: 'Retour à votre tableau de bord',
@@ -1422,9 +1439,9 @@ Object.assign(I18N.pidgin, {
   roleSeekerPill: 'WOK SEEKER', roleEmployerPill: 'EMPLOYER', roleLandlordPill: 'LANDLORD',
   dashHomeSeeker: 'FIND WOK OR FIND HAUS', dashHomeEmployer: 'YOUR WOK DEM & APPLICATION DEM',
   dashHomeLandlord: 'YOUR HAUS DEM & WEN DEM FREE',
-  dashProfile: 'MA PROFILE', dashMessages: 'MESSAGE DEM', dashMenu: 'MENU / SETTING DEM',
+  dashProfile: 'MA PROFILE', dashMessages: 'MESSAGE DEM', dashMenu: 'SETTING DEM',
   dashSearch: 'FIND WOK & HAUS',
-  tabHome: 'HAUS', tabSearch: 'SEARCH', tabProfile: 'PROFILE', tabMessages: 'MESSAGE DEM', tabMenu: 'MENU',
+  tabHome: 'HAUS', tabSearch: 'SEARCH', tabProfile: 'PROFILE', tabMessages: 'MESSAGE DEM', tabMenu: 'SETTINGS',
   searchRecent: 'RECENT SEARCH DEM', searchPopularJobs: 'POPULAR WOK DEM', searchPopularHouses: 'POPULAR HAUS DEM',
   searchClear: 'CLEAR AM', searchNoResults: 'No wok or haus match dat search yet.', searchHint: 'Type to find wok or haus — try “plomba” or “room for Douala”.',
   searchAll: 'ALL', searchJobs: 'WOK DEM', searchHouses: 'HAUS DEM',
@@ -1542,6 +1559,7 @@ Object.assign(I18N.pidgin, {
   loginToApply: 'ENTER TO APPLY / MESSAGE',
   scamBanner: 'Stay sharp: no pay before you see di wok or haus for person, and no pay agent fee before.',
   editProfile: 'EDIT MA PROFILE', changePhoto: 'CHANGE PROFILE PHOTO',
+  photoSheetTitle: 'CHANGE YOUR PHOTO',
   removePhoto: 'COMOT DIS PHOTO', changeBanner: 'CHANGE BANNER',
   removeBanner: 'COMOT DIS BANNER', town: 'TOWN', skills: 'SKILL DEM',
   skillsPh: 'e.g. Plumbing, Driving, Cooking — separate with comma',
@@ -1593,7 +1611,7 @@ Object.assign(I18N.pidgin, {
   qrSeeker3: 'How much be di pay / rent, abeg?',
   qrOther1: 'Tank you for your message.', qrOther2: 'You fit come tomorrow morning?',
   qrOther3: 'Abeg share your ID card and experience.',
-  notifications: 'NOTIFICATION DEM', markAllRead: 'MARK ALL READ',
+  notifications: 'NOTIFICATION DEM', markAllRead: 'MARK ALL READ', notifBack: 'BACK',
   activityTitle: 'ACTIVITY', menuProfileView: 'SEE PROFILE',
   landingPage: 'LANDING PAGE', viewLandingPage: 'SEE LANDING PAGE',
   backToDashboard: 'Go back to your dashboard',
@@ -1773,6 +1791,9 @@ const TAB_ORDER = ['home', 'search', 'profile', 'messages', 'menu'];
 function showTab(tab) {
   const prev = state.currentTab;
   state.currentTab = tab;
+  // The notifications screen is not a tab — any tab tap closes it.
+  const nv = $('#notifView');
+  if (nv) nv.classList.add('hidden');
   ['home', 'search', 'profile', 'messages', 'menu'].forEach(t => {
     const panel = $('#tab-' + t);
     if (panel) panel.classList.toggle('hidden', t !== tab);
@@ -1798,7 +1819,33 @@ function showTab(tab) {
   // thread composer could never send again ("Pick a conversation
   // first"), which is exactly how a chat got stuck after one message.
   if (tab === 'messages' && !state.threadPartner) { loadConversations(); loadApplications(); }
-  if (tab === 'menu') { loadNotifications(); loadNotifSettings(); fillMenuProfile(); loadTwoFaStatus(); }
+  if (tab === 'menu') { loadNotifSettings(); fillMenuProfile(); loadTwoFaStatus(); }
+}
+
+/* ---------- notifications screen (its own screen, not a tab) ----------
+   The bell in the top bar opens this, Instagram-style: it is not on
+   the bottom action bar, it has its own top action bar up there
+   (Back, NOTIFICATIONS, Mark all read), and it shows your
+   notifications and activity plus the notification settings. Back
+   returns to whatever tab you were on. Tapping any bottom tab closes
+   it (showTab hides it), and so does Escape. */
+function openNotifications() {
+  if (!state.user) return;
+  state.notifReturnTab = state.currentTab || 'home';
+  ['home', 'search', 'profile', 'messages', 'menu'].forEach(t => {
+    const panel = $('#tab-' + t);
+    if (panel) panel.classList.add('hidden');
+  });
+  const view = $('#notifView');
+  if (view) view.classList.remove('hidden');
+  updateDashTitle();
+  loadNotifications();
+  loadNotifSettings();
+}
+function closeNotifications() {
+  const view = $('#notifView');
+  if (view) view.classList.add('hidden');
+  showTab(state.notifReturnTab || 'home');
 }
 
 /* ---------- landing: health + live stats ---------- */
@@ -2572,6 +2619,22 @@ function renderAiThread() {
   }
   if (wasNearBottom) box.scrollTop = box.scrollHeight;
   state.aiRenderedCount = state.askHistory.length;
+  // Re-attach the last answer's listing cards from state: the thread
+  // poll calls renderAiThread whenever the history grows, and a plain
+  // innerHTML='' used to wipe cards an answer had just put in the thread
+  // — they vanished within 5 seconds of appearing. Cards live in state
+  // (state.aiLastResults), not only in the DOM, so they survive re-renders.
+  const res = state.aiLastResults;
+  if (res && (res.jobs.length || res.houses.length)) {
+    res.jobs.forEach((item) => box.appendChild(listingCard(item, 'job')));
+    res.houses.forEach((item) => box.appendChild(listingCard(item, 'house')));
+    box.scrollTop = box.scrollHeight;
+  } else if (res && res.showEmpty) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.innerHTML = '<p><strong>' + esc(t('askNoMatch')) + '</strong></p><p>' + esc(t('askNoMatchSub')) + '</p>';
+    box.appendChild(empty);
+  }
 }
 async function askHomeWork(prefilled) {
   // The only composer is the Messages AI thread's (#threadInput) —
@@ -2594,11 +2657,15 @@ async function askHomeWork(prefilled) {
     state.askHistory.push({ role: 'helper', text: data.answer || '' });
     const jobs = data.jobs || [];
     const houses = data.houses || [];
+    // Keep the cards in state as well as the DOM: the thread poll
+    // re-renders the thread from state.askHistory, and without this the
+    // cards an answer just put in the thread were wiped within 5 seconds.
+    state.aiLastResults = { jobs, houses, showEmpty: !jobs.length && !houses.length && data.intent === 'search' };
     const resultsBox = $('#threadMessages');
     if (resultsBox) {
       jobs.forEach((item) => resultsBox.appendChild(listingCard(item, 'job')));
       houses.forEach((item) => resultsBox.appendChild(listingCard(item, 'house')));
-      if (!jobs.length && !houses.length && data.intent === 'search') {
+      if (state.aiLastResults.showEmpty) {
         const empty = document.createElement('div');
         empty.className = 'empty-state';
         empty.innerHTML = '<p><strong>' + esc(t('askNoMatch')) + '</strong></p><p>' + esc(t('askNoMatchSub')) + '</p>';
@@ -3532,10 +3599,22 @@ function profileHeaderHtml(p, opts) {
       (p.banner_url ? '<img src="' + esc(p.banner_url) + '" alt="">'
         : p.avatar_url ? '<img class="profile-banner-blur" src="' + esc(p.avatar_url) + '" alt="" aria-hidden="true">'
         : '<div class="profile-banner-default" aria-hidden="true"></div>') +
+      // EDIT is right on the header, top-right of the banner, so it is
+      // visible the moment the profile opens — no scrolling down to
+      // find the EDIT PROFILE button below. Public profiles (o.editable
+      // false) never get it.
+      (o.editable ? '<button type="button" class="profile-header-edit-btn" data-action="edit-profile" aria-label="' + esc(t('editProfileBtn')) + '">' + iconSvg('pencil') + ' <span>' + esc(t('editProfileBtn')) + '</span></button>' : '') +
       (o.editable ? '<button type="button" class="banner-edit-btn" data-action="edit-banner" aria-label="' + esc(t('changeBanner')) + '" title="' + esc(t('changeBanner')) + '">' + iconSvg('pencil') + '</button>' : '') +
     '</div>' +
     '<div class="profile-identity">' +
-      avatarHtml(p.name, p.avatar_url, 'avatar-xl') +
+      // Your own avatar is a button: tap it and a small sheet pops up
+      // at once — change photo / change banner / remove photo / edit
+      // profile — instead of hunting for the edit form below. The
+      // little camera badge on the photo is the visible sign it can
+      // be tapped. Visitors never get the button, just the photo.
+      (o.editable
+        ? '<button type="button" class="avatar-edit-btn" data-action="edit-avatar" aria-label="' + esc(t('changePhoto')) + '" title="' + esc(t('changePhoto')) + '">' + avatarHtml(p.name, p.avatar_url, 'avatar-xl') + '<span class="avatar-edit-badge" aria-hidden="true">' + iconSvg('camera') + '</span></button>'
+        : avatarHtml(p.name, p.avatar_url, 'avatar-xl')) +
       '<div class="profile-name-block">' +
         '<h3>' + esc((p.name || '').toUpperCase()) +
           (p.has_id_card ? ' <span class="verified-tick" title="' + esc(t('verifiedId')) + '">✓</span>' : '') +
@@ -4122,10 +4201,12 @@ async function openThread(partnerId, partnerName, partnerAvatar, partnerVerified
   $('#threadPartnerName').textContent = state.threadPartner.name.toUpperCase();
   const subEl = $('#threadPartnerSub');
   if (subEl) subEl.textContent = isAi ? t('aiChatSub') : (state.threadPartner.verified ? t('verifiedId') : t('idNotVerified'));
-  // The AI thread has no voice notes (it is not a person) and its
-  // composer asks the AI — short prompt, no explanation.
+  // The AI thread's composer asks the AI — short prompt, no explanation.
+  // Its mic is speech-to-text (the voice handler branches on the AI
+  // thread): the AI is not a person, so there is no voice note to send
+  // it — you speak, and the words go in as a question.
   const voiceBtn = $('#voiceBtn');
-  if (voiceBtn) voiceBtn.style.display = isAi ? 'none' : '';
+  if (voiceBtn) voiceBtn.style.display = '';
   const threadInput = $('#threadInput');
   if (threadInput) threadInput.placeholder = isAi ? t('askPh') : t('writeMsgPh');
   const qr = $('#quickReplies');
@@ -4980,19 +5061,43 @@ function init() {
     }
   });
 
-  // Profile photo preview as soon as a picture is picked.
+  // Instant photo save: when a photo is picked from the avatar sheet
+  // on your own profile (not from inside the edit form), it is saved
+  // straight away — PATCH /api/profile with just that one file, no
+  // other fields touched — then the profile reloads with the new photo.
+  let instantPhotoKind = null; // 'avatar' | 'banner' | null
+  async function instantUploadPhoto(kind, file) {
+    const fd = new FormData();
+    fd.append(kind, file);
+    try {
+      const data = await api('/api/profile', { method: 'PATCH', isForm: true, body: fd });
+      state.user = data.user || data || state.user;
+      updateAuthUI();
+      toast(t('profileSaved'));
+      loadProfileTab();
+    } catch (e) {
+      toast(t('photoFail'));
+    }
+  }
+
+  // Profile photo preview as soon as a picture is picked — unless the
+  // pick came from the avatar sheet on your own profile (see below):
+  // then the new photo is saved at once, no SAVE PROFILE needed.
   $('#avatarInput').addEventListener('change', (ev) => {
     const file = ev.target.files[0];
     if (!file) return;
+    if (instantPhotoKind === 'avatar') { instantPhotoKind = null; instantUploadPhoto('avatar', file); return; }
     const url = URL.createObjectURL(file);
     $('#avatarPreviewWrap').innerHTML = '<img class="avatar avatar-lg" src="' + url + '" alt="' + esc(t('photoPreviewAlt')) + '">';
   });
 
-  // Banner preview as soon as a cover photo is picked.
+  // Banner preview as soon as a cover photo is picked — same instant
+  // save when the pick came from the avatar sheet.
   const bannerInputEl = $('#bannerInput');
   if (bannerInputEl) bannerInputEl.addEventListener('change', (ev) => {
     const file = ev.target.files[0];
     if (!file) return;
+    if (instantPhotoKind === 'banner') { instantPhotoKind = null; instantUploadPhoto('banner', file); return; }
     const url = URL.createObjectURL(file);
     const wrap = $('#bannerPreviewWrap');
     if (wrap) wrap.innerHTML = '<img class="profile-banner-preview" src="' + url + '" alt="' + esc(t('photoPreviewAlt')) + '">';
@@ -5023,6 +5128,84 @@ function init() {
     if (bannerEdit) bannerEdit.scrollIntoView({ behavior: 'smooth', block: 'center' });
     const input = $('#bannerInput');
     if (input) input.click();
+  });
+
+  // Instant profile editing from the profile header itself.
+  // - The EDIT button on the banner (top-right, visible the moment the
+  //   profile opens) opens the Edit Profile form directly — no scrolling
+  //   down to the EDIT PROFILE button below.
+  // - Tapping your own avatar opens a small sheet at once: change
+  //   profile photo / change banner / remove photo / edit profile.
+  //   A pick from the sheet saves immediately (see instantUploadPhoto);
+  //   a pick from inside the edit form still just previews, as before.
+  function openEditProfileForm() {
+    const form = $('#profileForm');
+    if (!form) return;
+    form.classList.remove('hidden');
+    updateProfileEditToggle();
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function openPhotoSheet() {
+    const sheet = $('#photoSheet');
+    if (!sheet) return;
+    const removeRow = sheet.querySelector('[data-action="sheet-remove-photo"]');
+    if (removeRow) removeRow.classList.toggle('hidden', !state.user || !state.user.avatar_url);
+    sheet.classList.remove('hidden');
+  }
+  function closePhotoSheet() {
+    const sheet = $('#photoSheet');
+    if (sheet) sheet.classList.add('hidden');
+  }
+  document.addEventListener('click', (ev) => {
+    const target = ev.target.closest ? ev.target.closest('[data-action]') : null;
+    if (!target) return;
+    const action = target.dataset.action;
+    if (action === 'edit-profile') { openEditProfileForm(); return; }
+    if (action === 'edit-avatar') { openPhotoSheet(); return; }
+    if (action === 'close-photo-sheet') { closePhotoSheet(); return; }
+    if (action === 'sheet-change-photo') {
+      closePhotoSheet();
+      instantPhotoKind = 'avatar';
+      // If the picker is cancelled, no change event fires — clear the
+      // flag after two minutes so a later pick from inside the edit
+      // form previews again instead of saving at once.
+      setTimeout(() => { if (instantPhotoKind === 'avatar') instantPhotoKind = null; }, 120000);
+      const input = $('#avatarInput');
+      if (input) input.click();
+      return;
+    }
+    if (action === 'sheet-change-banner') {
+      closePhotoSheet();
+      instantPhotoKind = 'banner';
+      setTimeout(() => { if (instantPhotoKind === 'banner') instantPhotoKind = null; }, 120000);
+      const input = $('#bannerInput');
+      if (input) input.click();
+      return;
+    }
+    if (action === 'sheet-edit-profile') { closePhotoSheet(); openEditProfileForm(); return; }
+    if (action === 'sheet-remove-photo') {
+      closePhotoSheet();
+      (async () => {
+        try {
+          const fd = new FormData();
+          fd.append('removeAvatar', 'true');
+          const data = await api('/api/profile', { method: 'PATCH', isForm: true, body: fd });
+          state.user = data.user || data || state.user;
+          updateAuthUI();
+          toast(t('profileSaved'));
+          loadProfileTab();
+        } catch (e) { toast(t('photoFail')); }
+      })();
+      return;
+    }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      closePhotoSheet();
+      // Escape also backs out of the notifications screen.
+      const nv = $('#notifView');
+      if (nv && !nv.classList.contains('hidden')) closeNotifications();
+    }
   });
   $$('.profile-seg').forEach(b => b.addEventListener('click', () => { state.profileSegment = b.dataset.profileSeg; applyProfileSegment(); }));
 
@@ -5075,7 +5258,13 @@ function init() {
   });
 
   // Messages thread: back to the conversation list, and reply composer.
-  $('#threadBackBtn').addEventListener('click', () => loadConversations());
+  // Back MUST close the thread first: loadConversations() on its own
+  // returns immediately while a thread is open (its guard protects the
+  // polling list from wiping an open thread), so tapping Back from the
+  // Ask HomeWork AI chat used to do nothing at all. Closing the thread
+  // (showConversationsList clears state.threadPartner) and then loading
+  // the list makes Back work every time, from the AI thread or any chat.
+  $('#threadBackBtn').addEventListener('click', () => { showConversationsList(); loadConversations(); });
   const appDetailBackBtn = $('#appDetailBackBtn');
   if (appDetailBackBtn) appDetailBackBtn.addEventListener('click', () => closeAppDetail());
   $('#threadForm').addEventListener('submit', async (ev) => {
@@ -5135,6 +5324,30 @@ function init() {
       return;
     }
     if (!state.threadPartner) { vmsg.textContent = t('pickConvo'); return; }
+    // Ask HomeWork AI thread: voice means speech-to-text, not a voice
+    // note — the AI is not a person, so there is nothing to send it.
+    // Speak, and the words go into the AI composer as a question.
+    if (isAiThread()) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { vmsg.textContent = t('voiceNotSupported'); return; }
+      try {
+        const rec = new SR();
+        rec.lang = currentLang === 'fr' ? 'fr-FR' : currentLang === 'pidgin' ? 'en-NG' : 'en-US';
+        rec.interimResults = false; rec.maxAlternatives = 1;
+        vmsg.textContent = t('askListening');
+        voiceBtn.innerHTML = iconSvg('stop') + ' STOP';
+        rec.onresult = async (ev) => {
+          const said = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+          vmsg.textContent = '';
+          const inp = $('#threadInput');
+          if (said && inp) { inp.value = said; await askHomeWork(); inp.focus(); }
+        };
+        rec.onerror = () => { vmsg.textContent = t('voiceMicFail'); voiceBtn.innerHTML = iconSvg('mic'); };
+        rec.onend = () => { voiceBtn.innerHTML = iconSvg('mic'); };
+        rec.start();
+      } catch (e) { vmsg.textContent = t('voiceMicFail'); voiceBtn.innerHTML = iconSvg('mic'); }
+      return;
+    }
     if (!window.MediaRecorder) { vmsg.textContent = t('voiceNotSupported'); return; }
     try {
       voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -5168,9 +5381,11 @@ function init() {
     } catch (e) { vmsg.textContent = t('voiceMicFail'); }
   });
 
-  // Notifications bell -> Menu tab (notifications live there).
+  // Notifications bell -> its own screen (not a bottom tab, not Menu).
   const bell = $('#notifBell');
-  if (bell) bell.addEventListener('click', () => { showTab('menu'); loadNotifications(); });
+  if (bell) bell.addEventListener('click', () => openNotifications());
+  const notifBackBtn = $('#notifBackBtn');
+  if (notifBackBtn) notifBackBtn.addEventListener('click', () => closeNotifications());
   const markAll = $('#markAllReadBtn');
   if (markAll) markAll.addEventListener('click', async () => { try { await api('/api/notifications/read-all', { method: 'POST' }); await loadNotifications(); } catch (e) { toast(t('notifReadFail') + e.message); } });
 

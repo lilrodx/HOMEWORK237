@@ -551,11 +551,12 @@
         </div>
       </div>
 
-      <!-- MENU / SETTINGS tab — a real settings place (Instagram /
+      <!-- SETTINGS tab — just settings, nothing else (Instagram /
            TikTok / Facebook merged): grouped sections with headers,
            a settings search, a profile card on top, clean rows with
-           outline icons, toggles and chevrons. Every function from
-           the old basic list is still here, same ids. -->
+           outline icons, toggles and chevrons. Notifications do NOT
+           live here any more — the bell opens its own screen. Every
+           function from the old basic list is still here, same ids. -->
       <div id="tab-menu" class="tab-panel hidden">
         <div class="settings-search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
@@ -577,26 +578,6 @@
             <div class="menu-row hidden" id="adminRow"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/></svg></span><span data-i18n="ownerAdmin">OWNER ADMIN</span><button class="btn btn-primary" type="button" data-nav="admin" data-i18n="openAdmin">OPEN ADMIN</button></div>
             <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M4 21h16"/></svg></span><span data-i18n="installAppLabel">INSTALL APP</span><button class="btn btn-primary btn-icon" type="button" id="installBtnMenu"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M4 21h16"/></svg><span data-i18n="installApp">INSTALL APP</span></button></div>
             <p class="dim hidden" id="installNoteMenu" role="status"></p>
-          </div>
-        </section>
-
-        <section class="settings-group" data-settings-group="notifications">
-          <h3 class="settings-group-title" data-i18n="notifications">NOTIFICATIONS</h3>
-          <div class="settings-card">
-            <div class="menu-row"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span data-i18n="activityTitle">ACTIVITY</span><button class="btn btn-outline" type="button" id="markAllReadBtn" data-i18n="markAllRead">MARK ALL READ</button></div>
-            <div id="notifList"></div>
-            <div class="notif-settings" id="notifSettingsBox">
-              <h4 data-i18n="notifSettingsTitle">NOTIFICATION SETTINGS</h4>
-              <p class="dim" data-i18n="notifSettingsLead">Choose what you want to be told about. New messages, new jobs and houses, and application updates arrive here in the app (bell + badge) as soon as they happen.</p>
-              <label class="notif-toggle"><input type="checkbox" id="notifSetMessages" checked> <span data-i18n="notifMessages">New messages and replies</span></label>
-              <label class="notif-toggle"><input type="checkbox" id="notifSetListings" checked> <span data-i18n="notifListings">New jobs and houses in my city</span></label>
-              <label class="notif-toggle"><input type="checkbox" id="notifSetApplications" checked> <span data-i18n="notifApplications">Application updates (accepted / not accepted)</span></label>
-              <label class="notif-toggle"><input type="checkbox" id="notifSetSaved" checked> <span data-i18n="notifSavedSearches">Saved-search alerts — new listings that match a search I saved</span></label>
-              <div class="menu-row"><span data-i18n="notifBrowserTitle">ALERTS ON MY PHONE</span><button class="btn btn-outline" type="button" id="notifBrowserBtn" data-i18n="notifBrowserBtn">TURN ON PHONE ALERTS</button></div>
-              <p class="dim" id="notifBrowserStatus" data-i18n="notifBrowserOff">Phone alerts are off.</p>
-              <p class="dim" data-i18n="notifPhoneNote">Honest note: a website cannot wake your phone when it is closed — real push notifications like that need the mobile app, which comes later. With phone alerts on, you get a pop-up on your phone or computer while HomeWork237 is open, or after you add it to your home screen.</p>
-              <p class="form-msg" id="notifSettingsMsg" role="status"></p>
-            </div>
           </div>
         </section>
 
@@ -675,6 +656,34 @@
         </div>
       </div>
 
+      <!-- NOTIFICATIONS — its own screen (Instagram-style): the bell
+           in the top bar opens this, not a bottom tab. It has its own
+           top action bar up there (Back, title, Mark all read), then
+           your notifications and activity, then the notification
+           settings (which kinds of alerts, phone alerts). Back
+           returns to whatever tab you were on. -->
+      <div id="notifView" class="tab-panel hidden">
+        <div class="notif-topbar">
+          <button class="btn btn-ghost" type="button" id="notifBackBtn" aria-label="Back"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg> <span data-i18n="notifBack">BACK</span></button>
+          <h3 data-i18n="notifications">NOTIFICATIONS</h3>
+          <button class="btn btn-outline" type="button" id="markAllReadBtn" data-i18n="markAllRead">MARK ALL READ</button>
+        </div>
+        <h4 class="notif-section-title"><span class="menu-row-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span data-i18n="activityTitle">ACTIVITY</span></h4>
+        <div id="notifList"></div>
+        <div class="notif-settings settings-card" id="notifSettingsBox">
+          <h4 data-i18n="notifSettingsTitle">NOTIFICATION SETTINGS</h4>
+          <p class="dim" data-i18n="notifSettingsLead">Choose what you want to be told about. New messages, new jobs and houses, and application updates arrive here in the app (bell + badge) as soon as they happen.</p>
+          <label class="notif-toggle"><input type="checkbox" id="notifSetMessages" checked> <span data-i18n="notifMessages">New messages and replies</span></label>
+          <label class="notif-toggle"><input type="checkbox" id="notifSetListings" checked> <span data-i18n="notifListings">New jobs and houses in my city</span></label>
+          <label class="notif-toggle"><input type="checkbox" id="notifSetApplications" checked> <span data-i18n="notifApplications">Application updates (accepted / not accepted)</span></label>
+          <label class="notif-toggle"><input type="checkbox" id="notifSetSaved" checked> <span data-i18n="notifSavedSearches">Saved-search alerts — new listings that match a search I saved</span></label>
+          <div class="menu-row"><span data-i18n="notifBrowserTitle">ALERTS ON MY PHONE</span><button class="btn btn-outline" type="button" id="notifBrowserBtn" data-i18n="notifBrowserBtn">TURN ON PHONE ALERTS</button></div>
+          <p class="dim" id="notifBrowserStatus" data-i18n="notifBrowserOff">Phone alerts are off.</p>
+          <p class="dim" data-i18n="notifPhoneNote">Honest note: a website cannot wake your phone when it is closed — real push notifications like that need the mobile app, which comes later. With phone alerts on, you get a pop-up on your phone or computer while HomeWork237 is open, or after you add it to your home screen.</p>
+          <p class="form-msg" id="notifSettingsMsg" role="status"></p>
+        </div>
+      </div>
+
       <!-- bottom tab bar (mobile-first, also shown on desktop) -->
       <nav class="tabbar" aria-label="Dashboard tabs">
         <!-- Floating glass bubble: a frosted pill that hovers around the
@@ -685,7 +694,7 @@
         <button type="button" class="tab-btn" data-tab="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><span data-i18n="tabSearch">SEARCH</span></button>
         <button type="button" class="tab-btn" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5"/></svg><span data-i18n="tabProfile">PROFILE</span></button>
         <button type="button" class="tab-btn" data-tab="messages"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21l3-4"/></svg><span data-i18n="tabMessages">MESSAGES</span><span class="tab-badge hidden" id="tabMsgBadge">0</span></button>
-        <button type="button" class="tab-btn" data-tab="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span data-i18n="tabMenu">MENU</span></button>
+        <button type="button" class="tab-btn" data-tab="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span data-i18n="tabMenu">SETTINGS</span></button>
       </nav>
     </section>
 
@@ -792,6 +801,22 @@
        theme, nav…) and magnifies the icon like a zoom lens, the
        same magnifying effect as the tab bar bubble. -->
   <span class="zoom-bubble" id="zoomBubble" aria-hidden="true"></span>
+  <!-- Photo sheet: tapping your own avatar on your profile opens this
+       at once — change photo / change banner / remove photo / edit
+       profile — instead of scrolling down to the edit form. A pick
+       from here saves immediately; the sheet is only ever opened from
+       your own profile, so visitors never see it. -->
+  <div id="photoSheet" class="photo-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="photoSheetTitle">
+    <button type="button" class="photo-sheet-backdrop" data-action="close-photo-sheet" aria-label="Close"></button>
+    <div class="photo-sheet-card">
+      <h3 id="photoSheetTitle" data-i18n="photoSheetTitle">CHANGE YOUR PHOTO</h3>
+      <button type="button" class="photo-sheet-row" data-action="sheet-change-photo"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-i18n="changePhoto">CHANGE PROFILE PHOTO</span></button>
+      <button type="button" class="photo-sheet-row" data-action="sheet-change-banner"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M3 17l5-4 4 3 4-3 5 4"/></svg><span data-i18n="changeBanner">CHANGE BANNER</span></button>
+      <button type="button" class="photo-sheet-row" data-action="sheet-remove-photo"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span data-i18n="removePhoto">REMOVE CURRENT PHOTO</span></button>
+      <button type="button" class="photo-sheet-row" data-action="sheet-edit-profile"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg><span data-i18n="editProfileBtn">EDIT PROFILE</span></button>
+      <button type="button" class="photo-sheet-row photo-sheet-cancel" data-action="close-photo-sheet"><span data-i18n="cancel">CANCEL</span></button>
+    </div>
+  </div>
   <script src="app.js?v=20261208ai"></script>
 </body>
 </html>
