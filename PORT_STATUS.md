@@ -1,3 +1,18 @@
+## 2026-12-10 — "Find Work" is now "Find a Job" everywhere — NOT LIVE YET (push below)
+
+Founder (voice): everywhere the site says "Find Work", put "Find a Job" — "Find Work" does not look or sound nice.
+
+What changed (HomeWork237 only):
+- **EN:** hero `FIND WORK.` → `FIND A JOB.`, hero CTA + role card `FIND WORK` → `FIND A JOB`, dashboard heading `FIND WORK OR FIND A HOME` → `FIND A JOB OR FIND A HOME`, page title/meta/og/twitter `Find Work. Find a Home.` → `Find a Job. Find a Home.`, meta description + keywords (`find work Douala` → `find a job Douala`), settings lead `find work, find a home` → `find a job, find a home`, manifests name/description likewise. Ask HomeWork AI visible replies saying "find work" → "find a job" (5 replies in `server/index.js`).
+- **FR:** `TROUVER DU TRAVAIL` → `TROUVER UN EMPLOI` (hero, CTA, role card, dashboard heading `TROUVER UN EMPLOI OU UN LOGEMENT`, page title, settings lead, problem1 `trouver un emploi payé`, and the AI's French replies).
+- **Pidgin:** headline/CTA/role/dashboard/settings `FIND WOK` → `FIND JOB` (`FIND JOB.`, `FIND JOB OR FIND HAUS`, `Find Job. Find Haus.`). The rest of the Pidgin vocabulary (`WOK DEM`, `post wok`, etc.) is untouched — "wok" is the Pidgin word for jobs generally; only the "Find Work" phrase itself was changed.
+- **Not changed:** code identifiers, comments, variable names and test names still saying "Find Work" (e.g. the two "Find Work card/photo" test names, comments in `app.js`) — only user-visible copy changed.
+- **Tests:** +1 new check (Find a Job wording in EN/FR/Pidgin, no user-visible Find Work left) and the language-dictionary check updated (`TROUVER UN EMPLOI` / `FIND JOB`); **469 passed, 0 failed** (was 468).
+- **Cache-buster bumped** `v=20261208ar` → `v=20261208as` (`app.js` changed, so phones must pick up this build).
+- Files changed: `public/index.html`, `public/app.js`, `public/manifest.json`, `public/manifest.webmanifest`, `server/index.js`, `test/e2e.js`, `PORT_STATUS.md`.
+
+**Live verification still needed after the Render redeploy:** (a) homepage serves `v=20261208as`; (b) no "Find Work" / "FIND WORK" in user-visible text (hero, buttons, title, meta) and "Find a Job" / "FIND A JOB" does appear; (c) `/health` ok. **Hard-refresh instruction for his phone:** close the tab completely and reopen https://homework237.onrender.com — the old build was cached under `v=20261208ar`.
+
 ## 2026-12-10 — Sign-up is minimal + real email checks + forgot-password 6-digit code — LIVE as commit `9355993a` (v=20261208ar)
 
 CORRECTED SCOPE (founder, 2026-12-10 evening — this supersedes the two earlier steers in this same session): NO verification code at sign-up or log-in. Sign-up stays simple: Name, Email, Password, Confirm Password, Role. Log-in stays: Username or Email + Password. The 6-digit code is built ONLY for FORGOT PASSWORD. The earlier in-app email-verification design (email_verified column, email_verification_codes table, verify-email / resend-verification / verification-status endpoints, code box in the profile-completion nudge) was written in this session but NEVER pushed — it has been removed again in this same change, so it never reached live.

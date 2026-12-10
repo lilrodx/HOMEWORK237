@@ -750,7 +750,7 @@ const CHAT = {
       "I'm doing well, thank you — ready to help! I don't get tired, I just keep searching jobs and houses. How are you doing? And what are you looking for today?",
       "All good on my side — I'm an AI, so no bad days for me! How about you? Tell me what you need: a job, a house, or some advice.",
       "I'm great, thanks for asking! Busy as always, checking the latest jobs and houses. How are you — and what can I find for you?",
-      "Doing great, thanks — every day I get to help someone find work or a home. How are you doing today?",
+      "Doing great, thanks — every day I get to help someone find a job or a home. How are you doing today?",
     ],
     dayHow: [
       "My day is going well, thank you — lots of jobs and houses to keep track of! How is yours going? And what are you looking for today?",
@@ -786,20 +786,20 @@ const CHAT = {
     ],
     whoAreYou: [
       "I'm Ask HomeWork AI — an AI advisor built into HomeWork237. I'm not a person: I'm a program that searches the real jobs and houses posted here and gives general advice about work, houses and places in Cameroon. I never invent prices or listings.",
-      "Good question! I'm Ask HomeWork AI. I live inside the HomeWork237 app and I help you find work and find a home — I search live listings, explain fair pay and rent, warn about scams, and help you write posts. I'm an AI, not a human.",
+      "Good question! I'm Ask HomeWork AI. I live inside the HomeWork237 app and I help you find a job and find a home — I search live listings, explain fair pay and rent, warn about scams, and help you write posts. I'm an AI, not a human.",
     ],
     creator: [
       "I was built for HomeWork237 by LIL ROD X. He built this app so no young person gets cheated out of a job or a home.",
-      "LIL ROD X built me, as part of HomeWork237 — he made this app so young people in Cameroon can find work and a home without being cheated.",
+      "LIL ROD X built me, as part of HomeWork237 — he made this app so young people in Cameroon can find a job and a home without being cheated.",
     ],
     capabilities: [
       "Here's what I can do: find live jobs and houses for you — try 'plumber in Douala' or 'room in Bonabéri'. I can tell you if a price looks fair, using only real listings; warn you about scams; explain a job or a house type, with advantages and disadvantages; and help you write a job post, a house listing or an application message. Try one!",
       "I help with jobs and houses: I search the live listings, I judge prices against real posts, I check messages for scam signs, I explain what a job or a house involves, and I draft posts and messages for you. Just ask — for example 'what jobs are in Douala?'",
-      "Think of me as your jobs-and-houses advisor: ask me to find work or a home, check if a pay or rent is fair, explain a trade, or write a post for you. Everything I say about prices comes from real listings on HomeWork237 — I never make prices up.",
+      "Think of me as your jobs-and-houses advisor: ask me to find a job or a home, check if a pay or rent is fair, explain a trade, or write a post for you. Everything I say about prices comes from real listings on HomeWork237 — I never make prices up.",
     ],
     name: [
       "My name is Ask HomeWork AI — I'm the AI advisor inside HomeWork237. I'm not a person, just the helper that searches jobs and houses for you. And you — what's your name, and what are you looking for?",
-      "I'm Ask HomeWork AI. I don't have a human name — I'm the AI that helps you find work and find a home here. What can I find for you today?",
+      "I'm Ask HomeWork AI. I don't have a human name — I'm the AI that helps you find a job and find a home here. What can I find for you today?",
     ],
     thanks: [
       "You're welcome! Happy to help. Anything else — a job, a house, or some advice?",
@@ -849,7 +849,7 @@ const CHAT = {
     greeting: [
       "Bonjour ! Je suis Ask HomeWork AI, votre conseiller pour les emplois et les logements sur HomeWork237. Vous cherchez un emploi ou une maison aujourd'hui ?",
       "Salut ! Ravi de vous voir. Je suis Ask HomeWork AI. Dites-moi — un emploi, une maison, ou juste un conseil ?",
-      "Bonjour ! C'est Ask HomeWork AI. Je peux vous aider à trouver un travail ou un logement au Cameroun. Que puis-je faire pour vous ?",
+      "Bonjour ! C'est Ask HomeWork AI. Je peux vous aider à trouver un emploi ou un logement au Cameroun. Que puis-je faire pour vous ?",
       "Bonjour ! C'est Ask HomeWork AI. Ravi de vous voir — cherchez-vous un emploi, une maison, ou juste un conseil ?",
       "Coucou ! Je suis Ask HomeWork AI, votre conseiller pour les emplois et les logements. Que puis-je faire pour vous aujourd'hui ?",
     ],
@@ -878,7 +878,7 @@ const CHAT = {
       "Ça va très bien, merci — et je suis prêt à vous aider ! Je ne me fatigue jamais, je cherche des emplois et des logements sans arrêt. Et vous, comment allez-vous ?",
       "Tout va bien de mon côté — je suis une IA, donc pas de mauvaise journée pour moi ! Et vous ? Que cherchez-vous : un emploi, une maison, ou un conseil ?",
       "Je vais très bien, merci de demander ! Toujours occupé à vérifier les dernières annonces. Et vous — que puis-je trouver pour vous ?",
-      "Je vais très bien, merci — chaque jour j'aide quelqu'un à trouver un travail ou une maison. Et vous, comment allez-vous ?",
+      "Je vais très bien, merci — chaque jour j'aide quelqu'un à trouver un emploi ou une maison. Et vous, comment allez-vous ?",
     ],
     dayHow: [
       "Ma journée se passe bien, merci — beaucoup d'emplois et de logements à suivre ! Et la vôtre ? Que cherchez-vous aujourd'hui ?",
@@ -890,7 +890,7 @@ const CHAT = {
     ],
     feeling: [
       "Je suis désolé de l'entendre. Quoi qu'il arrive, j'espère que ça ira mieux — et si un emploi ou une maison peut aider, dites-moi ce qu'il vous faut et je cherche.",
-      "Je vous comprends. Je ne ressens pas les choses comme vous — je suis une IA — mais je suis là et je vous écoute. Trouver un travail ou un logement aiderait-il en ce moment ?",
+      "Je vous comprends. Je ne ressens pas les choses comme vous — je suis une IA — mais je suis là et je vous écoute. Trouver un emploi ou un logement aiderait-il en ce moment ?",
     ],
     age: [
       "Je n'ai pas vraiment d'âge — je suis un programme, pas une personne ! J'ai été créé pour HomeWork237 en 2026. Et vous, quel âge avez-vous — et que cherchez-vous ?",
@@ -914,7 +914,7 @@ const CHAT = {
     ],
     whoAreYou: [
       "Je suis Ask HomeWork AI — un conseiller IA intégré à HomeWork237. Je ne suis pas une personne : je suis un programme qui cherche les vrais emplois et logements publiés ici et donne des conseils généraux sur le travail, les maisons et les lieux au Cameroun. Je n'invente jamais de prix ni d'annonces.",
-      "Bonne question ! Je suis Ask HomeWork AI. Je vis dans l'application HomeWork237 et je vous aide à trouver un travail et un logement — je cherche les annonces en direct, j'explique les salaires et loyers justes, je vous avertis des arnaques, et je vous aide à rédiger des annonces. Je suis une IA, pas un humain.",
+      "Bonne question ! Je suis Ask HomeWork AI. Je vis dans l'application HomeWork237 et je vous aide à trouver un emploi et un logement — je cherche les annonces en direct, j'explique les salaires et loyers justes, je vous avertis des arnaques, et je vous aide à rédiger des annonces. Je suis une IA, pas un humain.",
     ],
     creator: [
       "J'ai été créé pour HomeWork237 par LIL ROD X. Il a créé cette application pour qu'aucun jeune ne se fasse arnaquer pour un emploi ou un logement.",
@@ -925,7 +925,7 @@ const CHAT = {
     ],
     name: [
       "Je m'appelle Ask HomeWork AI — je suis le conseiller IA de HomeWork237. Je ne suis pas une personne, juste l'assistant qui cherche des emplois et des logements pour vous. Et vous — comment vous appelez-vous, et que cherchez-vous ?",
-      "Je suis Ask HomeWork AI. Je n'ai pas de nom humain — je suis l'IA qui vous aide à trouver un travail et un logement ici. Que puis-je trouver pour vous aujourd'hui ?",
+      "Je suis Ask HomeWork AI. Je n'ai pas de nom humain — je suis l'IA qui vous aide à trouver un emploi et un logement ici. Que puis-je trouver pour vous aujourd'hui ?",
     ],
     thanks: [
       "De rien ! Avec plaisir. Autre chose — un emploi, une maison, ou un conseil ?",
