@@ -91,6 +91,7 @@ create index if not exists ratings_rated_idx on ratings (rated_id);
 -- still run safely on every server start against a database that already
 -- has these columns.
 alter table users add column if not exists avatar_url text;
+alter table users add column if not exists banner_url text;
 alter table users add column if not exists skills text;
 alter table users add column if not exists has_id_card boolean default false;
 -- ID-card number for verification: stored ONLY as a SHA-256 hash plus

@@ -393,6 +393,15 @@ html[data-theme="dark"] .price-pill { background: #3a2f00; color: #ffd75e; }
 .profile-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem; margin-bottom: 1.2rem; }
 .profile-card h3 { margin-top: 0; }
 .rating-stars { color: var(--yellow); letter-spacing: 0.1em; }
+.rating-stars .star-empty { color: var(--border); }
+/* Half star: an empty star with the left half overlaid in gold. */
+.rating-stars .star-half { position: relative; display: inline-block; color: var(--border); }
+.rating-stars .star-half::before { content: '★'; position: absolute; left: 0; top: 0; width: 50%; overflow: hidden; color: var(--yellow); }
+/* Tap-to-rate picker: big tappable stars, gold up to the chosen one. */
+.star-picker { display: inline-flex; gap: 0.15rem; vertical-align: middle; }
+.star-picker .star-pick { background: none; border: 0; padding: 0.1rem; font-size: 1.7rem; line-height: 1; color: var(--border); cursor: pointer; }
+.star-picker .star-pick.on { color: var(--yellow); }
+.star-picker .star-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .review { border-top: 1px solid var(--border); padding-top: 0.6rem; margin-top: 0.6rem; }
 .menu-list { display: grid; gap: 0.5rem; max-width: 560px; }
 .menu-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.9rem 1rem; }
@@ -749,6 +758,37 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 .profile-grid-info { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.3rem; background: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent); color: #fff; text-align: left; font-size: 0.68rem; line-height: 1.25; }
 .profile-grid-info strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* ---------- social profile: banner, overlapping avatar, stats ---------- */
+/* Instagram / TikTok style header, original to HomeWork237. The banner
+   is a wide cover photo (or a soft green-gold gradient when the user
+   has not set one yet); the round photo overlaps its bottom edge. */
+.profile-social { margin: -1.1rem -1.1rem 0; }
+.profile-banner { height: 150px; overflow: hidden; border-radius: 14px 14px 0 0; background: var(--surface-alt); }
+.profile-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-banner-default { width: 100%; height: 100%;
+  background: linear-gradient(120deg, #0b6b3a 0%, #2f9e5f 45%, #f2c94c 100%); }
+html[data-theme="dark"] .profile-banner-default {
+  background: linear-gradient(120deg, #0a3d24 0%, #14663f 50%, #7a5c00 100%); }
+.profile-identity { display: flex; gap: 0.9rem; align-items: flex-end; padding: 0 1.1rem; margin-top: -2.4rem; }
+.avatar-xl { width: 88px; height: 88px; font-size: 2.2rem; border: 3px solid var(--surface); box-shadow: var(--shadow); }
+.profile-name-block { padding-bottom: 0.2rem; min-width: 0; }
+.profile-name-block h3 { margin: 0; font-size: 1.25rem; }
+.profile-handle { color: var(--dim); font-weight: 700; margin: 0.1rem 0 0.3rem; }
+.profile-name-block p { margin: 0.2rem 0; }
+.verified-tick { display: inline-flex; align-items: center; justify-content: center; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 900; vertical-align: middle; }
+.role-badge { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: 0.7rem; letter-spacing: 0.06em; border-radius: 999px; padding: 0.2rem 0.65rem; }
+.profile-social > p, .profile-social > .profile-stats, .profile-social > .skills { padding-left: 1.1rem; padding-right: 1.1rem; }
+.profile-social > p { margin: 0.35rem 0; }
+.profile-stats { display: flex; gap: 1.3rem; margin: 0.7rem 0 0.4rem; flex-wrap: wrap; }
+.profile-stats span { font-size: 0.82rem; color: var(--dim); }
+.profile-stats strong { color: var(--text); font-size: 1.05rem; display: block; text-align: center; }
+.profile-social .skills { margin-top: 0.5rem; }
+/* Edit-profile form: clean sections + banner preview, Instagram style. */
+.form-section { font-size: 0.75rem; letter-spacing: 0.08em; color: var(--dim); margin: 1.1rem 0 0.4rem; }
+.banner-edit { margin-top: 0.8rem; }
+.profile-banner-preview { width: 100%; height: 110px; object-fit: cover; border-radius: 12px; display: block; border: 1px solid var(--border); }
+#bannerPreviewWrap .profile-banner-default { height: 110px; border-radius: 12px; }
+
 /* Chat list: unread badge + read ticks (WhatsApp-style, HomeWork237 colours). */
 .convo-row.unread .convo-last { font-weight: 800; color: var(--text); }
 .convo-unread { flex: 0 0 auto; min-width: 22px; height: 22px; padding: 0 0.35rem; border-radius: 999px; background: var(--green); color: #fff; font-size: 0.75rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
@@ -899,6 +939,9 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
   backdrop-filter: blur(18px) saturate(1.4);
   border-top: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
+  /* Horizontal drags along the bar belong to the bubble/tab switch,
+     vertical scrolls still go to the page. */
+  touch-action: pan-y;
 }
 @media (min-width: 960px) {
   .tabbar { border-color: var(--glass-border); border-bottom: none; }
@@ -907,7 +950,7 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
    no colour, no emoji. They sit translucent (dim) at rest and turn
    plain black in light mode / plain white in dark mode on hover or
    when active — that is just var(--text) in each theme. */
-.tab-btn { color: var(--dim); opacity: 0.75; }
+.tab-btn { color: var(--dim); opacity: 0.75; position: relative; z-index: 1; }
 .tab-btn svg {
   width: 22px; height: 22px; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
@@ -921,6 +964,33 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 .tab-btn.active::after { background: var(--text); }
 /* Dragging across the tab bar: the tab under your finger lights up. */
 .tab-btn.drag-over { background: var(--glass-bg-strong); border-radius: 12px; color: var(--text); opacity: 1; }
+/* Floating glass bubble: a frosted pill that hovers around the active
+   tab's icon — the Muse app / iPhone floating tab indicator. It sits
+   behind the tab buttons (z-index 0, pointer-events none, so taps
+   still land on the buttons) and glides to the tapped tab on a 0.28s
+   transition; while you drag it along the bar the transition is off
+   and it follows your finger instead. Same frosted glass as the bars
+   (strong glass tint + blur), so it reads as a brighter pill of glass
+   on the glass bar, in light and dark mode. The icon inside stays a
+   colourless shape — black in light mode / white in dark mode when
+   active, which is just var(--text) via .tab-btn.active. */
+.tab-bubble {
+  position: absolute; z-index: 0; pointer-events: none;
+  top: 50%; left: 0;
+  width: 56px; height: 46px;
+  transform: translate(-50%, -50%);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  box-shadow: var(--glass-shadow);
+  transition: left 0.28s ease, width 0.28s ease;
+}
+.tab-bubble.is-dragging { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tab-bubble { transition: none; }
+}
 /* Badges on the glass bars stay monochrome too (text colour on the
    page background), so no red/green pops against the glass. */
 .tab-badge, .bell-badge { background: var(--text); color: var(--bg); }

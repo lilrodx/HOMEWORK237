@@ -642,7 +642,7 @@ Object.assign(I18N.en, {
   verification: 'Verification: ', idVerified: 'ID card verified',
   notVerified: 'account not yet verified — check ratings and meet in person before paying anything.',
   noRatings: 'No ratings yet.',
-  reviewsSuffix: 'from {n} review(s)', profileLoadFail: 'Profile could not be loaded.',
+  reviewsSuffix: 'from {n} review(s)', ratingsCount: '({n} ratings)', profileLoadFail: 'Profile could not be loaded.',
   checkProfile: 'CHECK {NAME}’S PROFILE & RATINGS',
   managePost: 'MANAGE YOUR POST', editBtn: 'EDIT', deleteBtn: 'DELETE',
   yourPost: 'YOUR POST', appsReceived: '{n} application(s) received', noAppsYet: 'No applications yet',
@@ -674,7 +674,8 @@ Object.assign(I18N.en, {
   scamBanner: '⚠️ Stay safe: never pay before you have seen the job or house in person, and never pay an agent fee upfront.',
   // Profile tab
   editProfile: 'EDIT MY PROFILE', changePhoto: 'CHANGE PROFILE PHOTO',
-  removePhoto: 'REMOVE CURRENT PHOTO', town: 'TOWN', skills: 'SKILLS',
+  removePhoto: 'REMOVE CURRENT PHOTO', changeBanner: 'CHANGE BANNER',
+  removeBanner: 'REMOVE CURRENT BANNER', town: 'TOWN', skills: 'SKILLS',
   skillsPh: 'e.g. Plumbing, Driving, Cooking — separate with commas',
   aboutMe: 'ABOUT ME',
   aboutPh: 'Tell people about your skills, your shop, or the house you manage…',
@@ -692,7 +693,7 @@ Object.assign(I18N.en, {
   nothingSaved: 'NOTHING SAVED YET',
   nothingSavedSub: 'Tap ☆ SAVE on any job or house to keep it here.',
   removeSaved: 'REMOVE FROM SAVED',
-  posts: 'POSTS', rating: 'RATING', reviews: 'REVIEWS',
+  posts: 'POSTS', rating: 'RATING', reviews: 'REVIEWS', applications: 'APPLICATIONS',
   memberSince: 'MEMBER SINCE {date}',
   noBio: 'No bio yet — add one below.',
   idNotVerified: 'ID card not yet verified.',
@@ -1049,7 +1050,7 @@ Object.assign(I18N.fr, {
   verification: 'Vérification : ', idVerified: 'Carte d’identité vérifiée',
   notVerified: 'compte pas encore vérifié — vérifiez les avis et rencontrez la personne avant de payer quoi que ce soit.',
   noRatings: 'Aucun avis pour l’instant.',
-  reviewsSuffix: 'sur la base de {n} avis', profileLoadFail: 'Impossible de charger le profil.',
+  reviewsSuffix: 'sur la base de {n} avis', ratingsCount: '({n} notes)', profileLoadFail: 'Impossible de charger le profil.',
   checkProfile: 'VOIR LE PROFIL ET LES AVIS DE {NAME}',
   managePost: 'GÉRER VOTRE ANNONCE', editBtn: 'MODIFIER', deleteBtn: 'SUPPRIMER',
   yourPost: 'VOTRE ANNONCE', appsReceived: '{n} candidature(s) reçue(s)', noAppsYet: 'Aucune candidature pour l’instant',
@@ -1080,7 +1081,8 @@ Object.assign(I18N.fr, {
   loginToApply: 'CONNECTEZ-VOUS POUR POSTULER / ENVOYER UN MESSAGE',
   scamBanner: '⚠️ Restez prudent : ne payez jamais avant d’avoir vu l’emploi ou le logement en personne, et ne payez jamais de frais d’agent à l’avance.',
   editProfile: 'MODIFIER MON PROFIL', changePhoto: 'CHANGER LA PHOTO DE PROFIL',
-  removePhoto: 'SUPPRIMER LA PHOTO ACTUELLE', town: 'VILLE', skills: 'COMPÉTENCES',
+  removePhoto: 'SUPPRIMER LA PHOTO ACTUELLE', changeBanner: 'CHANGER LA BANNIÈRE',
+  removeBanner: 'SUPPRIMER LA BANNIÈRE ACTUELLE', town: 'VILLE', skills: 'COMPÉTENCES',
   skillsPh: 'ex. Plomberie, Conduite, Cuisine — séparez par des virgules',
   aboutMe: 'À PROPOS DE MOI',
   aboutPh: 'Parlez aux gens de vos compétences, de votre atelier, ou du logement que vous gérez…',
@@ -1098,7 +1100,7 @@ Object.assign(I18N.fr, {
   nothingSaved: 'RIEN D’ENREGISTRÉ POUR L’INSTANT',
   nothingSavedSub: 'Touchez ☆ ENREGISTRER sur n’importe quel emploi ou logement pour le garder ici.',
   removeSaved: 'RETIRER DES ENREGISTRÉS',
-  posts: 'ANNONCES', rating: 'NOTE', reviews: 'AVIS',
+  posts: 'ANNONCES', rating: 'NOTE', reviews: 'AVIS', applications: 'CANDIDATURES',
   memberSince: 'MEMBRE DEPUIS LE {date}',
   noBio: 'Pas encore de bio — ajoutez-en une ci-dessous.',
   idNotVerified: 'Carte d’identité pas encore vérifiée.',
@@ -1477,7 +1479,7 @@ Object.assign(I18N.pidgin, {
   verification: 'Verification: ', idVerified: 'ID card don verify',
   notVerified: 'account never verify yet — check rating dem and meet for person before you pay anything.',
   noRatings: 'No rating yet.',
-  reviewsSuffix: 'from {n} review(s)', profileLoadFail: 'E no fit load profile.',
+  reviewsSuffix: 'from {n} review(s)', ratingsCount: '({n} rating dem)', profileLoadFail: 'E no fit load profile.',
   checkProfile: 'CHECK {NAME} PROFILE & RATING DEM',
   managePost: 'MANAGE YOUR POST', editBtn: 'EDIT', deleteBtn: 'DELETE',
   yourPost: 'YOUR POST', appsReceived: '{n} application(s) don come', noAppsYet: 'No application yet',
@@ -1508,7 +1510,8 @@ Object.assign(I18N.pidgin, {
   loginToApply: 'ENTER TO APPLY / MESSAGE',
   scamBanner: '⚠️ Stay sharp: no pay before you see di wok or haus for person, and no pay agent fee before.',
   editProfile: 'EDIT MA PROFILE', changePhoto: 'CHANGE PROFILE PHOTO',
-  removePhoto: 'COMOT DIS PHOTO', town: 'TOWN', skills: 'SKILL DEM',
+  removePhoto: 'COMOT DIS PHOTO', changeBanner: 'CHANGE BANNER',
+  removeBanner: 'COMOT DIS BANNER', town: 'TOWN', skills: 'SKILL DEM',
   skillsPh: 'e.g. Plumbing, Driving, Cooking — separate with comma',
   aboutMe: 'ABOUT ME',
   aboutPh: 'Tell people about your skill dem, your shop, or di haus wey you dey manage…',
@@ -1526,7 +1529,7 @@ Object.assign(I18N.pidgin, {
   nothingSaved: 'NOTIN SAVE YET',
   nothingSavedSub: 'Tap ☆ SAVE for any wok or haus to keep am here.',
   removeSaved: 'COMOT FOR SAVED',
-  posts: 'POST DEM', rating: 'RATING', reviews: 'REVIEW DEM',
+  posts: 'POST DEM', rating: 'RATING', reviews: 'REVIEW DEM', applications: 'APPLICATION DEM',
   memberSince: 'MEMBER SINCE {date}',
   noBio: 'No bio yet — add one below.',
   idNotVerified: 'ID card never verify yet.',
@@ -1748,6 +1751,8 @@ function showTab(tab) {
   $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   updateDashTitle();
   saveUiState();
+  // Glide the floating glass bubble to the tab just switched to.
+  positionTabBubble(tab);
   if (tab === 'home') { renderHome(); loadSavedSearches(); }
   if (tab === 'search') renderSearchTab();
   if (tab === 'profile') loadProfileTab();
@@ -1762,6 +1767,33 @@ function showTab(tab) {
 }
 
 /* ---------- landing: health + live stats ---------- */
+
+/* Floating glass bubble on the tab bar (Muse/iPhone style): a frosted
+   pill that hovers around the active tab's icon. positionTabBubble
+   glides it to a tab (called from showTab, so a tap glides the bubble
+   to the tapped tab); dragTabBubble slides it under your finger while
+   you drag it along the bar, and on release showTab glides it the
+   rest of the way to the tab you landed on. Skips quietly when the
+   dashboard is hidden (buttons measure 0 wide on the landing page)
+   — the bubble is re-placed when the dashboard opens. */
+function positionTabBubble(tab) {
+  const bubble = document.getElementById('tabBubble');
+  const btn = document.querySelector('.tab-btn[data-tab="' + tab + '"]');
+  if (!bubble || !btn || !btn.offsetWidth) return;
+  bubble.classList.remove('is-dragging');
+  bubble.style.width = Math.max(40, btn.offsetWidth - 6) + 'px';
+  bubble.style.left = (btn.offsetLeft + btn.offsetWidth / 2) + 'px';
+}
+function dragTabBubble(clientX) {
+  const bubble = document.getElementById('tabBubble');
+  const tabbar = document.querySelector('.tabbar');
+  if (!bubble || !tabbar || !bubble.offsetWidth) return;
+  const r = tabbar.getBoundingClientRect();
+  const half = bubble.offsetWidth / 2;
+  const x = Math.max(half + 2, Math.min(r.width - half - 2, clientX - r.left));
+  bubble.classList.add('is-dragging');
+  bubble.style.left = x + 'px';
+}
 
 async function loadHealth() {
   try {
@@ -2856,7 +2888,7 @@ async function openDetail(type, item) {
         '<div><p><strong>' + esc(p.name || posterNameOf(item)) + '</strong> · ' + esc(p.city || item.city || 'Douala') + '</p>' +
         (p.bio ? '<p>' + esc(p.bio) + '</p>' : '') +
         '<p class="dim">' + esc(t('verification')) + esc((p.has_id_card || profile.has_id_card) ? t('idVerified') : t('notVerified')) + '</p>' +
-        (avg ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5 ' + t('reviewsSuffix', { n: count }) + '</p>' : '<p class="dim">' + esc(t('noRatings')) + '</p>') +
+        (avg ? '<p>' + avgStarsHtml(avg, count) + '</p>' : '<p class="dim">' + esc(t('noRatings')) + '</p>') +
         '</div></div>' +
         '<button class="btn btn-outline" type="button" id="checkProfileBtn">' + esc(t('checkProfile', { NAME: (p.name || 'POSTER').toUpperCase() })) + '</button>';
       $('#checkProfileBtn').addEventListener('click', () => openUserProfile(posterId));
@@ -2985,7 +3017,7 @@ async function openDetail(type, item) {
           '<h3>' + esc(t('rateEmployer')) + '</h3>' +
           '<p class="dim">' + esc(t('rateEmployerLead')) + '</p>' +
           '<form id="rateForm" class="form">' +
-          '<label>' + esc(t('stars')) + ' <select name="stars"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>' +
+          '<label>' + esc(t('stars')) + ' ' + starPickerHtml(5) + '</label>' +
           '<label>' + esc(t('comment')) + ' <textarea name="comment" rows="2"></textarea></label>' +
           '<button class="btn btn-primary" type="submit">' + esc(t('sendRating')) + '</button>' +
           '<p class="form-msg" id="rateMsg"></p></form>';
@@ -3250,7 +3282,7 @@ function openApplication(a, kind) {
     info.className = 'dim';
     info.innerHTML = esc(a.seeker_city || '') +
       (a.seeker_has_id_card ? ' · <span class="id-badge">' + esc(t('verifiedId')) + '</span>' : '') +
-      (avg ? ' · <span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5' : '');
+      (avg ? ' · ' + starsHtml(avg) + ' ' + avg.toFixed(1) + ' / 5' : '');
     body.appendChild(info);
     if (a.seeker_bio) {
       const bio = document.createElement('p');
@@ -3336,7 +3368,7 @@ function openApplication(a, kind) {
       const form = document.createElement('form');
       form.className = 'form rate-inline';
       form.innerHTML =
-        '<label> ' + t('rateWorker') + ' <select name="stars"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>' +
+        '<label> ' + t('rateWorker') + ' ' + starPickerHtml(5) + '</label>' +
         '<label>' + t('comment') + ' <input type="text" name="comment"></label>' +
         '<button class="btn btn-primary" type="submit">' + t('sendRating') + '</button>' +
         '<p class="form-msg"></p>';
@@ -3371,12 +3403,16 @@ function closeAppDetail() {
 
 /* ---------- profile tab ---------- */
 
-/** Shared profile header HTML (own Profile tab and public profile view):
-    photo (or first-initial circle), name in caps, role · city · member
-    since, email and phone, skills chips, ID badge. */
-/** Creator-style profile header: big photo, name + verified badge, stats
-    row (posts · stars · reviews), bio, skills. Original to HomeWork237 —
-    no copied social-app layout. */
+/** Social-profile header (own Profile tab and public profile view):
+    wide cover banner (photo, or a default gradient when none is set),
+    big round photo overlapping the banner, name + verified tick,
+    @handle, role badge, city · member since, a stats row with real
+    counts only (listings · applications · rating · reviews), bio and
+    skills chips. Instagram / TikTok style, original to HomeWork237. */
+function profileHandle(p) {
+  const h = (p.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return '@' + (h || 'user');
+}
 function profileHeaderHtml(p, opts) {
   const o = opts || {};
   const memberSince = p.created_at ? new Date(p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -3384,14 +3420,28 @@ function profileHeaderHtml(p, opts) {
   const posts = (Number(p.jobs_posted || 0) + Number(p.houses_posted || 0));
   const avg = p.rating_avg != null ? Number(p.rating_avg) : null;
   const reviews = p.rating_count != null ? Number(p.rating_count) : 0;
-  return '<div class="profile-head creator">' +
-    avatarHtml(p.name, p.avatar_url, 'avatar-lg') +
-    '<div><h3>' + esc((p.name || '').toUpperCase()) + '</h3>' +
-    '<p>' + esc((p.role || 'seeker').toUpperCase()) + ' · ' + esc(p.city || 'Douala') +
-    (memberSince ? ' · ' + esc(t('memberSince', { date: memberSince })) : '') + '</p>' +
+  const apps = p.applications != null ? Number(p.applications) : null;
+  const role = (p.role || 'seeker').toLowerCase();
+  return '<div class="profile-social">' +
+    '<div class="profile-banner">' +
+      (p.banner_url ? '<img src="' + esc(p.banner_url) + '" alt="">' : '<div class="profile-banner-default" aria-hidden="true"></div>') +
+    '</div>' +
+    '<div class="profile-identity">' +
+      avatarHtml(p.name, p.avatar_url, 'avatar-xl') +
+      '<div class="profile-name-block">' +
+        '<h3>' + esc((p.name || '').toUpperCase()) +
+          (p.has_id_card ? ' <span class="verified-tick" title="' + esc(t('verifiedId')) + '">✓</span>' : '') +
+        '</h3>' +
+        '<p class="profile-handle">' + esc(profileHandle(p)) + '</p>' +
+        '<p><span class="role-badge role-' + esc(role) + '">' + esc((p.role || 'seeker').toUpperCase()) + '</span> ' +
+          esc(p.city || 'Douala') +
+          (memberSince ? ' · ' + esc(t('memberSince', { date: memberSince })) : '') + '</p>' +
+      '</div>' +
+    '</div>' +
     '<div class="profile-stats">' +
       '<span><strong>' + esc(posts) + '</strong> ' + esc(t('posts')) + '</span>' +
-      '<span><strong>' + (avg ? avg.toFixed(1) + ' ★' : '—') + '</strong> ' + esc(t('rating')) + '</span>' +
+      (apps !== null ? '<span><strong>' + esc(apps) + '</strong> ' + esc(t('applications')) + '</span>' : '') +
+      '<span>' + (avg ? starsHtml(avg) + ' <strong>' + avg.toFixed(1) + '</strong>' : '<strong>—</strong>') + ' ' + esc(t('rating')) + '</span>' +
       '<span><strong>' + esc(reviews) + '</strong> ' + esc(t('reviews')) + '</span>' +
     '</div>' +
     (o.showContact ? '<p>✉️ ' + esc(p.email || '') + (p.phone ? '<br>📞 ' + esc(p.phone) : '') + '</p>' : '') +
@@ -3399,7 +3449,7 @@ function profileHeaderHtml(p, opts) {
     ((p.rating_count === 0) ? '<p class="caution">' + esc(t('newAccountWarn')) + '</p>' : '') +
     (skills.length ? '<p class="skills">' + skills.map(s => '<span class="skill-chip">' + esc(s) + '</span>').join(' ') + '</p>' : '') +
     (p.bio ? '<p>' + esc(p.bio) + '</p>' : '<p class="dim">' + esc(t('noBio')) + '</p>') +
-    '</div></div>';
+  '</div>';
 }
 
 /** Photo grid of a person's listings (jobs + houses), like a creator's
@@ -3418,6 +3468,55 @@ function profileGridHtml(listings) {
   }).join('') + '</div>';
 }
 
+/** Star ratings, out of 5.
+    starsHtml(avg) renders the average as filled / half / empty stars:
+    4.2 -> ★★★★☆, 4.5 -> four full stars and one half-gold star.
+    avgStarsHtml(avg, count) is the full average line: stars + "4.2 / 5 (10 ratings)".
+    mean of every star rating the profile ever received, to one decimal. */
+function starsHtml(value) {
+  const v = Math.max(0, Math.min(5, Number(value) || 0));
+  const rounded = Math.round(v * 2) / 2;
+  let out = '';
+  for (let i = 1; i <= 5; i++) {
+    if (rounded >= i) out += '<span class="star-full">★</span>';
+    else if (rounded >= i - 0.5) out += '<span class="star-half" aria-hidden="true">★</span>';
+    else out += '<span class="star-empty">☆</span>';
+  }
+  return '<span class="rating-stars" role="img" aria-label="' + esc(v.toFixed(1)) + ' / 5">' + out + '</span>';
+}
+function avgStarsHtml(avg, count) {
+  const a = Number(avg);
+  return starsHtml(a) + ' ' + a.toFixed(1) + ' / 5 ' + esc(t('ratingsCount', { n: Number(count) || 0 }));
+}
+
+/** Tap-to-rate star picker: 5 star buttons + a hidden input named
+    "stars". Tapping a star fills it and every star before it; the form
+    still submits the number, exactly as the old dropdown did. One
+    delegated listener (registered once below) serves every picker, since
+    the rating forms are built dynamically. */
+function starPickerHtml(selected) {
+  const sel = Math.max(1, Math.min(5, Number(selected) || 5));
+  let buttons = '';
+  for (let i = 1; i <= 5; i++) {
+    buttons += '<button type="button" class="star-pick' + (i <= sel ? ' on' : '') + '" data-stars="' + i + '" aria-label="' + i + ' / 5" aria-pressed="' + (i === sel) + '">★</button>';
+  }
+  return '<span class="star-picker" role="radiogroup" aria-label="' + esc(t('stars')) + '">' + buttons + '</span>' +
+    '<input type="hidden" name="stars" value="' + sel + '">';
+}
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest ? ev.target.closest('.star-picker .star-pick') : null;
+  if (!btn) return;
+  const picker = btn.closest('.star-picker');
+  const val = Number(btn.dataset.stars) || 1;
+  picker.querySelectorAll('.star-pick').forEach(b => {
+    const on = Number(b.dataset.stars) <= val;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(Number(b.dataset.stars) === val));
+  });
+  const hidden = picker.parentElement ? picker.parentElement.querySelector('input[name="stars"]') : null;
+  if (hidden) hidden.value = String(val);
+});
+
 /** Ratings & reviews HTML, from GET /api/profile/:id fields. */
 function ratingsHtml(profile) {
   const ratings = profile.reviews || profile.ratings || [];
@@ -3425,10 +3524,10 @@ function ratingsHtml(profile) {
     : (ratings.length ? ratings.reduce((s, r) => s + Number(r.stars || r.rating || 0), 0) / ratings.length : null);
   const count = profile.rating_count != null ? profile.rating_count : ratings.length;
   let html = avg
-    ? '<p><span class="rating-stars">' + '★'.repeat(Math.round(avg)) + '</span> ' + avg.toFixed(1) + ' / 5 ' + t('reviewsSuffix', { n: count }) + '</p>'
+    ? '<p>' + avgStarsHtml(avg, count) + '</p>'
     : '<p class="dim">' + esc(t('noRatingsYet')) + '</p>';
   html += ratings.slice(0, 5).map(r =>
-    '<div class="review"><span class="rating-stars">' + '★'.repeat(Number(r.stars || r.rating || 0)) + '</span> ' +
+    '<div class="review">' + starsHtml(Number(r.stars || r.rating || 0)) + ' ' +
     (r.job_title ? '<strong>' + esc(r.job_title) + '</strong> — ' : '') + esc(r.comment || '') +
     '<br><span class="dim">' + esc(t('ratedBy', { name: r.rater_name || r.raterName || 'someone' })) + '</span></div>'
   ).join('');
@@ -3448,6 +3547,10 @@ async function loadProfileTab() {
   const idFile = $('#idOnFile');
   if (idFile) idFile.textContent = state.user.id_card_last4 ? t('idOnFile', { last4: state.user.id_card_last4 }) : '';
   $('#avatarPreviewWrap').innerHTML = avatarHtml(state.user.name, state.user.avatar_url, 'avatar-lg');
+  const bannerPrev = $('#bannerPreviewWrap');
+  if (bannerPrev) bannerPrev.innerHTML = state.user.banner_url
+    ? '<img class="profile-banner-preview" src="' + esc(state.user.banner_url) + '" alt="">'
+    : '<div class="profile-banner-default profile-banner-preview" aria-hidden="true"></div>';
   renderFeedSavedOnly();
   // My full profile incl. ratings/reviews — GET /api/profile/:id.
   const card = $('#profileCard');
@@ -3458,6 +3561,8 @@ async function loadProfileTab() {
       name: p.name || state.user.name, role: p.role || state.user.role,
       city: p.city || state.user.city, email: state.user.email, phone: state.user.phone,
       avatar_url: profile.avatar_url || p.avatar_url || state.user.avatar_url,
+      banner_url: profile.banner_url || p.banner_url || state.user.banner_url,
+      applications: profile.applications != null ? profile.applications : p.applications,
       skills: profile.skills || p.skills || state.user.skills,
       has_id_card: profile.has_id_card || p.has_id_card || state.user.has_id_card,
       bio: profile.bio || p.bio || state.user.bio,
@@ -4487,6 +4592,9 @@ function init() {
       if (!tabDrag) return;
       if (Math.abs(ev.clientX - tabDrag.x) > 8) tabDrag.moved = true;
       if (!tabDrag.moved) return;
+      // The glass bubble follows your finger along the bar as you
+      // drag it, so you are visibly dragging the bubble itself.
+      dragTabBubble(ev.clientX);
       const el = document.elementFromPoint(ev.clientX, ev.clientY);
       const btn = el && el.closest ? el.closest('.tab-btn') : null;
       tabDrag.over = btn;
@@ -4501,18 +4609,27 @@ function init() {
         suppressTabClick = true;
         setTimeout(() => { suppressTabClick = false; }, 80);
         showTab(d.over.dataset.tab);
+      } else {
+        // A drag that went nowhere: glide the bubble back to the
+        // tab we are actually on.
+        positionTabBubble(state.currentTab);
       }
     };
     tabbar.addEventListener('pointerup', endTabDrag);
     tabbar.addEventListener('pointercancel', () => {
       tabDrag = null;
       $$('.tab-btn').forEach(b => b.classList.remove('drag-over'));
+      positionTabBubble(state.currentTab);
     });
     // The tap that ends a drag would otherwise also fire a click on
     // the tab you started on — swallow it so a drag switches once.
     tabbar.addEventListener('click', (ev) => {
       if (suppressTabClick) { ev.stopPropagation(); ev.preventDefault(); }
     }, true);
+    // Keep the bubble on the active tab when the bar resizes
+    // (rotation, phone ↔ desktop width) — it measures the tab button
+    // each time, so it never drifts off the icon.
+    window.addEventListener('resize', () => positionTabBubble(state.currentTab));
   }
 
   // Swipe left / right across the dashboard to glide between tabs in
@@ -4683,12 +4800,20 @@ function init() {
       const avatar = $('#avatarInput').files[0];
       if (avatar) fd.append('avatar', avatar); // gallery photo for the profile picture
       if ($('#removeAvatar').checked) fd.append('removeAvatar', 'true');
+      const bannerInput = $('#bannerInput');
+      const banner = bannerInput && bannerInput.files[0];
+      if (banner) fd.append('banner', banner); // cover photo for the profile banner
+      if ($('#removeBanner') && $('#removeBanner').checked) fd.append('removeBanner', 'true');
       const data = await api('/api/profile', { method: 'PATCH', isForm: true, body: fd });
       state.user = data.user || data || state.user;
       updateAuthUI();
       msg.textContent = t('profileSaved'); msg.className = 'form-msg ok';
       $('#avatarInput').value = '';
       $('#removeAvatar').checked = false;
+      const bannerInputEl = $('#bannerInput');
+      if (bannerInputEl) bannerInputEl.value = '';
+      const removeBannerEl = $('#removeBanner');
+      if (removeBannerEl) removeBannerEl.checked = false;
       loadProfileTab();
     } catch (e) {
       // Photo-service failures say so in plain words (the server key may
@@ -4707,6 +4832,16 @@ function init() {
     if (!file) return;
     const url = URL.createObjectURL(file);
     $('#avatarPreviewWrap').innerHTML = '<img class="avatar avatar-lg" src="' + url + '" alt="' + esc(t('photoPreviewAlt')) + '">';
+  });
+
+  // Banner preview as soon as a cover photo is picked.
+  const bannerInputEl = $('#bannerInput');
+  if (bannerInputEl) bannerInputEl.addEventListener('change', (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const wrap = $('#bannerPreviewWrap');
+    if (wrap) wrap.innerHTML = '<img class="profile-banner-preview" src="' + url + '" alt="' + esc(t('photoPreviewAlt')) + '">';
   });
 
   // Profile: the edit form folds away so the profile itself is easy to

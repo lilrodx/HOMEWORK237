@@ -1491,21 +1491,36 @@ app.post('/api/admin/reset-link', auth, requireOwner, async (req, res) => {
   } catch (e) { sendError(res, 500, e.message); }
 });
 
-app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
-  const { name, phone, city, bio, skills, hasIdCard, has_id_card, removeAvatar, idCardNumber, id_card_number, language } = req.body || {};
+app.patch('/api/profile', auth, upload.fields([{ name: 'avatar', maxCount: 1 }, { name: 'banner', maxCount: 1 }]), async (req, res) => {
+  const { name, phone, city, bio, skills, hasIdCard, has_id_card, removeAvatar, removeBanner, idCardNumber, id_card_number, language } = req.body || {};
   if (language !== undefined && !validLang(language)) return sendError(res, 400, 'Language must be en, fr or pidgin.');
   try {
+    const files = req.files || {};
+    const avatarFile = files.avatar && files.avatar[0];
+    const bannerFile = files.banner && files.banner[0];
     let avatarUrl;
     if (removeAvatar === 'true' || removeAvatar === true) {
       await deletePhoto(req.user.avatar_url);
       avatarUrl = null;
     }
-    if (req.file) {
+    if (avatarFile) {
       // Upload the new photo FIRST; only delete the old one once the new
       // one is safely stored, so a failed upload never loses the photo.
-      const newUrl = await processPhoto(req.file); // gallery photo, stored like listing photos
+      const newUrl = await processPhoto(avatarFile); // gallery photo, stored like listing photos
       await deletePhoto(req.user.avatar_url);
       avatarUrl = newUrl;
+    }
+    // Profile banner (cover photo): same storage as the avatar, same
+    // upload-first-then-delete-old rule.
+    let bannerUrl;
+    if (removeBanner === 'true' || removeBanner === true) {
+      await deletePhoto(req.user.banner_url);
+      bannerUrl = null;
+    }
+    if (bannerFile) {
+      const newBannerUrl = await processPhoto(bannerFile);
+      await deletePhoto(req.user.banner_url);
+      bannerUrl = newBannerUrl;
     }
     const idCard = hasIdCard !== undefined ? hasIdCard : has_id_card;
     // ID-card number: hashed, never stored or returned in plain text.
@@ -1518,6 +1533,7 @@ app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
     // was removed, and COALESCE would swallow that null and keep the old
     // URL — pointing at a file that was just deleted. $9 already holds
     // the current URL when nothing changed, so setting it is safe.
+    // banner_url = $10 works the same way.
     const { rows } = await pool.query(
       `UPDATE users SET name = COALESCE($1, name), phone = COALESCE($2, phone),
        city = COALESCE($3, city), bio = COALESCE($4, bio),
@@ -1526,14 +1542,16 @@ app.patch('/api/profile', auth, upload.single('avatar'), async (req, res) => {
        id_card_number_hash = COALESCE($7, id_card_number_hash),
        id_card_last4 = COALESCE($8, id_card_last4),
        avatar_url = $9,
-       language = COALESCE($10, language)
-       WHERE id = $11 RETURNING *`,
+       banner_url = $10,
+       language = COALESCE($11, language)
+       WHERE id = $12 RETURNING *`,
       [name ? String(name).trim() : null, phone ? String(phone).trim() : null,
        city ? String(city).trim() : null, bio ? String(bio).trim() : null,
        skills !== undefined ? String(skills).trim() : null,
        verified,
        idNum ? idNum.hash : null, idNum ? idNum.last4 : null,
        avatarUrl === undefined ? req.user.avatar_url : avatarUrl,
+       bannerUrl === undefined ? req.user.banner_url : bannerUrl,
        language !== undefined ? language : null, req.user.id]);
     res.json(publicUser(rows[0]));
   } catch (e) {
@@ -1550,10 +1568,13 @@ app.get('/api/profile/:id', async (req, res) => {
     const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [req.params.id]);
     const user = rows[0];
     if (!user) return sendError(res, 404, 'Profile not found.');
-    const [jc, hc, r] = await Promise.all([
+    const [jc, hc, r, ac] = await Promise.all([
       pool.query('SELECT COUNT(*)::int AS n FROM jobs WHERE employer_id = $1', [user.id]),
       pool.query('SELECT COUNT(*)::int AS n FROM houses WHERE landlord_id = $1', [user.id]),
       pool.query('SELECT COALESCE(AVG(stars),0)::float AS avg, COUNT(*)::int AS n FROM ratings WHERE rated_id = $1', [user.id]),
+      // Applications sent (seeker) or received on their jobs (employer /
+      // landlord) — a real count for the profile stats row, never invented.
+      pool.query(`SELECT COUNT(*)::int AS n FROM applications a LEFT JOIN jobs j ON j.id = a.job_id WHERE a.seeker_id = $1 OR j.employer_id = $1`, [user.id]),
     ]);
     const reviews = await pool.query(
       `SELECT r.stars, r.comment, r.created_at, u.name AS rater_name, j.title AS job_title
@@ -1573,10 +1594,11 @@ app.get('/api/profile/:id', async (req, res) => {
     const listings = [...postedJobs, ...postedHouses].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     res.json({
       id: user.id, name: user.name, role: user.role, city: user.city, bio: user.bio,
-      avatar_url: user.avatar_url || null, skills: user.skills || null,
+      avatar_url: user.avatar_url || null, banner_url: user.banner_url || null, skills: user.skills || null,
       has_id_card: !!user.has_id_card,
       created_at: user.created_at, jobs_posted: jc.rows[0].n, houses_posted: hc.rows[0].n,
-      rating_avg: Number(r.rows[0].avg), rating_count: r.rows[0].n, reviews: reviews.rows,
+      applications: ac.rows[0].n,
+      rating_avg: Math.round(Number(r.rows[0].avg) * 10) / 10, rating_count: r.rows[0].n, reviews: reviews.rows,
       listings,
     });
   } catch (e) { sendError(res, 500, e.message); }
@@ -1593,6 +1615,16 @@ app.post('/api/ratings', auth, async (req, res) => {
     if (appRow.status !== 'accepted') return sendError(res, 400, 'You can only rate after an application is accepted.');
     const ratedId = appRow.seeker_id === req.user.id ? appRow.employer_id : appRow.employer_id === req.user.id ? appRow.seeker_id : null;
     if (!ratedId) return sendError(res, 403, 'You can only rate people you worked with on this job.');
+    // One rating per rater per profile: rating the same person again
+    // updates your earlier stars/comment instead of stacking a second
+    // one, so the profile average is never inflated by repeat ratings.
+    const existing = await pool.query('SELECT * FROM ratings WHERE rater_id = $1 AND rated_id = $2', [req.user.id, ratedId]);
+    if (existing.rows.length) {
+      const out = await pool.query(
+        'UPDATE ratings SET stars = $1, comment = $2, application_id = $3 WHERE id = $4 RETURNING *',
+        [s, comment ? String(comment).trim() : null, applicationId, existing.rows[0].id]);
+      return res.json(out.rows[0]);
+    }
     const out = await pool.query(
       'INSERT INTO ratings (application_id, rater_id, rated_id, stars, comment) VALUES ($1,$2,$3,$4,$5) RETURNING *',
       [applicationId, req.user.id, ratedId, s, comment ? String(comment).trim() : null]);
