@@ -461,10 +461,13 @@ table.admin th { background: var(--surface-alt); text-transform: uppercase; font
   display: flex; background: var(--surface); border-top: 1px solid var(--border);
   padding-bottom: env(safe-area-inset-bottom);
 }
-.tab-btn { flex: 1; font: inherit; background: none; border: none; cursor: pointer; color: var(--dim); padding: 0.55rem 0 0.6rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; font-size: 1.1rem; transition: color 0.18s ease, transform 0.18s ease; }
+.tab-btn { flex: 1; font: inherit; background: none; border: none; cursor: pointer; color: var(--dim); padding: 0.7rem 0; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; transition: color 0.18s ease, transform 0.18s ease; }
 .tab-btn:hover { color: var(--accent); }
 .tab-btn:active, .tab-btn.is-pressing { transform: scale(0.96); }
-.tab-btn span { font-size: 0.65rem; font-weight: 800; letter-spacing: 0.06em; }
+/* No visible text label under the tab icon (2026-12-10): the button
+   holds only its icon (plus the unread-count badge on Messages), so
+   there is no label for the glass bubble to overlap. The tab name
+   lives only in the button's aria-label. */
 .tab-btn.active { color: var(--accent); }
 
 /* ---------- toast ---------- */
@@ -1003,7 +1006,7 @@ html[data-theme="dark"] .profile-banner-default {
    when active — that is just var(--text) in each theme. */
 .tab-btn { color: var(--dim); opacity: 0.75; position: relative; z-index: 1; }
 .tab-btn svg {
-  width: 22px; height: 22px; fill: none; stroke: currentColor;
+  width: 24px; height: 24px; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
   display: block; flex-shrink: 0;
   /* Scale from the icon's own centre (SVG default origin is the
@@ -1024,9 +1027,14 @@ html[data-theme="dark"] .profile-banner-default {
    The old 4px dot sat inside the bubble, under the icon, and
    read as a misaligned speck.) The messages count pill (.tab-badge,
    top-right of the button) is not a dot and stays. */
-/* Dragging across the tab bar: the tab under your finger lights up.
-   No background pill here — the glass bubble is the highlight, and
-   a second pill behind the whole button (label included) fought it. */
+/* Dragging across the tab bar: the tab the bubble hovers lights up
+   at once — the bubble magnets onto its icon centre
+   (snapTabBubbleTo in app.js) and the icon zooms inside it — but
+   the tab is NOT entered yet; the switch waits for release. No
+   background pill here — the glass bubble is the highlight, and
+   a second pill behind the whole button fought it. While dragging,
+   the old active tab goes dim (see .tabbar.is-dragging below), so
+   the hovered tab is the only one lit up. */
 .tab-btn.drag-over { color: var(--text); opacity: 1; }
 /* Magnifying-glass effect: the icon inside the bubble zooms up — the
    active tab's icon, and the icon under your finger while you drag —
@@ -1037,6 +1045,19 @@ html[data-theme="dark"] .profile-banner-default {
    of the bubble; the rise-into-the-bubble lift lives in
    .tab-btn.is-zooming (the 140ms pop on landing, see app.js). */
 .tab-btn.active svg, .tab-btn.drag-over svg { transform: scale(1.35); }
+/* Muse hover preview while dragging: the tab you are leaving must
+   NOT stay lit up, or two icons would be zoomed at once and you
+   could not tell which tab the bubble is hovering. While the bar
+   is being dragged the old active tab goes dim and un-zoomed, and
+   ONLY the hovered tab (.drag-over) is bright and zoomed — the
+   bubble magneted onto its icon is the preview, and the panel
+   behind it has not switched yet. The moment the drag ends,
+   .is-dragging leaves and the real active tab lights up again. */
+.tabbar.is-dragging .tab-btn.active { color: var(--dim); opacity: 0.75; }
+.tabbar.is-dragging .tab-btn.active svg { transform: none; }
+.tabbar.is-dragging .tab-btn:hover svg { transform: none; }
+.tabbar.is-dragging .tab-btn.drag-over { color: var(--text); opacity: 1; }
+.tabbar.is-dragging .tab-btn.drag-over svg { transform: scale(1.35); }
 .tab-btn.is-zooming svg { transform: translateY(-3px) scale(1.35); }
 /* No press-shrink on tab buttons: the old scale(0.96) on
    :active/.is-pressing shrank the whole button — icon included —
@@ -1067,13 +1088,11 @@ html[data-theme="dark"] .profile-banner-default {
    when it lands.
    CENTRING (2026-12-10 fix): the bubble is centred on the ICON, not
    on the whole button — positionTabBubble measures the svg's centre
-   and sets the bubble's top to it, because the button also holds a
-   text label below the icon, so the button's middle sits ~10px below
-   the icon's middle and the icon used to sit high inside the bubble.
-   The bubble + icon move as one centred unit: the bubble's transform
-   is translate(-50%,-50%) and the icon scales from its own centre
-   (transform-box: fill-box), so at rest, on tap and while dragging
-   the icon is exactly in the middle of the bubble. */
+   and sets the bubble's top to it. The button now holds only the icon
+   (no text label since 2026-12-10, so the button's middle and the
+   icon's middle agree), but the measurement stays: it is what keeps
+   the icon exactly in the middle of the bubble at rest, on tap and
+   while dragging. */
 .tab-bubble {
   position: absolute; z-index: 0; pointer-events: none;
   top: 50%; left: 0;
@@ -1332,7 +1351,9 @@ html[data-theme="dark"] .profile-banner-default {
   box-shadow: var(--glass-shadow);
 }
 .thread-composer {
-  position: sticky; bottom: 74px; z-index: 30;
+  position: sticky; bottom: 64px; z-index: 30; /* 64px: clears the
+  icon-only tab bar (~46px + safe-area), tightened from 74px when the
+  text labels under the tab icons were removed (2026-12-10). */
   background: var(--glass-bg-strong);
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
   backdrop-filter: blur(16px) saturate(1.4);

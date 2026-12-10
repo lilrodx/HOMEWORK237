@@ -1876,12 +1876,11 @@ function positionTabBubble(tab) {
   bubble.style.width = Math.max(40, btn.offsetWidth - 6) + 'px';
   bubble.style.left = (btn.offsetLeft + btn.offsetWidth / 2) + 'px';
   // Centre the bubble on the ICON, not on the whole button: the
-  // button also holds a text label below the icon (and used to hold
-  // a dot under it), so the button's middle sits ~10px below the
-  // icon's middle — centring on the button is why the icon used to
-  // sit high inside the bubble. The bubble's top is the icon's
-  // centre measured against the bar, so the icon is exactly in the
-  // middle of the bubble at rest, on tap and while dragging.
+  // button holds only its icon (no text label since 2026-12-10), so
+  // the button's middle and the icon's middle agree — but the bubble's
+  // top is still the icon's centre measured against the bar, so the
+  // icon is exactly in the middle of the bubble at rest, on tap and
+  // while dragging.
   const icon = btn.querySelector('svg');
   if (icon && bar) {
     const r = icon.getBoundingClientRect();
@@ -1910,6 +1909,50 @@ function dragTabBubble(clientX) {
   bubble.classList.add('is-dragging');
   bubble.classList.remove('is-zoom');
   bubble.style.left = x + 'px';
+}
+
+/* Muse-style hover preview while dragging (2026-12-10): the tab
+   under the bubble must show IMMEDIATELY that it is the target —
+   without entering it. tabAtPoint finds the tab whose button the
+   finger is actually over, by geometry (button centres against the
+   finger's x), not by elementFromPoint: the finger's y, the badge
+   and the bubble itself made hit-testing unreliable, and midway
+   between two tabs there is no target at all. snapTabBubbleTo then
+   MAGNETS the bubble onto that tab's icon centre — the bubble sits
+   exactly around the hovered icon, the icon zooms to 1.35x and
+   turns full colour (see .drag-over), and the old active tab goes
+   dim while dragging (see .tabbar.is-dragging in CSS), so there is
+   ever only ONE highlighted tab: the one you are hovering. Nothing
+   switches yet — showTab runs only when you lift your finger on a
+   hovered tab (endTabDrag); drag away without lifting and the
+   highlight simply follows the bubble to the next tab. */
+function tabAtPoint(clientX) {
+  let best = null;
+  let bestDist = Infinity;
+  $$('.tab-btn').forEach(b => {
+    const r = b.getBoundingClientRect();
+    if (!r.width) return;
+    const d = Math.abs(clientX - (r.left + r.width / 2));
+    if (d < bestDist) { bestDist = d; best = b; }
+  });
+  if (!best) return null;
+  const r = best.getBoundingClientRect();
+  return (clientX >= r.left && clientX <= r.right) ? best : null;
+}
+function snapTabBubbleTo(btn) {
+  const bubble = document.getElementById('tabBubble');
+  const bar = document.querySelector('.tabbar');
+  if (!bubble || !btn || !btn.offsetWidth) return;
+  bubble.classList.add('is-dragging');
+  bubble.classList.remove('is-zoom');
+  bubble.style.width = Math.max(40, btn.offsetWidth - 6) + 'px';
+  bubble.style.left = (btn.offsetLeft + btn.offsetWidth / 2) + 'px';
+  const icon = btn.querySelector('svg');
+  if (icon && bar) {
+    const r = icon.getBoundingClientRect();
+    const br = bar.getBoundingClientRect();
+    bubble.style.top = (r.top - br.top + r.height / 2) + 'px';
+  }
 }
 
 /* Magnifying zoom bubble for EVERY icon button (not just the tab
@@ -4788,8 +4831,12 @@ function init() {
   $$('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
   // Drag across the tab bar, Muse-style: press and slide your finger
-  // along the bar and the tab under it lights up; lift to switch to
-  // it. A plain tap still just switches, as before.
+  // along the bar and the bubble magnets onto the tab it hovers — that
+  // tab lights up and zooms at once, showing it is the target, but
+  // the tab is NOT entered until you lift your finger on it. Drag
+  // away and the highlight follows the bubble; lift between tabs and
+  // the bubble glides back to the tab you are on. A plain tap still
+  // just switches, as before.
   const tabbar = document.querySelector('.tabbar');
   if (tabbar) {
     let tabDrag = null;
@@ -4810,11 +4857,16 @@ function init() {
       const x = tabDrag.pendingX;
       const y = tabDrag.pendingY;
       if (x == null || y == null) return;
-      // The glass bubble follows your finger along the bar as you
-      // drag it, so you are visibly dragging the bubble itself.
-      dragTabBubble(x);
-      const el = document.elementFromPoint(x, y);
-      const btn = el && el.closest ? el.closest('.tab-btn') : null;
+      // Muse hover preview: the tab the bubble is over shows at
+      // once that it is the target — the bubble MAGNETS onto its
+      // icon centre (snapTabBubbleTo) and the icon zooms up inside
+      // it (.drag-over) — but the tab is NOT entered yet. Between
+      // tabs there is no target: the bubble just follows the finger
+      // (dragTabBubble) and no tab is highlighted. The switch
+      // happens only on release, in endTabDrag.
+      const btn = tabAtPoint(x);
+      if (btn) snapTabBubbleTo(btn);
+      else dragTabBubble(x);
       tabDrag.over = btn;
       $$('.tab-btn').forEach(b => b.classList.toggle('drag-over', b === btn));
     };
