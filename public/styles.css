@@ -468,11 +468,20 @@ table.admin { border-collapse: collapse; width: 100%; font-size: 0.85rem; min-wi
 table.admin th, table.admin td { border: 1px solid var(--border); padding: 0.45rem 0.6rem; text-align: left; vertical-align: top; }
 table.admin th { background: var(--surface-alt); text-transform: uppercase; font-size: 0.75rem; }
 
-/* ---------- bottom tab bar ---------- */
+/* ---------- bottom tab bar: one big floating bubble ----------
+   (2026-12-10) The whole bar IS a big bubble itself: a fully rounded
+   frosted pill that floats above the page, with clear margins on
+   every side — 12px from the left and right edges of the screen and
+   12px (+ the safe area) from the bottom — so its edges never touch
+   the edges of the screen, on any screen size. It is centred with
+   left: 50% + translateX(-50%) and capped at 560px wide. The
+   draggable magnifying bubble inside it is untouched. */
 .tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-  display: flex; background: var(--surface); border-top: 1px solid var(--border);
-  padding-bottom: env(safe-area-inset-bottom);
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 50;
+  width: calc(100% - 24px); max-width: 560px;
+  display: flex; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 999px; box-shadow: var(--shadow);
 }
 .tab-btn { flex: 1; font: inherit; background: none; border: none; cursor: pointer; color: var(--dim); padding: 0.7rem 0; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; transition: color 0.18s ease, transform 0.18s ease; }
 .tab-btn:hover { color: var(--accent); }
@@ -484,7 +493,7 @@ table.admin th { background: var(--surface-alt); text-transform: uppercase; font
 .tab-btn.active { color: var(--accent); }
 
 /* ---------- toast ---------- */
-.toast { position: fixed; left: 50%; bottom: 5rem; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 0.7rem 1.1rem; border-radius: 999px; font-weight: 700; z-index: 100; box-shadow: var(--shadow); max-width: 90vw; text-align: center; }
+.toast { position: fixed; left: 50%; bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 0.7rem 1.1rem; border-radius: 999px; font-weight: 700; z-index: 100; box-shadow: var(--shadow); max-width: 90vw; text-align: center; }
 
 /* ---------- profile ---------- */
 /* Avatar: photo in a circle, or the first initial in a green circle
@@ -559,7 +568,7 @@ html[data-theme="dark"] .avatar { color: #0d1512; }
   h1 { font-size: 3rem; }
   .hero { gap: 3.5rem; }
   .feed { grid-template-columns: repeat(3, 1fr); }
-  .tabbar { max-width: 560px; left: 50%; transform: translateX(-50%); border: 1px solid var(--border); border-bottom: none; border-radius: 16px 16px 0 0; }
+  .tabbar { max-width: 560px; border: 1px solid var(--border); border-radius: 999px; }
 }
 
 /* ---------- small screens: mobile menu + stacking (same look) ---------- */
@@ -1029,19 +1038,20 @@ html[data-theme="dark"] .profile-banner-default {
 .topbar .icon-btn { background: transparent; border-color: var(--glass-border); }
 .lang-select { background: transparent; border-color: var(--glass-border); }
 
-/* --- bottom tab bar: floating glass, monochrome icons --- */
+/* --- bottom tab bar: one big floating glass bubble, monochrome icons --- */
 .tabbar {
   background: var(--glass-bg);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
-  border-top: 1px solid var(--glass-border);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
   box-shadow: var(--glass-shadow);
   /* Horizontal drags along the bar belong to the bubble/tab switch,
      vertical scrolls still go to the page. */
   touch-action: pan-y;
 }
 @media (min-width: 960px) {
-  .tabbar { border-color: var(--glass-border); border-bottom: none; }
+  .tabbar { border-color: var(--glass-border); }
 }
 /* Tab icons are just shapes — thin monochrome outlines, like iOS:
    no colour, no emoji. They sit translucent (dim) at rest and turn
@@ -1394,9 +1404,10 @@ html[data-theme="dark"] .profile-banner-default {
   box-shadow: var(--glass-shadow);
 }
 .thread-composer {
-  position: sticky; bottom: 64px; z-index: 30; /* 64px: clears the
-  icon-only tab bar (~46px + safe-area), tightened from 74px when the
-  text labels under the tab icons were removed (2026-12-10). */
+  position: sticky; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); z-index: 30; /* 74px: clears the
+  floating bubble bar (~46px tall, floating 12px off the bottom, + safe
+  area) with room to spare — tightened from 64px when the bar stopped
+  touching the bottom of the screen (2026-12-10). */
   background: var(--glass-bg-strong);
   -webkit-backdrop-filter: blur(16px) saturate(1.4);
   backdrop-filter: blur(16px) saturate(1.4);
