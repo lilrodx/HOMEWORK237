@@ -1830,14 +1830,34 @@ let tabBubbleZoomTimer = null;
 function positionTabBubble(tab) {
   const bubble = document.getElementById('tabBubble');
   const btn = document.querySelector('.tab-btn[data-tab="' + tab + '"]');
+  const bar = document.querySelector('.tabbar');
   if (!bubble || !btn || !btn.offsetWidth) return;
   bubble.classList.remove('is-dragging');
   bubble.style.width = Math.max(40, btn.offsetWidth - 6) + 'px';
   bubble.style.left = (btn.offsetLeft + btn.offsetWidth / 2) + 'px';
-  // Zoom pop on landing, then settle back to resting size.
+  // Centre the bubble on the ICON, not on the whole button: the
+  // button also holds a text label below the icon (and used to hold
+  // a dot under it), so the button's middle sits ~10px below the
+  // icon's middle — centring on the button is why the icon used to
+  // sit high inside the bubble. The bubble's top is the icon's
+  // centre measured against the bar, so the icon is exactly in the
+  // middle of the bubble at rest, on tap and while dragging.
+  const icon = btn.querySelector('svg');
+  if (icon && bar) {
+    const r = icon.getBoundingClientRect();
+    const br = bar.getBoundingClientRect();
+    bubble.style.top = (r.top - br.top + r.height / 2) + 'px';
+  }
+  // Zoom pop on landing: the bubble pops out and the icon rises up
+  // into it (is-zooming: translateY(-3px) scale(1.35)), then both
+  // settle back exactly centred after 380ms.
   bubble.classList.add('is-zoom');
+  btn.classList.add('is-zooming');
   if (tabBubbleZoomTimer) clearTimeout(tabBubbleZoomTimer);
-  tabBubbleZoomTimer = setTimeout(() => bubble.classList.remove('is-zoom'), 380);
+  tabBubbleZoomTimer = setTimeout(() => {
+    bubble.classList.remove('is-zoom');
+    document.querySelectorAll('.tab-btn.is-zooming').forEach(x => x.classList.remove('is-zooming'));
+  }, 380);
 }
 function dragTabBubble(clientX) {
   const bubble = document.getElementById('tabBubble');
@@ -3679,8 +3699,11 @@ async function loadProfileTab() {
     // POSTS / REVIEWS / SAVED segments can switch what shows under it.
     const postsWrap = $('#profilePostsWrap');
     if (postsWrap) {
-      postsWrap.innerHTML = profileGridHtml(profile.listings);
-      wireProfileGrid(postsWrap, full);
+      // A seeker does not post, so a seeker profile has NO posts section
+      // at all — no grid, no tab, nothing showing his posts. Employers
+      // and landlords keep their listings grid.
+      if ((full.role || '').toLowerCase() === 'seeker') postsWrap.innerHTML = '';
+      else { postsWrap.innerHTML = profileGridHtml(profile.listings); wireProfileGrid(postsWrap, full); }
     }
     $('#profileRatings').innerHTML = ratingsHtml(profile);
     applyProfileSegment();
@@ -3697,12 +3720,22 @@ async function loadProfileTab() {
 }
 
 /** Profile segments — POSTS / REVIEWS / SAVED switch what shows below
-    the profile header (the header itself always stays visible). */
+    the profile header (the header itself always stays visible).
+    A seeker does not post, so a seeker profile has NO posts section:
+    the POSTS tab is hidden for seekers and the profile opens on
+    REVIEWS instead — the seeker sees only applications, reviews and
+    rating (gold stars, no numbers). Employers and landlords keep POSTS. */
 function applyProfileSegment() {
-  const seg = state.profileSegment || 'posts';
-  $$('.profile-seg').forEach(b => b.classList.toggle('active', b.dataset.profileSeg === seg));
+  const isSeeker = state.user && (state.user.role || '').toLowerCase() === 'seeker';
+  let seg = state.profileSegment || 'posts';
+  if (isSeeker && seg === 'posts') { seg = 'reviews'; state.profileSegment = 'reviews'; }
+  $$('.profile-seg').forEach(b => {
+    const isPostsBtn = b.dataset.profileSeg === 'posts';
+    b.classList.toggle('hidden', isSeeker && isPostsBtn);
+    b.classList.toggle('active', b.dataset.profileSeg === seg);
+  });
   const posts = $('#profilePostsWrap'), rev = $('#profileRatingsWrap'), sav = $('#profileSavedWrap');
-  if (posts) posts.classList.toggle('hidden', seg !== 'posts');
+  if (posts) posts.classList.toggle('hidden', isSeeker || seg !== 'posts');
   if (rev) rev.classList.toggle('hidden', seg !== 'reviews');
   if (sav) sav.classList.toggle('hidden', seg !== 'saved');
 }
@@ -3751,9 +3784,10 @@ async function openUserProfile(userId, returnTo) {
   showView('userprofile');
   try {
     const profile = await api('/api/profile/' + encodeURIComponent(userId));
+    const isSeekerProfile = (profile.role || (profile.user && profile.user.role) || '').toLowerCase() === 'seeker';
     card.innerHTML = profileHeaderHtml(profile, { showContact: true }) +
-      profileGridHtml(profile.listings);
-    wireProfileGrid(card, profile);
+      (isSeekerProfile ? '' : profileGridHtml(profile.listings));
+    if (!isSeekerProfile) wireProfileGrid(card, profile);
     ratingsEl.innerHTML = '<h3>' + esc(t('ratingsReviews')) + '</h3>' + ratingsHtml(profile);
   } catch (e) {
     card.innerHTML = '<p class="dim">' + esc(t('profileLoadFail2')) + esc(e.message) + '</p>';
@@ -4690,25 +4724,49 @@ function init() {
   if (tabbar) {
     let tabDrag = null;
     let suppressTabClick = false;
-    tabbar.addEventListener('pointerdown', (ev) => {
-      tabDrag = { x: ev.clientX, moved: false, over: null };
-    });
-    tabbar.addEventListener('pointermove', (ev) => {
+    // 1:1 drag, Muse-style: the bubble must follow the hand exactly,
+    // with no lag, no snapping and no jump. pointermove only queues
+    // the latest finger position; applyTabDrag (below) writes it to
+    // the bubble once per animation frame, so a burst of pointer
+    // events never queues up layout work behind the finger. The
+    // bubble and the icon under it have no transitions while dragging
+    // (see .tabbar.is-dragging in CSS), so nothing lags behind.
+    // setPointerCapture keeps the moves flowing even when the finger
+    // slides off the bar, and the dead zone is 3px (not 8px) so the
+    // bubble starts moving the moment the hand does.
+    const applyTabDrag = () => {
       if (!tabDrag) return;
-      if (Math.abs(ev.clientX - tabDrag.x) > 8) tabDrag.moved = true;
-      if (!tabDrag.moved) return;
+      tabDrag.raf = 0;
+      const x = tabDrag.pendingX;
+      const y = tabDrag.pendingY;
+      if (x == null || y == null) return;
       // The glass bubble follows your finger along the bar as you
       // drag it, so you are visibly dragging the bubble itself.
-      dragTabBubble(ev.clientX);
-      const el = document.elementFromPoint(ev.clientX, ev.clientY);
+      dragTabBubble(x);
+      const el = document.elementFromPoint(x, y);
       const btn = el && el.closest ? el.closest('.tab-btn') : null;
       tabDrag.over = btn;
       $$('.tab-btn').forEach(b => b.classList.toggle('drag-over', b === btn));
+    };
+    tabbar.addEventListener('pointerdown', (ev) => {
+      tabDrag = { x: ev.clientX, moved: false, over: null, raf: 0, pendingX: null, pendingY: null };
+      try { tabbar.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+    tabbar.addEventListener('pointermove', (ev) => {
+      if (!tabDrag) return;
+      if (Math.abs(ev.clientX - tabDrag.x) > 3) tabDrag.moved = true;
+      if (!tabDrag.moved) return;
+      tabbar.classList.add('is-dragging');
+      tabDrag.pendingX = ev.clientX;
+      tabDrag.pendingY = ev.clientY;
+      if (!tabDrag.raf) tabDrag.raf = requestAnimationFrame(applyTabDrag);
     });
     const endTabDrag = () => {
       if (!tabDrag) return;
+      if (tabDrag.raf) cancelAnimationFrame(tabDrag.raf);
       const d = tabDrag;
       tabDrag = null;
+      tabbar.classList.remove('is-dragging');
       $$('.tab-btn').forEach(b => b.classList.remove('drag-over'));
       if (d.moved && d.over) {
         suppressTabClick = true;
@@ -4722,7 +4780,9 @@ function init() {
     };
     tabbar.addEventListener('pointerup', endTabDrag);
     tabbar.addEventListener('pointercancel', () => {
+      if (tabDrag && tabDrag.raf) cancelAnimationFrame(tabDrag.raf);
       tabDrag = null;
+      tabbar.classList.remove('is-dragging');
       $$('.tab-btn').forEach(b => b.classList.remove('drag-over'));
       positionTabBubble(state.currentTab);
     });

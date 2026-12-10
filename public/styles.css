@@ -971,23 +971,43 @@ html[data-theme="dark"] .profile-banner-default {
 .tab-btn svg {
   width: 22px; height: 22px; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  display: block; flex-shrink: 0;
+  /* Scale from the icon's own centre (SVG default origin is the
+     viewport corner, which made the zoom drift off-centre). */
+  transform-origin: center; transform-box: fill-box;
   transition: transform 0.25s ease;
 }
 .tab-btn:hover { color: var(--text); opacity: 1; }
+/* Hover: the icon lifts a little, so the tab feels interactive
+   before you even tap it. (Placed before the active rule so the
+   active 1.35x zoom wins on the active tab.) */
+.tab-btn:hover svg { transform: translateY(-2px) scale(1.18); }
 .tab-btn.active { color: var(--text); opacity: 1; }
-.tab-btn::after {
-  content: ""; width: 4px; height: 4px; border-radius: 50%;
-  background: transparent;
-}
-.tab-btn.active::after { background: var(--text); }
-/* Dragging across the tab bar: the tab under your finger lights up. */
-.tab-btn.drag-over { background: var(--glass-bg-strong); border-radius: 12px; color: var(--text); opacity: 1; }
+/* NO dot under the icon: the active tab is shown by the glass bubble
+   around its icon, not by a dot underneath it. (The old
+   The old 4px dot sat inside the bubble, under the icon, and
+   read as a misaligned speck.) The messages count pill (.tab-badge,
+   top-right of the button) is not a dot and stays. */
+/* Dragging across the tab bar: the tab under your finger lights up.
+   No background pill here — the glass bubble is the highlight, and
+   a second pill behind the whole button (label included) fought it. */
+.tab-btn.drag-over { color: var(--text); opacity: 1; }
 /* Magnifying-glass effect: the icon inside the bubble zooms up — the
    active tab's icon, and the icon under your finger while you drag —
    so the bubble reads as a zoom lens over the tab, like the Muse app.
    The icon stays a colourless shape, black in light mode / white in
-   dark mode when active (var(--text) via .tab-btn.active). */
+   dark mode when active (var(--text) via .tab-btn.active). The zoom
+   is a pure centred scale, so the icon stays exactly in the middle
+   of the bubble; the rise-into-the-bubble lift lives in
+   .tab-btn.is-zooming (the 380ms pop on landing, see app.js). */
 .tab-btn.active svg, .tab-btn.drag-over svg { transform: scale(1.35); }
+.tab-btn.is-zooming svg { transform: translateY(-3px) scale(1.35); }
+/* No press-shrink on tab buttons: the old scale(0.96) on
+   :active/.is-pressing shrank the whole button — icon included —
+   on every tap, so the icon jumped off the bubble's centre at the
+   exact moment the bubble zoomed. The bubble pop is the press
+   feedback now. */
+.tab-btn:active, .tab-btn.is-pressing { transform: none; }
 /* Floating glass bubble: a frosted pill that hovers around the active
    tab's icon — the Muse app / iPhone floating tab indicator. It sits
    behind the tab buttons (z-index 0, pointer-events none, so taps
@@ -999,11 +1019,20 @@ html[data-theme="dark"] .profile-banner-default {
    colourless shape — black in light mode / white in dark mode when
    active, which is just var(--text) via .tab-btn.active.
    Magnifying-glass effect: when you tap a tab the bubble pops out —
-   it zooms up to 1.22× around the icon (and the icon itself zooms to
-   1.35×, see .tab-btn.active svg above), then settles back to its
-   resting size after a moment. While you drag it, it stays zoomed to
-   1.14× so it keeps that magnified-lens look as it glides between
-   tabs, and pops again when it lands. */
+   it zooms up to 1.22× around the icon (and the icon itself rises up
+   into the bubble and zooms to 1.35×, see .tab-btn.is-zooming), then
+   settles back to its resting size after a moment. While you drag it,
+   it stays zoomed to 1.14× so it keeps that magnified-lens look as
+   it glides between tabs, and pops again when it lands.
+   CENTRING (2026-12-10 fix): the bubble is centred on the ICON, not
+   on the whole button — positionTabBubble measures the svg's centre
+   and sets the bubble's top to it, because the button also holds a
+   text label below the icon, so the button's middle sits ~10px below
+   the icon's middle and the icon used to sit high inside the bubble.
+   The bubble + icon move as one centred unit: the bubble's transform
+   is translate(-50%,-50%) and the icon scales from its own centre
+   (transform-box: fill-box), so at rest, on tap and while dragging
+   the icon is exactly in the middle of the bubble. */
 .tab-bubble {
   position: absolute; z-index: 0; pointer-events: none;
   top: 50%; left: 0;
@@ -1015,10 +1044,18 @@ html[data-theme="dark"] .profile-banner-default {
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   box-shadow: var(--glass-shadow);
-  transition: left 0.28s ease, width 0.28s ease, transform 0.28s ease;
+  /* Spring glide to the tapped tab (slight overshoot, Muse-like);
+     left/top are set by JS, transform by the zoom/drag classes. */
+  transition: left 0.32s cubic-bezier(0.22, 1.4, 0.36, 1), top 0.32s cubic-bezier(0.22, 1.4, 0.36, 1), width 0.28s ease, transform 0.28s ease;
 }
 .tab-bubble.is-dragging { transition: none; transform: translate(-50%, -50%) scale(1.14); }
 .tab-bubble.is-zoom { transform: translate(-50%, -50%) scale(1.22); }
+/* While the bubble is being dragged, nothing may transition: the
+   bubble follows the finger 1:1 on the next animation frame (see
+   applyTabDrag in app.js) and the icon under it must not lag behind
+   on its own 0.25s scale transition either. */
+.tabbar.is-dragging .tab-bubble { transition: none; }
+.tabbar.is-dragging .tab-btn svg { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .tab-bubble { transition: none; }
   .tab-bubble.is-zoom, .tab-bubble.is-dragging { transform: translate(-50%, -50%) scale(1); }
