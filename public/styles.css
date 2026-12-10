@@ -850,6 +850,13 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 .photo-sheet-row .icon-svg { width: 20px; height: 20px; flex: 0 0 auto; }
 .photo-sheet-row:hover, .photo-sheet-row:focus-visible { background: var(--surface-alt); }
 .photo-sheet-cancel { justify-content: center; color: var(--dim); }
+/* Compact install prompt: same glassy bottom sheet as the photo sheet,
+   app icon on top, one big button, one short line. */
+.install-sheet-card { text-align: center; }
+.install-sheet-icon { width: 56px; height: 56px; border-radius: 14px; display: block; margin: 0.2rem auto 0.5rem; }
+.install-sheet-lead { margin: 0 0 0.8rem; font-size: 0.9rem; }
+.install-sheet-add { width: 100%; justify-content: center; }
+.install-sheet-steps { margin: 0.8rem 0 0.2rem; font-size: 0.82rem; }
 .profile-banner-default { width: 100%; height: 100%;
   background: linear-gradient(120deg, #0b6b3a 0%, #2f9e5f 45%, #f2c94c 100%); }
 html[data-theme="dark"] .profile-banner-default {

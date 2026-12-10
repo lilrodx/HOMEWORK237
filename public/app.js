@@ -60,7 +60,8 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
   moon: '<path d="M20 13A8 8 0 1 1 11 4a6.5 6.5 0 0 0 9 9z"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  menu: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>',
   heart: '<path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
   download: '<path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M4 21h16"/>',
@@ -870,6 +871,10 @@ Object.assign(I18N.en, {
   installBrowserSteps: 'In your browser menu, tap “Install app” or “Add to Home screen”. If you do not see it, open this site in Chrome on Android.',
   installAdded: 'Tap INSTALL APP, then confirm — HomeWork237 will be added to your home screen.',
   installDone: 'HomeWork237 is already installed on this phone — open it from your home screen.',
+  installShareHint: 'Share sheet opened — tap “Add to Home Screen” there.',
+  installSheetTitle: 'INSTALL HOMEWORK237',
+  installSheetLead: 'Add it to your home screen — one tap, then it opens like an app.',
+  installSheetAdd: 'ADD TO HOME SCREEN',
   languageSaved: 'Language saved.',
   languageSaveFail: 'Could not save language: ',
   // Post form
@@ -1284,6 +1289,10 @@ Object.assign(I18N.fr, {
   installBrowserSteps: 'Dans le menu de votre navigateur, touchez « Installer l’application » ou « Ajouter à l’écran d’accueil ». Si vous ne le voyez pas, ouvrez ce site dans Chrome sur Android.',
   installAdded: 'Touchez INSTALLER L’APPLI, puis confirmez — HomeWork237 sera ajouté à votre écran d’accueil.',
   installDone: 'HomeWork237 est déjà installé sur ce téléphone — ouvrez-le depuis votre écran d’accueil.',
+  installShareHint: 'La feuille de partage est ouverte — touchez « Sur l’écran d’accueil ».',
+  installSheetTitle: 'INSTALLER HOMEWORK237',
+  installSheetLead: 'Ajoutez-la à votre écran d’accueil — une touche, puis elle s’ouvre comme une appli.',
+  installSheetAdd: 'AJOUTER À L’ÉCRAN D’ACCUEIL',
   languageSaved: 'Langue enregistrée.',
   languageSaveFail: 'Impossible d’enregistrer la langue : ',
   postJobT: 'PUBLIER UN EMPLOI', postHouseT: 'PROPOSER UN LOGEMENT',
@@ -1722,6 +1731,10 @@ Object.assign(I18N.pidgin, {
   installBrowserSteps: 'For your browser menu, tap “Install app” or “Add to Home screen”. If you no see am, open dis site for Chrome for Android.',
   installAdded: 'Tap INSTALL APP, then confirm — dem go add HomeWork237 for your home screen.',
   installDone: 'HomeWork237 don already install for dis phone — open am from your home screen.',
+  installShareHint: 'Share sheet don open — tap “Add to Home Screen” for dia.',
+  installSheetTitle: 'INSTALL HOMEWORK237',
+  installSheetLead: 'Add am for your home screen — one tap, den e go open like app.',
+  installSheetAdd: 'ADD TO HOME SCREEN',
   languageSaved: 'Language don save.',
   languageSaveFail: 'E no fit save language: ',
   postJobT: 'POST WOK', postHouseT: 'POST HAUS',
@@ -4749,16 +4762,21 @@ function initResponsive() {
 /* ---------- wire everything up ---------- */
 
 /* ---------- installable app (PWA): service worker + Install button ----------
-   Why the install icon was missing: the manifest was only reachable as
-   manifest.webmanifest (manifest.json returned the homepage), the
-   manifest had no 192px icon, no service worker was registered, and
-   there was no visible Install button. All four are fixed here:
-   public/manifest.json + public/icon-192.png + public/sw.js, and the
-   INSTALL APP buttons on the landing page and in Menu / Settings.
-   - Android/Chrome: beforeinstallprompt is captured; tapping INSTALL APP
-     shows Chrome's own install prompt.
-   - iPhone/Safari: no install prompt exists, so tapping shows the
-     Share > Add to Home Screen steps instead.
+   One tap, same behaviour on EVERY device (founder 2026-12-10: "when
+   anyone taps INSTALL APP, on any device, they should immediately see
+   the prompt to download / install / add it — one tap, same behaviour
+   everywhere, no long procedures"). Tapping INSTALL APP always opens a
+   prompt at once — never a wall of instructions:
+   - Chrome/Edge on desktop and Android: beforeinstallprompt is captured;
+     tapping shows the browser's own install prompt.
+   - iPhone/iPad (Chrome and Safari) and macOS Safari: Apple gives no
+     install prompt at all, so tapping opens the system's own share sheet
+     (navigator.share) at once — "Add to Home Screen" is one tap inside
+     it. That is the closest Apple allows; no website can add itself to
+     the home screen without the user tapping that row.
+   - A browser with neither (e.g. desktop Firefox): our own compact
+     install sheet pops up at once — app icon, one big ADD TO HOME
+     SCREEN button and one short line — never a procedures page.
    - Already installed (standalone display): the buttons hide and a note
      says the app is already on the home screen. */
 let deferredInstallPrompt = null;
@@ -4776,20 +4794,20 @@ function showInstallNote(text) {
     if (el) { el.textContent = text; el.classList.remove('hidden'); }
   });
 }
-function updateInstallButtons() {
-  const hero = $('#installBtnHero');
-  const menu = $('#installBtnMenu');
-  if (isStandalone()) {
-    if (hero) hero.classList.add('hidden');
-    if (menu) menu.classList.add('hidden');
-    showInstallNote(t('installDone'));
-    return;
-  }
-  // Show the button whenever we can install (Chrome prompt ready) or
-  // on iPhone (manual steps). On other desktop browsers the button
-  // still shows, and the tap explains the browser-menu steps.
-  if (hero) hero.classList.remove('hidden');
-  if (menu) menu.classList.remove('hidden');
+/* Compact install prompt for browsers with no native prompt and no
+   share sheet: one big button, one short line, close. The one short
+   line is the platform's own steps (iPhone: Share > Add to Home
+   Screen; other: browser menu > Install) — never a procedures page. */
+function openInstallSheet() {
+  const sheet = $('#installSheet');
+  if (!sheet) return;
+  const steps = $('#installSheetSteps');
+  if (steps) steps.textContent = t(isIosDevice() ? 'installIosSteps' : 'installBrowserSteps');
+  sheet.classList.remove('hidden');
+}
+function closeInstallSheet() {
+  const sheet = $('#installSheet');
+  if (sheet) sheet.classList.add('hidden');
 }
 async function promptInstall() {
   if (deferredInstallPrompt) {
@@ -4800,11 +4818,33 @@ async function promptInstall() {
       const choice = await promptEvent.userChoice;
       if (choice && choice.outcome === 'accepted') showInstallNote(t('installAdded'));
       updateInstallButtons();
-    } catch (_) { showInstallNote(t('installBrowserSteps')); }
+    } catch (_) { openInstallSheet(); }
     return;
   }
-  if (isIosDevice()) { showInstallNote(t('installIosSteps')); return; }
-  showInstallNote(t('installBrowserSteps'));
+  // Same one-tap prompt on iPhone, iPad and any browser with a share
+  // sheet: the system's own sheet opens at once, no steps shown first.
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'HomeWork237', text: t('installSheetLead'), url: location.origin + '/' });
+      showInstallNote(t('installShareHint'));
+    } catch (_) { /* user closed the share sheet: nothing to do */ }
+    return;
+  }
+  openInstallSheet();
+}
+function updateInstallButtons() {
+  const hero = $('#installBtnHero');
+  const menu = $('#installBtnMenu');
+  if (isStandalone()) {
+    if (hero) hero.classList.add('hidden');
+    if (menu) menu.classList.add('hidden');
+    showInstallNote(t('installDone'));
+    return;
+  }
+  // Show the button on every device: tapping it always opens a prompt
+  // at once (browser install prompt, share sheet, or the compact sheet).
+  if (hero) hero.classList.remove('hidden');
+  if (menu) menu.classList.remove('hidden');
 }
 function initInstallApp() {
   // Service worker: required for Chrome to offer "Install app".
@@ -4824,6 +4864,19 @@ function initInstallApp() {
   if (hero) hero.addEventListener('click', promptInstall);
   const menu = $('#installBtnMenu');
   if (menu) menu.addEventListener('click', promptInstall);
+  // Compact install sheet (fallback prompt): its big button runs the
+  // same one-tap flow again; with no prompt and no share sheet there is
+  // nothing left to open, so it just closes — the one short line inside
+  // the sheet is all that browser needs.
+  const sheetAdd = $('#installSheetAdd');
+  if (sheetAdd) sheetAdd.addEventListener('click', async () => {
+    if (deferredInstallPrompt || navigator.share) { closeInstallSheet(); await promptInstall(); }
+    else closeInstallSheet();
+  });
+  const sheetClose = $('#installSheetClose');
+  if (sheetClose) sheetClose.addEventListener('click', closeInstallSheet);
+  const sheetBackdrop = $('#installSheetBackdrop');
+  if (sheetBackdrop) sheetBackdrop.addEventListener('click', closeInstallSheet);
   updateInstallButtons();
 }
 

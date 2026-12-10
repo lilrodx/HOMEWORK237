@@ -30,7 +30,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208ao">
+  <link rel="stylesheet" href="styles.css?v=20261208ap">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -817,6 +817,21 @@
   </main>
 
   <div id="toast" class="toast hidden" role="status"></div>
+
+  <!-- Compact install prompt (one tap, every device): shown only when
+       the browser has no install prompt and no share sheet. One big
+       button, one short line — never a procedures page. -->
+  <div class="photo-sheet hidden" id="installSheet" role="dialog" aria-modal="true" aria-labelledby="installSheetTitle">
+    <button class="photo-sheet-backdrop" type="button" id="installSheetBackdrop" aria-label="Close"></button>
+    <div class="photo-sheet-card install-sheet-card">
+      <img class="install-sheet-icon" src="/icon-192.png" alt="" aria-hidden="true">
+      <h3 id="installSheetTitle" data-i18n="installSheetTitle">INSTALL HOMEWORK237</h3>
+      <p class="dim install-sheet-lead" data-i18n="installSheetLead">Add it to your home screen — one tap, then it opens like an app.</p>
+      <button class="btn btn-primary install-sheet-add" type="button" id="installSheetAdd" data-i18n="installSheetAdd">ADD TO HOME SCREEN</button>
+      <p class="dim install-sheet-steps" id="installSheetSteps" role="status"></p>
+      <button class="photo-sheet-row photo-sheet-cancel" type="button" id="installSheetClose" data-i18n="cancel">CANCEL</button>
+    </div>
+  </div>
   <!-- Floating glass zoom bubble: one bubble that pops out
        around ANY icon button you tap (bell, eye, search, voice,
        theme, nav…) and magnifies the icon like a zoom lens, the
@@ -838,6 +853,6 @@
       <button type="button" class="photo-sheet-row photo-sheet-cancel" data-action="close-photo-sheet"><span data-i18n="cancel">CANCEL</span></button>
     </div>
   </div>
-  <script src="app.js?v=20261208ao"></script>
+  <script src="app.js?v=20261208ap"></script>
 </body>
 </html>
