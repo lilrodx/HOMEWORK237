@@ -30,7 +30,7 @@
   <meta name="twitter:title" content="HomeWork237 — Find Work. Find a Home.">
   <meta name="twitter:description" content="Find work. Find a home. Without being cheated. Jobs and houses in Cameroon, in one place, at a fair price.">
   <meta name="twitter:image" content="https://homework237.onrender.com/social-preview.png">
-  <link rel="stylesheet" href="styles.css?v=20261208ak">
+  <link rel="stylesheet" href="styles.css?v=20261208al">
 </head>
 <body>
   <!-- ============ TOP NAV (landing + logged-in header) ============ -->
@@ -221,7 +221,7 @@
         </div>
 
         <form id="loginForm" class="form">
-          <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" required autocomplete="email"></label>
+          <label><span data-i18n="usernameOrEmail">USERNAME OR EMAIL</span> <input type="text" name="identifier" required autocomplete="username" placeholder="Username or email" data-i18n-ph="usernameOrEmailPh"></label>
           <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" name="password" id="loginPassword" required autocomplete="current-password"><button class="pw-eye" type="button" data-eye="loginPassword" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <div id="twoFactorLoginBox" class="hidden">
             <p class="dim" data-i18n="twoFactorLoginLead">This account has two-factor authentication on. Enter the 6-digit code from your authenticator app (or a backup code).</p>
@@ -241,8 +241,8 @@
 
         <form id="forgotForm" class="form hidden">
           <h3 data-i18n="resetTitle">RESET YOUR PASSWORD</h3>
-          <p class="dim" data-i18n="resetLead">Enter the email of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the site owner for your reset link.</p>
-          <label><span data-i18n="email">EMAIL</span> <input type="email" id="forgotEmail" required autocomplete="email"></label>
+          <p class="dim" data-i18n="resetLead">Enter the email or username of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the site owner for your reset link.</p>
+          <label><span data-i18n="emailOrUsername">EMAIL OR USERNAME</span> <input type="text" id="forgotEmail" required autocomplete="username"></label>
           <button class="btn btn-primary btn-block" type="submit" data-i18n="resetSend">SEND RESET LINK</button>
           <p class="form-msg" id="forgotMsg" role="status"></p>
           <p class="center"><button class="btn btn-ghost" type="button" id="forgotBack" data-i18n="backLogin">← BACK TO LOG IN</button></p>
@@ -260,6 +260,9 @@
 
         <form id="registerForm" class="form hidden">
           <label><span data-i18n="fullName">FULL NAME</span> <input type="text" name="name" required autocomplete="name"></label>
+          <label><span data-i18n="username">USERNAME</span> <input type="text" name="username" id="registerUsername" required autocomplete="username" placeholder="e.g. amina237" data-i18n-ph="usernamePh" minlength="3" maxlength="20"></label>
+          <p class="dim" data-i18n="usernameHint">Your sign-in name — 3 to 20 letters, numbers or _, starting with a letter. You will use it to log in instead of your email.</p>
+          <p class="form-msg" id="usernameMsg" role="status"></p>
           <label><span data-i18n="email">EMAIL</span> <input type="email" name="email" required autocomplete="email"></label>
           <label><span data-i18n="password">PASSWORD</span> <span class="pw-wrap"><input type="password" name="password" id="registerPassword" required minlength="8" autocomplete="new-password"><button class="pw-eye" type="button" data-eye="registerPassword" aria-label="Show password"><svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
           <ul class="pw-rules" id="registerPwRules"></ul>
@@ -471,6 +474,9 @@
           </div>
           <h4 class="form-section">ABOUT</h4>
           <label><span data-i18n="fullName">FULL NAME</span> <input type="text" name="name" id="pfName"></label>
+          <label><span data-i18n="username">USERNAME</span> <input type="text" name="username" id="pfUsername" autocomplete="username" placeholder="e.g. amina237" data-i18n-ph="usernamePh" minlength="3" maxlength="20"></label>
+          <p class="dim" data-i18n="usernameHint">Your sign-in name — 3 to 20 letters, numbers or _, starting with a letter. You will use it to log in instead of your email.</p>
+          <p class="form-msg" id="pfUsernameMsg" role="status"></p>
           <label><span data-i18n="phone">PHONE</span> <input type="tel" name="phone" id="pfPhone"></label>
           <label><span data-i18n="town">TOWN</span>
             <select name="city" id="pfCity">
@@ -832,6 +838,6 @@
       <button type="button" class="photo-sheet-row photo-sheet-cancel" data-action="close-photo-sheet"><span data-i18n="cancel">CANCEL</span></button>
     </div>
   </div>
-  <script src="app.js?v=20261208ak"></script>
+  <script src="app.js?v=20261208al"></script>
 </body>
 </html>

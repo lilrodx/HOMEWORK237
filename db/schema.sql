@@ -209,6 +209,12 @@ alter table messages add column if not exists read_at timestamptz;
 -- user already picked one. Default 'en'.
 alter table users add column if not exists language text check (language in ('en','fr','pidgin')) default 'en';
 
+-- Username login (2026-12-10): a short sign-in name, so nobody has to
+-- type their email or phone every time. Unique, stored lowercase; NULL
+-- for accounts created before usernames existed (they pick one in
+-- Profile). Multiple NULLs are fine under a Postgres unique constraint.
+alter table users add column if not exists username text unique;
+
 -- Account security (2026-12-08): two-factor authentication (TOTP), and
 -- token versioning so "log out everywhere" can invalidate old logins.
 -- 2FA secret is stored server-side only, never returned except at setup

@@ -187,6 +187,10 @@ label { display: block; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.8
 .form-msg.error { color: var(--red); }
 .form-msg.ok { color: var(--accent); }
 .notice { background: var(--accent-soft); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.9rem; }
+/* Pick-a-username prompt on a profile that has no username yet: the
+   same soft notice look, with the button underneath the words. */
+.username-prompt { background: var(--accent-soft); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.9rem; font-size: 0.9rem; margin-bottom: 0.8rem; }
+.username-prompt p { margin: 0 0 0.6rem; }
 
 /* ---------- landing ---------- */
 /* Hero: proper horizontal two-column layout — text on one side, photo on the

@@ -77,6 +77,20 @@ function strongPassword(pw) {
 }
 const STRONG_PASSWORD_MSG = 'Your password must be at least 8 characters and include a letter, a number and a special character (like ! @ # $).';
 
+/** Username (2026-12-10): the easy sign-in name, so nobody has to type
+    their email or phone every time. 3–20 characters, letters, numbers
+    and underscore only, must start with a letter (so a username can
+    never be mistaken for a phone number). Stored lowercase; a leading
+    '@' typed by the user is stripped. Returns the normalised username,
+    or null when the value does not follow the rules. */
+function validateUsername(value) {
+  const v = String(value || '').trim().toLowerCase().replace(/^@/, '');
+  if (!/^[a-z][a-z0-9_]{2,19}$/.test(v)) return null;
+  return v;
+}
+const USERNAME_RULES_MSG = 'Choose a username of 3 to 20 characters: letters, numbers and underscore only, starting with a letter (for example amina237).';
+const USERNAME_TAKEN_MSG = 'That username is already taken. Try another one.';
+
 /** Two-factor authentication (TOTP, RFC 6238) — no email sender needed:
     the user adds the secret to any authenticator app (Google
     Authenticator, Microsoft Authenticator, …) and types the 6-digit code
@@ -1240,40 +1254,105 @@ app.post('/api/contact', async (req, res) => {
 
 // --- Auth ------------------------------------------------------------------
 app.post('/api/auth/register', async (req, res) => {
-  const { name, email, password, passwordConfirm, role, phone, city, idCardNumber, id_card_number, language } = req.body || {};
+  const { name, email, password, passwordConfirm, role, phone, city, idCardNumber, id_card_number, language, username } = req.body || {};
   if (!name || !email || !password) return sendError(res, 400, 'Name, email and password are required.');
   if (!['seeker', 'employer', 'landlord'].includes(role)) return sendError(res, 400, 'Pick a role: seeker, employer or landlord.');
   if (passwordConfirm !== undefined && String(passwordConfirm) !== String(password)) return sendError(res, 400, 'The two passwords do not match.');
   if (!strongPassword(password).ok) return sendError(res, 400, STRONG_PASSWORD_MSG);
+  // Username: the sign-up form requires one, but the API tolerates it
+  // missing (older clients, social sign-in) — an account without one
+  // just picks it later in Profile. When given, it must follow the
+  // rules and be free; the check happens here so the error names the
+  // username, not the email.
+  let normUsername = null;
+  if (username !== undefined && String(username).trim() !== '') {
+    normUsername = validateUsername(username);
+    if (!normUsername) return sendError(res, 400, USERNAME_RULES_MSG);
+  }
   if (language !== undefined && !validLang(language)) return sendError(res, 400, 'Language must be en, fr or pidgin.');
   const idCard = hashIdCardNumber(idCardNumber || id_card_number);
   if ((idCardNumber || id_card_number) && !idCard) return sendError(res, 400, 'That does not look like an ID card number. ' + ID_CARD_FORMAT_HINT);
   try {
+    if (normUsername) {
+      const taken = await pool.query('SELECT id FROM users WHERE username = $1', [normUsername]);
+      if (taken.rows[0]) return sendError(res, 409, USERNAME_TAKEN_MSG);
+    }
     const hash = await bcrypt.hash(String(password), 10);
     const { rows } = await pool.query(
-      `INSERT INTO users (name, email, password_hash, role, phone, city, is_owner, has_id_card, id_card_number_hash, id_card_last4, language)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      `INSERT INTO users (name, email, password_hash, role, phone, city, is_owner, has_id_card, id_card_number_hash, id_card_last4, language, username)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
       [String(name).trim(), String(email).trim().toLowerCase(), hash, role,
        phone ? String(phone).trim() : null, city ? String(city).trim() : null,
        String(email).trim().toLowerCase() === OWNER_EMAIL,
        !!idCard, idCard ? idCard.hash : null, idCard ? idCard.last4 : null,
-       validLang(language) || 'en']);
+       validLang(language) || 'en', normUsername]);
     const user = publicUser(rows[0]);
     res.status(201).json({ user, token: signToken(user) });
   } catch (e) {
-    if (e.code === '23505') return sendError(res, 409, 'An account with that email already exists. Try logging in.');
+    if (e.code === '23505') {
+      // A race lost to another sign-up, or the pre-check above missed
+      // it: name the field that is taken instead of guessing.
+      if (/username/i.test(e.constraint || '') || (normUsername && (await pool.query('SELECT id FROM users WHERE username = $1', [normUsername])).rows[0])) {
+        return sendError(res, 409, USERNAME_TAKEN_MSG);
+      }
+      return sendError(res, 409, 'An account with that email already exists. Try logging in.');
+    }
     sendError(res, 500, e.message);
   }
 });
 
-app.post('/api/auth/login', async (req, res) => {
-  const { email, password } = req.body || {};
-  if (!email || !password) return sendError(res, 400, 'Email and password are required.');
+// Username availability, for the live check while signing up (and
+// while picking one in Profile): { available: true/false }. A badly
+// formed username is a 400 with the rules, so the form can say why.
+app.get('/api/auth/username-available', async (req, res) => {
+  const norm = validateUsername((req.query && req.query.username) || '');
+  if (!norm) return sendError(res, 400, USERNAME_RULES_MSG);
   try {
-    const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [String(email).trim().toLowerCase()]);
-    const user = rows[0];
+    const { rows } = await pool.query('SELECT id FROM users WHERE username = $1', [norm]);
+    res.json({ available: !rows[0], username: norm });
+  } catch (e) { sendError(res, 500, e.message); }
+});
+
+/** Find an account by whatever the user typed in the login box: a
+    username, an email, or a phone number. Email wins when the text
+    contains '@'; otherwise the username is tried first (usernames
+    always start with a letter, so they can never be a phone number),
+    then the phone — compared digits-only, so spaces, dashes and a
+    leading + do not matter. Returns the user row or null. */
+async function findUserByIdentifier(identifier) {
+  const raw = String(identifier || '').trim();
+  if (!raw) return null;
+  // A leading '@' is just how people type a username — strip it
+  // first, so '@serge237' is a username, not a broken email.
+  const noAt = raw.replace(/^@/, '');
+  if (noAt.includes('@')) {
+    const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [noAt.toLowerCase()]);
+    return rows[0] || null;
+  }
+  const norm = validateUsername(raw);
+  if (norm) {
+    const { rows } = await pool.query('SELECT * FROM users WHERE username = $1', [norm]);
+    if (rows[0]) return rows[0];
+  }
+  const digits = noAt.replace(/\D/g, '');
+  if (digits.length >= 6) {
+    const { rows } = await pool.query('SELECT * FROM users WHERE phone IS NOT NULL');
+    const hit = rows.find((u) => String(u.phone || '').replace(/\D/g, '') === digits);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+app.post('/api/auth/login', async (req, res) => {
+  // `identifier` is the login box: username, email or phone. `email`
+  // is kept so older clients still work.
+  const { email, identifier, username, password } = req.body || {};
+  const idValue = identifier || username || email;
+  if (!idValue || !password) return sendError(res, 400, 'Username or email and password are required.');
+  try {
+    const user = await findUserByIdentifier(idValue);
     if (!user || !(await bcrypt.compare(String(password), user.password_hash))) {
-      return sendError(res, 401, 'Wrong email or password.');
+      return sendError(res, 401, 'Wrong username, email or password.');
     }
     const pub = publicUser(user);
     if (user.two_factor_enabled) {
@@ -1479,10 +1558,19 @@ async function findOrCreateSocial(provider, profile, role) {
   if (!profile.email) throw new Error('No email address was shared by ' + provider + '. Please sign up with email + password instead.');
   // Social accounts have no password to type: store a random unusable hash.
   const hash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+  // Give the account a username from the email name when it fits the
+  // rules and is free (e.g. amina from amina@example.com) — the user
+  // can change it in Profile, and one is suggested, never forced.
+  let socialUsername = null;
+  const guess = String(profile.email.split('@')[0] || '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (validateUsername(guess)) {
+    const taken = await pool.query('SELECT id FROM users WHERE username = $1', [guess]);
+    if (!taken.rows[0]) socialUsername = guess;
+  }
   const ins = await pool.query(
-    `INSERT INTO users (name, email, password_hash, role, avatar_url, ${col})
-     VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-    [String(profile.name || 'HomeWork237 user').trim(), String(profile.email).trim().toLowerCase(), hash, role, profile.picture || null, pid]);
+    `INSERT INTO users (name, email, password_hash, role, avatar_url, ${col}, username)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+    [String(profile.name || 'HomeWork237 user').trim(), String(profile.email).trim().toLowerCase(), hash, role, profile.picture || null, pid, socialUsername]);
   return ins.rows[0];
 }
 function oauthFinish(res, user) {
@@ -1606,15 +1694,17 @@ function resetTokenHash(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 app.post('/api/auth/forgot-password', async (req, res) => {
-  const email = String((req.body && req.body.email) || '').trim().toLowerCase();
-  const neutralSent = 'If an account exists for that email, a reset link has been sent to that email.';
-  const neutralOwner = 'If an account exists for that email, a reset link has been created. No email sender is set up yet — ask the site owner for your reset link.';
+  // The box takes an email OR a username — the reset link still goes
+  // to the account's email, so nobody has to type their email here.
+  const idValue = String((req.body && (req.body.email || req.body.identifier || req.body.username)) || '').trim();
+  const neutralSent = 'If an account exists for that email or username, a reset link has been sent to that email.';
+  const neutralOwner = 'If an account exists for that email or username, a reset link has been created. No email sender is set up yet — ask the site owner for your reset link.';
   const neutral = emailConfigured() ? neutralSent : neutralOwner;
-  if (!email) return res.json({ message: neutral });
+  if (!idValue) return res.json({ message: neutral });
   try {
-    const { rows } = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
-    const user = rows[0];
+    const user = await findUserByIdentifier(idValue);
     if (user) {
+      const email = user.email;
       const token = crypto.randomBytes(32).toString('hex');
       await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1 AND (expires_at < now() OR used_at IS NOT NULL)", [user.id]);
       await pool.query(
@@ -1649,11 +1739,12 @@ app.post('/api/auth/reset-password', async (req, res) => {
 // it to the owner (who sends it to the user directly). The raw token is
 // only ever shown here, to the owner, once.
 app.post('/api/admin/reset-link', auth, requireOwner, async (req, res) => {
-  const { userId, email } = req.body || {};
+  const { userId, email, username } = req.body || {};
   try {
     let user = null;
     if (userId) user = (await pool.query('SELECT id, email FROM users WHERE id = $1', [userId])).rows[0];
     else if (email) user = (await pool.query('SELECT id, email FROM users WHERE email = $1', [String(email).trim().toLowerCase()])).rows[0];
+    else if (username) user = (await findUserByIdentifier(username)) || null;
     if (!user) return sendError(res, 404, 'No account with that email.');
     const token = crypto.randomBytes(32).toString('hex');
     await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1 AND (expires_at < now() OR used_at IS NOT NULL)", [user.id]);
@@ -1665,9 +1756,25 @@ app.post('/api/admin/reset-link', auth, requireOwner, async (req, res) => {
 });
 
 app.patch('/api/profile', auth, upload.fields([{ name: 'avatar', maxCount: 1 }, { name: 'banner', maxCount: 1 }]), async (req, res) => {
-  const { name, phone, city, bio, skills, hasIdCard, has_id_card, removeAvatar, removeBanner, idCardNumber, id_card_number, language } = req.body || {};
+  const { name, phone, city, bio, skills, hasIdCard, has_id_card, removeAvatar, removeBanner, idCardNumber, id_card_number, language, username } = req.body || {};
   if (language !== undefined && !validLang(language)) return sendError(res, 400, 'Language must be en, fr or pidgin.');
+  // Username: pick one here (or change it) — this is how accounts
+  // created before usernames existed get one, so they can sign in
+  // with it next time. Same rules as sign-up; a taken name is a 409
+  // that names the username. An empty value leaves the current
+  // username alone (it can never be wiped by accident).
+  let newUsername = null; // null = leave unchanged
+  if (username !== undefined && String(username).trim() !== '') {
+    newUsername = validateUsername(username);
+    if (!newUsername) return sendError(res, 400, USERNAME_RULES_MSG);
+  }
   try {
+    // Taken-name check lives inside the try: a database error here is
+    // a 500, never an unhandled rejection.
+    if (newUsername) {
+      const taken = await pool.query('SELECT id FROM users WHERE username = $1 AND id <> $2', [newUsername, req.user.id]);
+      if (taken.rows[0]) return sendError(res, 409, USERNAME_TAKEN_MSG);
+    }
     const files = req.files || {};
     const avatarFile = files.avatar && files.avatar[0];
     const bannerFile = files.banner && files.banner[0];
@@ -1716,8 +1823,9 @@ app.patch('/api/profile', auth, upload.fields([{ name: 'avatar', maxCount: 1 }, 
        id_card_last4 = COALESCE($8, id_card_last4),
        avatar_url = $9,
        banner_url = $10,
-       language = COALESCE($11, language)
-       WHERE id = $12 RETURNING *`,
+       language = COALESCE($11, language),
+       username = COALESCE($12, username)
+       WHERE id = $13 RETURNING *`,
       [name ? String(name).trim() : null, phone ? String(phone).trim() : null,
        city ? String(city).trim() : null, bio ? String(bio).trim() : null,
        skills !== undefined ? String(skills).trim() : null,
@@ -1725,7 +1833,7 @@ app.patch('/api/profile', auth, upload.fields([{ name: 'avatar', maxCount: 1 }, 
        idNum ? idNum.hash : null, idNum ? idNum.last4 : null,
        avatarUrl === undefined ? req.user.avatar_url : avatarUrl,
        bannerUrl === undefined ? req.user.banner_url : bannerUrl,
-       language !== undefined ? language : null, req.user.id]);
+       language !== undefined ? language : null, newUsername, req.user.id]);
     res.json(publicUser(rows[0]));
   } catch (e) {
     // A photo-service failure (e.g. the Supabase service key in Render is
@@ -1766,7 +1874,7 @@ app.get('/api/profile/:id', async (req, res) => {
       .map((r) => ({ ...publicListing(r, null), type: 'house', poster_has_id_card: !!user.has_id_card }));
     const listings = [...postedJobs, ...postedHouses].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     res.json({
-      id: user.id, name: user.name, role: user.role, city: user.city, bio: user.bio,
+      id: user.id, name: user.name, username: user.username || null, role: user.role, city: user.city, bio: user.bio,
       // Contact details are public on the profile, by the founder's
       // decision (2026-12-10): phone and email are shown to everybody
       // visiting the profile, so people can reach each other. The ID
@@ -2511,7 +2619,7 @@ app.post('/api/reports', auth, async (req, res) => {
 app.get('/api/admin/overview', auth, requireOwner, async (_req, res) => {
   try {
     const [users, jobs, houses, applications, messages, ratings, contact, reports, resetRequests] = await Promise.all([
-      pool.query('SELECT id, name, email, role, phone, city, has_id_card, id_card_last4, created_at FROM users ORDER BY created_at DESC'),
+      pool.query('SELECT id, name, username, email, role, phone, city, has_id_card, id_card_last4, created_at FROM users ORDER BY created_at DESC'),
       pool.query('SELECT * FROM jobs ORDER BY created_at DESC'),
       pool.query('SELECT * FROM houses ORDER BY created_at DESC'),
       pool.query('SELECT * FROM applications ORDER BY created_at DESC'),

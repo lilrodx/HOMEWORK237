@@ -338,7 +338,45 @@ function translateServerError(msg) {
   const m = String(msg || '');
   if (/does not look like an ID card number/i.test(m)) return t('idCardFormatError');
   if (/at least 8 characters and include a letter/i.test(m)) return t('pwWeak');
+  if (/username is already taken/i.test(m)) return t('usernameTaken');
+  if (/Choose a username of 3 to 20/i.test(m)) return t('usernameInvalid');
+  if (/Wrong username, email or password/i.test(m)) return t('wrongLogin');
   return m;
+}
+
+/** Username rules, same as the server (validateUsername): 3–20
+    characters, letters, numbers and underscore only, starting with a
+    letter. A leading '@' is stripped, so "@amina237" works too. */
+function usernameIsValid(v) {
+  const s = String(v || '').trim().toLowerCase().replace(/^@/, '');
+  return /^[a-z][a-z0-9_]{2,19}$/.test(s);
+}
+/** Live availability check for a username box: while the user types,
+    the server is asked (debounced) whether the name is free, and the
+    message under the box says so in the site language. The final word
+    is still the server's answer at submit time. */
+let usernameCheckTimer = null;
+function wireUsernameCheck(input, msgEl) {
+  if (!input || !msgEl) return;
+  input.addEventListener('input', () => {
+    const v = input.value.trim();
+    clearTimeout(usernameCheckTimer);
+    if (!v) { msgEl.textContent = ''; msgEl.className = 'form-msg'; return; }
+    if (!usernameIsValid(v)) { msgEl.textContent = t('usernameInvalid'); msgEl.className = 'form-msg error'; return; }
+    msgEl.textContent = t('usernameChecking'); msgEl.className = 'form-msg';
+    usernameCheckTimer = setTimeout(async () => {
+      if (input.value.trim().toLowerCase().replace(/^@/, '') === (state.user && state.user.username)) {
+        msgEl.textContent = ''; msgEl.className = 'form-msg'; return; // unchanged: it is already yours
+      }
+      try {
+        const d = await api('/api/auth/username-available?username=' + encodeURIComponent(v));
+        msgEl.textContent = d.available ? t('usernameAvailable') : t('usernameTaken');
+        msgEl.className = 'form-msg ' + (d.available ? 'ok' : 'error');
+      } catch (e) {
+        msgEl.textContent = translateServerError(e.message); msgEl.className = 'form-msg error';
+      }
+    }, 400);
+  });
 }
 
 /** Switch the whole site to a language, no reload. Saves the choice on
@@ -524,8 +562,19 @@ Object.assign(I18N.en, {
   // Auth
   authLogin: 'LOG IN', authRegister: 'CREATE ACCOUNT',
   email: 'EMAIL', password: 'PASSWORD', forgot: 'Forgot password?',
+  username: 'USERNAME', usernameOrEmail: 'USERNAME OR EMAIL', usernameOrEmailPh: 'Username or email',
+  emailOrUsername: 'EMAIL OR USERNAME',
+  usernamePh: 'e.g. amina237',
+  usernameHint: 'Your sign-in name — 3 to 20 letters, numbers or _, starting with a letter. You will use it to log in instead of your email.',
+  usernameTaken: 'That username is already taken. Try another one.',
+  usernameAvailable: 'That username is free.',
+  usernameInvalid: 'Choose a username of 3 to 20 characters: letters, numbers and underscore only, starting with a letter (for example amina237).',
+  usernameChecking: 'Checking…',
+  wrongLogin: 'Wrong username, email or password.',
+  pickUsername: 'PICK A USERNAME',
+  pickUsernameLead: 'Pick a username so you can log in with it next time — no need to type your email every time.',
   resetTitle: 'RESET YOUR PASSWORD',
-  resetLead: 'Enter the email of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the site owner for your reset link.',
+  resetLead: 'Enter the email or username of your account. If an account exists, a reset link will be sent to that email. If you do not get it, ask the site owner for your reset link.',
   resetSend: 'SEND RESET LINK', backLogin: '← BACK TO LOG IN',
   newPassTitle: 'CHOOSE A NEW PASSWORD',
   newPassLead: 'Your old password will stop working as soon as you set the new one. This link works once and expires after 1 hour.',
@@ -936,8 +985,19 @@ Object.assign(I18N.fr, {
   footerCopyright: '© 2026 HomeWork237.',
   authLogin: 'SE CONNECTER', authRegister: 'CRÉER UN COMPTE',
   email: 'E-MAIL', password: 'MOT DE PASSE', forgot: 'Mot de passe oublié ?',
+  username: 'NOM D’UTILISATEUR', usernameOrEmail: 'NOM D’UTILISATEUR OU E-MAIL', usernameOrEmailPh: 'Nom d’utilisateur ou e-mail',
+  emailOrUsername: 'E-MAIL OU NOM D’UTILISATEUR',
+  usernamePh: 'p. ex. amina237',
+  usernameHint: 'Votre nom de connexion — 3 à 20 lettres, chiffres ou _, commençant par une lettre. Vous l’utiliserez pour vous connecter au lieu de votre e-mail.',
+  usernameTaken: 'Ce nom d’utilisateur est déjà pris. Essayez-en un autre.',
+  usernameAvailable: 'Ce nom d’utilisateur est libre.',
+  usernameInvalid: 'Choisissez un nom d’utilisateur de 3 à 20 caractères : lettres, chiffres et tiret bas uniquement, commençant par une lettre (par exemple amina237).',
+  usernameChecking: 'Vérification…',
+  wrongLogin: 'Nom d’utilisateur, e-mail ou mot de passe incorrect.',
+  pickUsername: 'CHOISIR UN NOM D’UTILISATEUR',
+  pickUsernameLead: 'Choisissez un nom d’utilisateur pour vous connecter avec la prochaine fois — plus besoin de taper votre e-mail à chaque fois.',
   resetTitle: 'RÉINITIALISER VOTRE MOT DE PASSE',
-  resetLead: 'Entrez l’e-mail de votre compte. Si un compte existe, un lien de réinitialisation sera envoyé à cet e-mail. Si vous ne le recevez pas, demandez votre lien au propriétaire du site.',
+  resetLead: 'Entrez l’e-mail ou le nom d’utilisateur de votre compte. Si un compte existe, un lien de réinitialisation sera envoyé à cet e-mail. Si vous ne le recevez pas, demandez votre lien au propriétaire du site.',
   resetSend: 'ENVOYER LE LIEN', backLogin: '← RETOUR À LA CONNEXION',
   newPassTitle: 'CHOISISSEZ UN NOUVEAU MOT DE PASSE',
   newPassLead: 'Votre ancien mot de passe cessera de fonctionner dès que vous aurez défini le nouveau. Ce lien ne fonctionne qu’une fois et expire après 1 heure.',
@@ -1363,8 +1423,19 @@ Object.assign(I18N.pidgin, {
   footerCopyright: '© 2026 HomeWork237.',
   authLogin: 'ENTER', authRegister: 'MEK ACCOUNT',
   email: 'EMAIL', password: 'PASSWORD', forgot: 'You forget password?',
+  username: 'USERNAME', usernameOrEmail: 'USERNAME OR EMAIL', usernameOrEmailPh: 'Username or email',
+  emailOrUsername: 'EMAIL OR USERNAME',
+  usernamePh: 'e.g. amina237',
+  usernameHint: 'Your sign-in name — 3 to 20 letter, number or _ dem, e must start with letter. You go use am to enter instead of your email.',
+  usernameTaken: 'Dat username don take. Try anoda one.',
+  usernameAvailable: 'Dat username dey free.',
+  usernameInvalid: 'Choose username of 3 to 20 character dem: letter, number and underscore only, e must start with letter (for example amina237).',
+  usernameChecking: 'E dey check…',
+  wrongLogin: 'Username, email or password no correct.',
+  pickUsername: 'PICK USERNAME',
+  pickUsernameLead: 'Pick username so you fit enter with am next time — you no go need to type your email every time.',
   resetTitle: 'RESET YOUR PASSWORD',
-  resetLead: 'Enter di email of your account. If account exist, dem go send reset link to dat email. If you no get am, ask di site owner for your reset link.',
+  resetLead: 'Enter di email or username of your account. If account exist, dem go send reset link to dat email. If you no get am, ask di site owner for your reset link.',
   resetSend: 'SEND RESET LINK', backLogin: '← BACK TO ENTER',
   newPassTitle: 'CHOOSE NEW PASSWORD',
   newPassLead: 'Your old password go stop to wok as soon as you set di new one. Dis link dey wok one time and e go expire after 1 hour.',
@@ -3692,6 +3763,9 @@ function closeAppDetail() {
     applications · rating · reviews, no posts/listings count — bio and
     skills chips. Instagram / TikTok style, original to HomeWork237. */
 function profileHandle(p) {
+  // The real username when the account has one; older accounts
+  // without one keep the name-derived handle until they pick one.
+  if (p.username) return '@' + String(p.username).toLowerCase();
   const h = (p.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   return '@' + (h || 'user');
 }
@@ -3843,6 +3917,7 @@ function ratingsHtml(profile) {
 async function loadProfileTab() {
   if (!state.user) return;
   $('#pfName').value = state.user.name || '';
+  $('#pfUsername').value = state.user.username || '';
   $('#pfPhone').value = state.user.phone || '';
   $('#pfCity').value = state.user.city || 'Douala';
   $('#pfSkills').value = state.user.skills || '';
@@ -3866,7 +3941,7 @@ async function loadProfileTab() {
     const profile = await api('/api/profile/' + encodeURIComponent(state.user.id));
     const p = profile.user || profile;
     const full = Object.assign({}, p, {
-      name: p.name || state.user.name, role: p.role || state.user.role,
+      name: p.name || state.user.name, username: profile.username || p.username || state.user.username, role: p.role || state.user.role,
       city: p.city || state.user.city, email: state.user.email, phone: state.user.phone,
       avatar_url: profile.avatar_url || p.avatar_url || state.user.avatar_url,
       banner_url: profile.banner_url || p.banner_url || state.user.banner_url,
@@ -3878,6 +3953,15 @@ async function loadProfileTab() {
     });
     card.innerHTML = profileHeaderHtml(full, { showContact: true, editable: true }) +
       '<p class="dim">' + esc(t('contactPublic')) + '</p>';
+    // No username yet (account created before usernames existed, or a
+    // social sign-in): say so right on the profile, with a button that
+    // opens Edit Profile at the username box — picking one is how the
+    // account signs in with a username next time.
+    if (!state.user.username) {
+      card.insertAdjacentHTML('afterbegin',
+        '<div class="username-prompt"><p>' + esc(t('pickUsernameLead')) + '</p>' +
+        '<button type="button" class="btn btn-primary" data-action="pick-username">' + esc(t('pickUsername')) + '</button></div>');
+    }
     // The listings grid lives in its own wrap below the header, so the
     // POSTS / REVIEWS / SAVED segments can switch what shows under it.
     const postsWrap = $('#profilePostsWrap');
@@ -4802,7 +4886,9 @@ function init() {
     try {
       const data = await api('/api/auth/login', {
         method: 'POST',
-        body: { email: formValue(ev.target, 'email'), password: formValue(ev.target, 'password') },
+        // One box for username, email or phone — typing just the
+        // username + password signs the user in, no email needed.
+        body: { identifier: formValue(ev.target, 'identifier'), password: formValue(ev.target, 'password') },
       });
       // 2FA is on for this account: the password was right, but no login
       // token yet — ask for the 6-digit code first. The dashboard tab
@@ -4823,7 +4909,7 @@ function init() {
       openDashboardTab(dashTab);
     } catch (e) {
       if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) { /* ignore */ } }
-      msg.textContent = e.message; msg.className = 'form-msg error';
+      msg.textContent = translateServerError(e.message); msg.className = 'form-msg error';
     }
   });
 
@@ -4843,10 +4929,15 @@ function init() {
       const pw1 = formValue(f, 'password'), pw2 = formValue(f, 'passwordConfirm');
       if (pw1 !== pw2) { msg.textContent = t('pwMismatch'); msg.className = 'form-msg error'; if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) {} } return; }
       if (!pwIsStrong(pw1)) { msg.textContent = t('pwWeak'); msg.className = 'form-msg error'; if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) {} } return; }
+      // Username, same rules as the server: caught here in plain words
+      // before the server, so a bad name never costs a round trip.
+      const uname = formValue(f, 'username');
+      if (!usernameIsValid(uname)) { msg.textContent = t('usernameInvalid'); msg.className = 'form-msg error'; if (dashTab && !dashTab.closed) { try { dashTab.close(); } catch (_) {} } return; }
       const data = await api('/api/auth/register', {
         method: 'POST',
         body: {
           name: formValue(f, 'name'),
+          username: uname.toLowerCase().replace(/^@/, ''),
           email: formValue(f, 'email'),
           password: pw1,
           passwordConfirm: pw2,
@@ -4880,6 +4971,12 @@ function init() {
       msg.textContent = translateServerError(e.message); msg.className = 'form-msg error';
     }
   });
+
+  // Live username check while signing up, and while picking one in
+  // Profile: the message under the box says at once whether the name
+  // is free, taken, or does not follow the rules.
+  wireUsernameCheck($('#registerUsername'), $('#usernameMsg'));
+  wireUsernameCheck($('#pfUsername'), $('#pfUsernameMsg'));
 
   // Role choice after sign-up — Find Work or Find a Home first.
   $$('[data-role-choice]').forEach(btn => {
@@ -5145,6 +5242,13 @@ function init() {
     try {
       const fd = new FormData();
       fd.append('name', $('#pfName').value.trim());
+      // Username: picked here, or changed. Same rules as sign-up, and
+      // the server still has the final word on whether it is taken.
+      const uname = $('#pfUsername').value.trim();
+      if (uname) {
+        if (!usernameIsValid(uname)) { msg.textContent = t('usernameInvalid'); msg.className = 'form-msg error'; return; }
+        fd.append('username', uname.toLowerCase().replace(/^@/, ''));
+      }
       fd.append('phone', $('#pfPhone').value.trim());
       fd.append('city', $('#pfCity').value);
       fd.append('bio', $('#pfBio').value.trim());
@@ -5235,6 +5339,16 @@ function init() {
   // (No "view as others see it" button: your profile IS the public
   // view — what you see is exactly what everybody else sees. Edit it
   // with EDIT PROFILE above.)
+
+  // "Pick a username" on a profile that has none yet: open Edit
+  // Profile at once and put the cursor in the username box.
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest ? ev.target.closest('[data-action="pick-username"]') : null;
+    if (!btn) return;
+    openEditProfileForm();
+    const input = $('#pfUsername');
+    if (input) input.focus();
+  });
 
   // Banner pencil on your own profile banner: it is the visible sign
   // the banner can be changed. Tapping it opens the Edit Profile form
