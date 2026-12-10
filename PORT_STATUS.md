@@ -1,3 +1,17 @@
+## 2026-12-10 — Profile banner fades out like TikTok's new banner
+The founder: "Have you seen how TikTok did their new banner like it's fading out when it's reaching the point of the name understand can you do something like that just go to TikTok and see how their new banner looks like i need the exact thing"
+
+What TikTok's new banner does (observed look — TikTok publishes no official spec): a wide strip across the top of the profile with the round avatar and the name sitting below it, and the banner does NOT end in a hard straight edge — its bottom dissolves / fades out into the page background as it reaches the name area, full-strength image at the top fading smoothly to fully transparent at the bottom, so the name sits cleanly on the plain page background with no line where the banner stops.
+
+What changed (HomeWork237 only):
+- **Bottom fade on the profile banner picture:** `.profile-banner > img` and `.profile-banner > .profile-banner-default` now carry `-webkit-mask-image` / `mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%)` — opaque for the top 55% of the banner, dissolving smoothly to fully transparent by the bottom edge, so the banner melts into the page background where the name/avatar area begins.
+- **Works for all three banner cases:** a user-set banner photo, the blurred-profile-photo default banner, and the neutral gradient fallback — the mask sits on the picture element itself, so all three fade the same way.
+- **Fades into the page background in both themes:** the mask fades to transparent (not to a fixed colour), and the banner container's solid `var(--surface-alt)` background is removed (`background: transparent`), so in light mode the fade melts into white and in dark mode into the dark page background — no hard edge in either theme.
+- **Untouched:** name still sits under the banner in normal flow (never covered), avatar still overlaps the banner edge, blurred default, glassy pencil edit button (bottom-right, unmasked so it stays fully visible) and glassy EDIT pill (top-right, unmasked), instant photo sheet, glassy style, gold stars, seeker no-posts rule.
+- Cache-buster `v=20261208al` → `v=20261208am`. Tests: +1 new check (TikTok-style banner fade: mask gradient on photo + blurred default + gradient fallback, transparent container, pencil/EDIT unmasked); **358 passed, 0 failed**.
+
+**Live verification still needed after the Render redeploy:** (a) homepage serves `v=20261208am`; (b) live `styles.css` contains `mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%)` and `.profile-banner {` with `background: transparent`; (c) `/health` ok, `robots.txt` still `Disallow: /`; (d) a real phone look is the final check — open a profile and the banner's bottom should dissolve into the background with no line where it stops, in both light and dark mode. **Hard-refresh instruction for his phone:** close the tab completely and reopen https://homework237.onrender.com — the old build was cached under `v=20261208al`.
+
 ## 2026-12-10 — Username login: sign in with a username, no email needed — LIVE as commit `e785c6b6`
 The founder: "Also add an option where you can enter your account with your username so you don't need to put your email every time or your phone number every time. You can just enter your username and you will enter your account."
 

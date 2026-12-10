@@ -783,6 +783,17 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
 /* Instagram / TikTok style header, original to HomeWork237. The banner
    is a wide cover photo (or a soft green-gold gradient when the user
    has not set one yet); the round photo overlaps its bottom edge.
+   Like TikTok's new profile banner, the banner does NOT end in a hard
+   straight edge: its bottom dissolves / fades out into the page
+   background as it reaches the name area — full-strength image at the
+   top, fading smoothly to fully transparent at the bottom, so the name
+   sits cleanly on the plain page background with no line where the
+   banner stops. The fade is a mask on the banner's picture itself (the
+   photo, the blurred-photo default, or the gradient fallback), so it
+   works in both light mode (white page) and dark mode (dark page) and
+   the pencil button and EDIT pill on top of the banner stay fully
+   visible — they are not masked. The container has no background of
+   its own, so nothing solid shows through the faded part.
    The NAME sits UNDER the banner, below the avatar — never on top of
    the banner image. (The old row layout pulled the whole name block
    up over the banner's bottom edge, and on a narrow phone a long name
@@ -790,8 +801,20 @@ html[data-theme="dark"] .caution { background: #3a1418; color: #ffb3b8; }
    Stacked, the name is in normal flow below the banner, so it can
    never be covered — avatar overlaps the banner, name never does.) */
 .profile-social { margin: -1.1rem -1.1rem 0; }
-.profile-banner { position: relative; height: 150px; overflow: hidden; border-radius: 14px 14px 0 0; background: var(--surface-alt); }
+.profile-banner { position: relative; height: 150px; overflow: hidden; border-radius: 14px 14px 0 0; background: transparent; }
 .profile-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* TikTok-style bottom fade on the banner picture itself: opaque at
+   the top, dissolving to fully transparent at the bottom edge, so
+   there is no hard line where the banner stops and the name area
+   begins. Applies to all three banner pictures — a user-set photo,
+   the blurred profile-photo default, and the neutral gradient
+   fallback — and fades into the page background in both themes,
+   because the mask fades to transparent, not to a fixed colour. */
+.profile-banner > img,
+.profile-banner > .profile-banner-default {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+}
 /* No banner set yet: a blurred version of the person's own profile
    photo, so the banner area is clearly theirs and clearly editable.
    (No photo at all: the neutral gradient below.) */
