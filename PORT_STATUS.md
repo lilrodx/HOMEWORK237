@@ -1,4 +1,4 @@
-## 2026-12-10 — HomeWork237 is searchable on Google again (index, follow + sitemap) — LIVE as commit `TBD` (v=20261208aq, unchanged)
+## 2026-12-10 — HomeWork237 is searchable on Google again (index, follow + sitemap) — LIVE as commit `a989f118` (v=20261208aq, unchanged)
 
 Founder (voice): HomeWork237 is the one that needs to be searchable. This is an explicit reversal of the earlier noindex instruction — but ONLY for HomeWork237. The portfolio stays offline / not searchable and was not touched at all.
 
@@ -12,7 +12,7 @@ What changed (HomeWork237 only):
 - **Personal-details check before pushing (passed, 0 matches everywhere):** the founder's legal name, school, personal email and Canada appear nowhere in local `public/` + `server/` or in the live homepage, `app.js` or `styles.css` served before this push. The founder section still says only LIL ROD X (quote attribution) in first person, no personal details. The portfolio repo was not touched, its Pages stay off, and nothing was submitted to Google Search Console (that step needs the founder's Google account — see below).
 - Files changed: `public/index.html`, `public/robots.txt`, `public/sitemap.xml` (new), `server/index.js`, `test/e2e.js`, `PORT_STATUS.md`.
 
-**Live verification (2026-12-10, after the Render redeploy):** TBD — homepage must serve `index, follow` and no `noindex`; `/robots.txt` must return `Allow: /` + the sitemap line; `/sitemap.xml` must return the urlset with the homepage; `/health` ok.
+**Live verification (2026-12-10, after the Render redeploy of `a989f118`):** homepage serves `<meta name="robots" content="index, follow">` with 0 occurrences of `noindex`; `/robots.txt` returns HTTP 200 `User-agent: *` / `Allow: /` / `Sitemap: https://homework237.onrender.com/sitemap.xml`; `/sitemap.xml` returns HTTP 200 with the urlset listing the homepage; `/health` ok (`llmConfigured: true`). Portfolio untouched and still offline: `https://lilrodx.github.io/Portfolio/` still returns 404.
 
 **Left for the founder (Google Search Console — needs his Google account, Muse cannot do it):** in Search Console, open the homework237.onrender.com property → Sitemaps → submit `https://homework237.onrender.com/sitemap.xml`. Optionally also use URL Inspection → Request indexing on the homepage. Google then takes days to weeks to actually show the site in results; the sitemap submission only asks it to crawl.
 
