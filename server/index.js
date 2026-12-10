@@ -441,12 +441,25 @@ function questionCity(terms) {
 // and city the user asked about, so "what about in Yaoundé?" still means
 // the plumber job from before.
 function historyTopic(history) {
-  const topic = { jobKey: null, houseKey: null, city: null, jobLabel: null, houseLabel: null };
+  const topic = { jobKey: null, houseKey: null, city: null, jobLabel: null, houseLabel: null, budget: null, budgetKind: null };
   for (const h of (history || [])) {
     if (!h || h.role !== 'user' || !h.text) continue;
     const j = KB.findJob(h.text); if (j) { topic.jobKey = j.key; topic.jobLabel = j.entry.label; }
     const hh = KB.findHouse(h.text); if (hh) { topic.houseKey = hh.key; topic.houseLabel = hh.entry.label; }
     const c = questionCity(askTerms(h.text)); if (c) topic.city = c;
+    // Remember the budget the user stated, and what it was for, so a
+    // later "show me houses" still means "houses within that budget".
+    const amt = extractAmount(h.text);
+    if (amt) {
+      const isH = /house|room|apartment|studio|flat|maison|chambre|appartement|haus|rum|logement/i.test(h.text);
+      const isJ = /job|work|wok|emploi|travail|pay|salary|salaire/i.test(h.text);
+      if (isH && !isJ) { topic.budget = amt; topic.budgetKind = 'house'; }
+      else if (isJ && !isH) { topic.budget = amt; topic.budgetKind = 'job'; }
+      else if (isH) { topic.budget = amt; topic.budgetKind = 'house'; }
+      // A bare "my budget is 40000" names no kind — keep the amount and
+      // let the next question's kind (house or job) decide what it is for.
+      else { topic.budget = amt; topic.budgetKind = topic.budgetKind || null; }
+    }
   }
   return topic;
 }
@@ -856,6 +869,29 @@ app.post('/api/ask', auth, async (req, res) => {
   const isGuide = /(document|id card|carte d.identit|first job|premier emploi|prepare|interview|entretien|viewing|visit.*(house|room|flat)|budget|how do i (start|find|prepare|become)|comment (trouver|preparer|devenir))/i.test(q);
   const isKnowledge = /(tell me about|about|avantage|disadvantage|inconv[eé]nient|pros|cons|what is|what does|qu.est|explique|parle|good side|bad side|what.*involve|risks?|que fait|comment.*(marche|fonctionne))/i.test(q);
 
+  // --- Budget: a number the user gives is a budget to match against, not
+  // a search word. "My budget is 50,000, show me houses" must return the
+  // real houses at or under 50,000 — never the generic budgeting advice
+  // and never houses above it. The budget is remembered from earlier in
+  // the conversation, so "show me houses" after stating it still applies.
+  // (Fair-price questions are answered before this; writing requests and
+  // scam checks are not budget searches.)
+  const hasHouseWord = /house|room|apartment|studio|flat|maison|chambre|appartement|haus|rum|logement/i.test(q) || !!KB.findHouse(q) || effTerms.some((t) => ASK_KIND_HOUSE.has(t));
+  const hasJobWord = /job|work|wok|emploi|travail|pay|salary|salaire/i.test(q) || !!KB.findJob(q) || effTerms.some((t) => ASK_KIND_JOB.has(t));
+  const budgetKindNow = hasHouseWord && !hasJobWord ? 'house' : hasJobWord && !hasHouseWord ? 'job' : hasHouseWord ? 'house' : hasJobWord ? 'job' : null;
+  let effBudget = amount || null, effBudgetKind = budgetKindNow;
+  if (!effBudget && topic.budget) {
+    // Remembered budget, but only when the user now wants that same kind
+    // of thing — a house budget must never filter a plumber question.
+    // A budget stated with no kind ("my budget is 40000") takes the kind
+    // of the question that follows it.
+    const wantsKind = topic.budgetKind === 'house' ? hasHouseWord : topic.budgetKind === 'job' ? hasJobWord : (hasHouseWord || hasJobWord);
+    const bareFollow = /^(show|give|find|list|more|any|yes|ok)\b/i.test(q.trim());
+    if (wantsKind || bareFollow) { effBudget = topic.budget; effBudgetKind = topic.budgetKind || budgetKindNow; }
+  }
+  const budgetMention = /budget|afford|i have|i get|under|below|less than|at most|maximum|up to|pas plus|moins de|no more than|my money|j ai/i.test(q);
+  const isBudget = !!effBudget && !isWrite && (budgetMention || hasHouseWord || hasJobWord || /^(show|give|find|list|more|any|yes|ok)\b/i.test(q.trim()));
+
   // --- Conversation first ---------------------------------------------------
   // Greetings and small talk are answered here, before any listing search,
   // so "how are you?" never falls through to the canned no-listings line.
@@ -967,6 +1003,76 @@ app.post('/api/ask', auth, async (req, res) => {
       return res.json({ answer: verdict + '\n\n' + L.scamRule + '\n\n' + L.adviceTag, intent: 'fair-price', lang, query: q, jobs: strip(isHouseQ ? [] : matchJobs), houses: strip(isHouseQ ? matchHouses : []) });
     }
 
+    // --- Budget: match real listings against the user's budget ----------
+    // Houses: rent at or under the budget, best (closest to the budget)
+    // first. Jobs: pay at or above the amount, closest above it first.
+    // Only real listings, only real prices — never invented. If nothing
+    // fits, say so honestly and show the closest real option instead.
+    if (isBudget) {
+      const fmtB = (n) => n.toLocaleString('en-US') + ' FCFA';
+      const whereB = city ? ' in ' + city.charAt(0).toUpperCase() + city.slice(1) : '';
+      const kindB = effBudgetKind || null;
+      if (!kindB) {
+        const askKind = lang === 'fr'
+          ? 'Vous avez ' + fmtB(effBudget) + ' — c’est pour une maison ou pour un emploi ? Dites-moi « maison » ou « emploi », et la ville si vous en avez une, et je cherche les vraies annonces dans ce budget.'
+          : lang === 'pidgin'
+            ? 'You get ' + fmtB(effBudget) + ' — na for haus or for wok? Tell me "haus" or "wok", and di town if you get one, and I go find di real listing inside dat budget.'
+            : 'You have ' + fmtB(effBudget) + ' — is that for a house or for a job? Tell me "house" or "job", and the town if you have one in mind, and I will find the real listings inside that budget.';
+        return res.json({ answer: askKind + '\n\n' + L.adviceTag, intent: 'budget', lang, query: q, jobs: [], houses: [] });
+      }
+      const fieldB = kindB === 'house' ? 'price_amount' : 'pay_amount';
+      const poolB = (kindB === 'house' ? allHouses : allJobs).filter((r) => cityMatches(r, city));
+      const pricedB = poolB.map((r) => ({ ...r, _p: Number(r[fieldB]) })).filter((r) => Number.isFinite(r._p) && r._p > 0);
+      let within, closest = [];
+      if (kindB === 'house') {
+        within = pricedB.filter((r) => r._p <= effBudget).sort((a, b) => b._p - a._p);
+        // One closest option only — the answer names exactly this one.
+        closest = pricedB.slice().sort((a, b) => a._p - b._p).slice(0, 1);
+      } else {
+        within = pricedB.filter((r) => r._p >= effBudget).sort((a, b) => a._p - b._p);
+        closest = pricedB.slice().sort((a, b) => b._p - a._p).slice(0, 1);
+      }
+      const stripB = (rows) => rows.slice(0, 6).map(({ _p, _s, ...r }) => r);
+      if (within.length) {
+        const rangeB = within.length === 1 ? fmtB(within[0]._p) : fmtB(within[within.length - 1]._p) + ' – ' + fmtB(within[0]._p);
+        const headB = lang === 'fr'
+          ? 'Parfait — avec un budget de ' + fmtB(effBudget) + ', voici ' + (kindB === 'house' ? 'les maisons que vous pouvez vous permettre' : 'les emplois qui paient au moins cela') + whereB + ' en ce moment : ' + within.length + ' annonce(s), de ' + rangeB + '. Ce sont les vrais prix des annonces ci-dessous, pas des estimations.'
+          : lang === 'pidgin'
+            ? 'Good — with budget of ' + fmtB(effBudget) + ', here na di ' + (kindB === 'house' ? 'haus dem wey you fit afford' : 'wok dem wey dey pay at least dat') + whereB + ' right now: ' + within.length + ' listing, from ' + rangeB + '. Na di real price for di listing below, no be guess.'
+            : 'Good — with a budget of ' + fmtB(effBudget) + ', here are the ' + (kindB === 'house' ? 'houses you can afford' : 'jobs that pay at least that') + whereB + ' right now: ' + within.length + ' listing' + (within.length === 1 ? '' : 's') + ', from ' + rangeB + '. These are the real prices on the listings below, not estimates.';
+        const tipB = kindB === 'house'
+          ? (lang === 'fr' ? 'Conseil : visitez avant de payer quoi que ce soit, vérifiez l’eau et la lumière, et demandez combien de mois d’avance. ' : lang === 'pidgin' ? 'Tip: visit before you pay anytin, check water and light, and ask how many month advance. ' : 'Tip: visit before you pay anything, check the water and light, and ask how many months of advance. ')
+          : (lang === 'fr' ? 'Conseil : confirmez le salaire et les horaires par écrit avant de commencer. ' : lang === 'pidgin' ? 'Tip: confirm pay and hour for writing before you start. ' : 'Tip: confirm the pay and the hours in writing before you start. ');
+        const followB = lang === 'fr' ? 'Vous voulez que je vérifie une autre ville, ou un autre type ? Dites-moi la ville ou le type et je cherche à nouveau.' : lang === 'pidgin' ? 'You want make I check another town, or another type? Tell me di town or di type and I go look again.' : 'Want me to check another town, or a different type? Tell me the town or the type and I will look again.';
+        return res.json({ answer: headB + ' ' + tipB + followB + '\n\n' + L.scamRule + '\n\n' + L.adviceTag, intent: 'budget', lang, query: q, jobs: stripB(kindB === 'house' ? [] : within), houses: stripB(kindB === 'house' ? within : []) });
+      }
+      // Nothing fits the budget: be honest, and show the closest real
+      // option (cheapest house / best-paying job) instead of nothing.
+      if (closest.length) {
+        const c = closest[0];
+        const overBy = kindB === 'house' ? c._p - effBudget : effBudget - c._p;
+        const headB = kindB === 'house'
+          ? (lang === 'fr'
+            ? 'Honnêtement, je ne trouve aucune maison' + whereB + ' dans un budget de ' + fmtB(effBudget) + ' en ce moment — les annonces réelles commencent plus haut. La moins chère que je vois est « ' + c.title + ' » à ' + fmtB(c._p) + ', soit ' + fmtB(overBy) + ' au-dessus de votre budget. C’est le vrai prix de l’annonce ci-dessous.'
+            : lang === 'pidgin'
+              ? 'Honestly, I no find any haus' + whereB + ' inside budget of ' + fmtB(effBudget) + ' right now — real listing start higher. Di cheapest I see na "' + c.title + '" for ' + fmtB(c._p) + ', na ' + fmtB(overBy) + ' pass your budget. Na di real price for di listing below.'
+              : 'Honestly, I cannot find any house' + whereB + ' within a budget of ' + fmtB(effBudget) + ' right now — the real listings start higher. The cheapest one I see is "' + c.title + '" at ' + fmtB(c._p) + ', which is ' + fmtB(overBy) + ' above your budget. That is the real price on the listing below.')
+          : (lang === 'fr'
+            ? 'Honnêtement, je ne trouve aucun emploi' + whereB + ' qui paie au moins ' + fmtB(effBudget) + ' en ce moment. Le mieux payé que je vois est « ' + c.title + ' » à ' + fmtB(c._p) + ', soit ' + fmtB(overBy) + ' en dessous de ce que vous cherchez. C’est le vrai salaire de l’annonce ci-dessous.'
+            : lang === 'pidgin'
+              ? 'Honestly, I no find any wok' + whereB + ' wey dey pay at least ' + fmtB(effBudget) + ' right now. Di best pay I see na "' + c.title + '" for ' + fmtB(c._p) + ', na ' + fmtB(overBy) + ' below wetin you dey find. Na di real pay for di listing below.'
+              : 'Honestly, I cannot find any job' + whereB + ' that pays at least ' + fmtB(effBudget) + ' right now. The best-paying one I see is "' + c.title + '" at ' + fmtB(c._p) + ', which is ' + fmtB(overBy) + ' below what you are looking for. That is the real pay on the listing below.');
+        const followB = lang === 'fr' ? 'Voulez-vous augmenter un peu votre budget, essayer une autre ville, ou un type moins cher ? Dites-moi et je cherche à nouveau.' : lang === 'pidgin' ? 'You want raise your budget small, try another town, or cheap type? Tell me and I go look again.' : 'Do you want to raise your budget a little, try another town, or a cheaper type? Tell me and I will look again.';
+        return res.json({ answer: headB + ' ' + followB + '\n\n' + L.scamRule + '\n\n' + L.adviceTag, intent: 'budget', lang, query: q, jobs: stripB(kindB === 'house' ? [] : closest), houses: stripB(kindB === 'house' ? closest : []) });
+      }
+      const noneB = lang === 'fr'
+        ? 'Je ne trouve aucune annonce réelle ' + (kindB === 'house' ? 'de maison' : 'd’emploi') + whereB + ' en ce moment, donc je ne peux pas vous donner une réponse dans votre budget de ' + fmtB(effBudget) + ' — je ne veux pas inventer un prix. Revenez quand de nouvelles annonces arrivent, ou essayez une autre ville.'
+        : lang === 'pidgin'
+          ? 'I no find any real ' + (kindB === 'house' ? 'haus' : 'wok') + ' listing' + whereB + ' right now, so I no fit give you answer inside your budget of ' + fmtB(effBudget) + ' — I no go invent price. Check back when new post come, or try another town.'
+          : 'I cannot find any real ' + (kindB === 'house' ? 'house' : 'job') + ' listings' + whereB + ' right now, so I cannot give you an answer inside your budget of ' + fmtB(effBudget) + ' — I will not invent a price. Check back when new posts arrive, or try another town.';
+      return res.json({ answer: noneB + '\n\n' + L.adviceTag, intent: 'budget', lang, query: q, jobs: [], houses: [] });
+    }
+
     // --- Help writing ---------------------------------------------------------
     if (isWrite) {
       const jobHit = KB.findJob(q), houseHit = KB.findHouse(q);
@@ -1021,7 +1127,74 @@ app.post('/api/ask', auth, async (req, res) => {
       return res.json({ answer: msg, intent: 'knowledge-unknown', lang, query: q, jobs: [], houses: [] });
     }
 
+    // --- Advice: "what type of house / job should I look for?" ------------
+    // Not a search — the user wants advice. Answer with the real price
+    // ranges of each type from the live listings, then ask their budget,
+    // town and who it is for, so the next answer can be exact.
+    const isTypeAdvice = /(what|which) (type|kind|sort) of (house|room|job|work)|what.*(house|job).*(should i|do i|best|choose|pick|look for)|quel.*type.*(maison|logement|emploi|travail)|what (house|job) is (best|good) for|which (house|job) (should|is best)/i.test(q);
+    if (isTypeAdvice) {
+      const fmtT = (n) => n.toLocaleString('en-US') + ' FCFA';
+      const adviceHouse = /house|room|apartment|studio|flat|maison|chambre|haus|rum|logement/i.test(q) && !/job|work|wok|emploi|travail/i.test(q);
+      if (adviceHouse) {
+        const byType = {};
+        allHouses.forEach((r) => {
+          const p = Number(r.price_amount); if (!Number.isFinite(p) || p <= 0) return;
+          const label = (r.house_type || (/studio/i.test(r.title) ? 'Studio' : /apartment/i.test(r.title) ? 'Apartment' : /room/i.test(r.title) ? 'Single room' : 'House'));
+          (byType[label] = byType[label] || []).push(p);
+        });
+        const lines = Object.keys(byType).sort().map((k) => {
+          const nums = byType[k].sort((a, b) => a - b);
+          return '• ' + k + ': ' + (nums.length === 1 ? fmtT(nums[0]) : fmtT(nums[0]) + ' – ' + fmtT(nums[nums.length - 1])) + ' per month';
+        });
+        const rangePart = lines.length
+          ? (lang === 'fr' ? 'Voici ce que coûtent vraiment les types de logement en ce moment sur HomeWork237 :\n' + lines.join('\n') : lang === 'pidgin' ? 'Here na wetin each haus type really dey cost right now for HomeWork237:\n' + lines.join('\n') : 'Here is what each house type really costs right now on HomeWork237:\n' + lines.join('\n'))
+          : (lang === 'fr' ? 'Il n’y a aucune annonce de maison en direct en ce moment, donc je ne peux pas vous donner de prix réels — je ne veux pas en inventer.' : lang === 'pidgin' ? 'No live haus listing right now, so I no fit give you real price — I no go invent one.' : 'There are no live house listings right now, so I cannot give you real prices — I will not invent any.');
+        const tips = lang === 'fr'
+          ? '\n\nComment choisir : une chambre seule est la moins chère et suffit pour une personne ; un studio donne plus d’espace et d’intimité ; un appartement convient à une famille. Dans tous les cas, visitez avant de payer, vérifiez l’eau et la lumière, et demandez les mois d’avance.\n\nDites-moi maintenant : quel est votre budget par mois, dans quelle ville, et c’est pour combien de personnes ? Avec ça, je vous montre les maisons exactes qui vous conviennent.'
+          : lang === 'pidgin'
+            ? '\n\nHow to choose: single rum na di cheapest and e good for one pesin; studio give you more space and privacy; apartment good for family. For all of dem, visit before you pay, check water and light, and ask how many month advance.\n\nTell me now: wetin be your budget per month, which town, and na for how many people? With dat, I go show you di exact haus dem wey fit you.'
+            : '\n\nHow to choose: a single room is the cheapest and suits one person; a studio gives you more space and privacy; an apartment suits a family. In every case, visit before you pay, check the water and light, and ask how many months of advance.\n\nNow tell me: what is your budget per month, which town, and how many people is it for? With that, I will show you the exact houses that fit you.';
+        const cheap = allHouses.slice().sort((a, b) => Number(a.price_amount) - Number(b.price_amount)).slice(0, 3);
+        return res.json({ answer: rangePart + tips + '\n\n' + L.adviceTag, intent: 'advice-house', lang, query: q, jobs: [], houses: strip(cheap) });
+      }
+      const byCat = {};
+      allJobs.forEach((r) => {
+        const p = Number(r.pay_amount); if (!Number.isFinite(p) || p <= 0) return;
+        const label = r.category || 'Other';
+        (byCat[label] = byCat[label] || []).push(p);
+      });
+      const lines = Object.keys(byCat).sort().map((k) => {
+        const nums = byCat[k].sort((a, b) => a - b);
+        return '• ' + k + ': ' + (nums.length === 1 ? fmtT(nums[0]) : fmtT(nums[0]) + ' – ' + fmtT(nums[nums.length - 1]));
+      });
+      const rangePart = lines.length
+        ? (lang === 'fr' ? 'Voici ce que paient vraiment les métiers en ce moment sur HomeWork237 :\n' + lines.join('\n') : lang === 'pidgin' ? 'Here na wetin each wok really dey pay right now for HomeWork237:\n' + lines.join('\n') : 'Here is what each kind of work really pays right now on HomeWork237:\n' + lines.join('\n'))
+        : (lang === 'fr' ? 'Il n’y a aucune annonce d’emploi en direct en ce moment, donc je ne peux pas vous donner de salaires réels — je ne veux pas en inventer.' : lang === 'pidgin' ? 'No live wok listing right now, so I no fit give you real pay — I no go invent one.' : 'There are no live job listings right now, so I cannot give you real pay figures — I will not invent any.');
+      const tips = lang === 'fr'
+        ? '\n\nComment choisir : prenez un métier que vous savez déjà faire — un bon avis sur un premier travail amène le suivant. Vérifiez le salaire et les horaires par écrit avant de commencer, et ne payez jamais pour obtenir un emploi.\n\nDites-moi maintenant : que savez-vous faire, et dans quelle ville cherchez-vous ? Avec ça, je vous montre les emplois exacts qui vous conviennent.'
+        : lang === 'pidgin'
+          ? '\n\nHow to choose: pick wok wey you sabi already — good review for first wok go bring di next one. Confirm pay and hour for writing before you start, and no pay to get wok.\n\nTell me now: wetin you sabi do, and which town you dey find? With dat, I go show you di exact wok dem wey fit you.'
+          : '\n\nHow to choose: pick work you already know how to do — a good review on a first job brings the next one. Confirm the pay and the hours in writing before you start, and never pay to get a job.\n\nNow tell me: what can you do, and in which town are you looking? With that, I will show you the exact jobs that fit you.';
+      const topJobs = allJobs.slice().sort((a, b) => Number(b.pay_amount) - Number(a.pay_amount)).slice(0, 3);
+      return res.json({ answer: rangePart + tips + '\n\n' + L.adviceTag, intent: 'advice-job', lang, query: q, jobs: strip(topJobs), houses: [] });
+    }
+
     // --- Default: search live listings ------------------------------------------
+    // A bare "house" / "job" with no town, type or budget is not a search
+    // yet — it is the start of a conversation. Ask what matters (town,
+    // budget, type) instead of dumping the whole list like a search bar.
+    const onlyKind = effTerms.length > 0 && effTerms.every((t) => ASK_KIND_JOB.has(t) || ASK_KIND_HOUSE.has(t)) && !city && !amount;
+    if (onlyKind) {
+      const kindOnly = effTerms.some((t) => ASK_KIND_HOUSE.has(t)) && !effTerms.some((t) => ASK_KIND_JOB.has(t)) ? 'house' : effTerms.some((t) => ASK_KIND_JOB.has(t)) && !effTerms.some((t) => ASK_KIND_HOUSE.has(t)) ? 'job' : 'both';
+      const sampleHouses = allHouses.slice().sort((a, b) => Number(a.price_amount) - Number(b.price_amount)).slice(0, 3);
+      const sampleJobs = allJobs.slice().sort((a, b) => Number(a.pay_amount) - Number(b.pay_amount)).slice(0, 3);
+      const askQ = kindOnly === 'house'
+        ? (lang === 'fr' ? 'Bonne question — avant de vous montrer des maisons, dites-moi trois choses et je trouve les bonnes pour vous : dans quelle ville ? Quel est votre budget par mois ? Et quel type — une chambre seule, un studio, ou un appartement ? Voici quelques-unes des moins chères en direct pour vous donner une idée.' : lang === 'pidgin' ? 'Good question — before I show you haus, tell me three tins and I go find di right ones for you: which town? Wetin be your budget per month? And which type — single rum, studio, or apartment? Here na some of di cheapest live ones to give you idea.' : 'Good question — before I show you houses, tell me three things and I will find the right ones for you: which town? What is your budget per month? And what type — a single room, a studio, or an apartment? Here are a few of the cheapest ones live right now to give you an idea.')
+        : kindOnly === 'job'
+          ? (lang === 'fr' ? 'Bonne question — avant de vous montrer des emplois, dites-moi trois choses et je trouve les bons pour vous : dans quelle ville ? Quel salaire cherchez-vous ? Et quel métier savez-vous faire ? Voici quelques-uns des derniers en direct pour vous donner une idée.' : lang === 'pidgin' ? 'Good question — before I show you wok, tell me three tins and I go find di right ones for you: which town? How much pay you dey find? And which wok you sabi do? Here na some of di latest live ones to give you idea.' : 'Good question — before I show you jobs, tell me three things and I will find the right ones for you: which town? How much pay are you looking for? And what work can you do? Here are a few of the latest ones live right now to give you an idea.')
+          : (lang === 'fr' ? 'Bonne question — dites-moi : vous cherchez un emploi ou une maison ? Dans quelle ville, et avec quel budget ou salaire ? Avec ça, je trouve les bonnes annonces pour vous.' : lang === 'pidgin' ? 'Good question — tell me: you dey find wok or haus? Which town, and with which budget or pay? With dat, I go find di right listing for you.' : 'Good question — tell me: are you looking for a job or a house? In which town, and with what budget or pay? With that, I will find the right listings for you.');
+      return res.json({ answer: askQ + '\n\n' + L.adviceTag, intent: 'clarify', lang, query: q, jobs: strip(kindOnly === 'house' ? [] : sampleJobs), houses: strip(kindOnly === 'job' ? [] : sampleHouses) });
+    }
     const jobs = matchJobs, houses = matchHouses;
     const total = jobs.length + houses.length;
     let answer;
