@@ -1,4 +1,4 @@
-## 2026-12-10 — "Find Work" is now "Find a Job" everywhere — NOT LIVE YET (push below)
+## 2026-12-10 — "Find Work" is now "Find a Job" everywhere — LIVE as commit `4ff8660c` (v=20261208as)
 
 Founder (voice): everywhere the site says "Find Work", put "Find a Job" — "Find Work" does not look or sound nice.
 
@@ -11,7 +11,7 @@ What changed (HomeWork237 only):
 - **Cache-buster bumped** `v=20261208ar` → `v=20261208as` (`app.js` changed, so phones must pick up this build).
 - Files changed: `public/index.html`, `public/app.js`, `public/manifest.json`, `public/manifest.webmanifest`, `server/index.js`, `test/e2e.js`, `PORT_STATUS.md`.
 
-**Live verification still needed after the Render redeploy:** (a) homepage serves `v=20261208as`; (b) no "Find Work" / "FIND WORK" in user-visible text (hero, buttons, title, meta) and "Find a Job" / "FIND A JOB" does appear; (c) `/health` ok. **Hard-refresh instruction for his phone:** close the tab completely and reopen https://homework237.onrender.com — the old build was cached under `v=20261208ar`.
+**Live verification (2026-12-10, after the Render redeploy of `4ff8660c`):** homepage serves `v=20261208as`; homepage contains 0 occurrences of "find work" (any case) and 12 of "find a job"; `<title>` is `HomeWork237 — Find a Job. Find a Home.`; meta/og/twitter descriptions read "Find a job. Find a home. Without being cheated."; live `app.js` has 0 "FIND WORK", 4 "FIND A JOB", 4 "TROUVER UN EMPLOI", 4 "FIND JOB" (Pidgin) and 0 "trouver un travail"; live `manifest.json` name/description read "Find a Job"; `/health` ok (`llmConfigured: true`, `emailConfigured: false`). **Hard-refresh instruction for his phone:** close the tab completely and reopen https://homework237.onrender.com — the old build was cached under `v=20261208ar`.
 
 ## 2026-12-10 — Sign-up is minimal + real email checks + forgot-password 6-digit code — LIVE as commit `9355993a` (v=20261208ar)
 
