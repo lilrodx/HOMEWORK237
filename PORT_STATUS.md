@@ -1,4 +1,4 @@
-## 2026-12-10 — Username login: sign in with a username, no email needed — LIVE as commit `PENDING`
+## 2026-12-10 — Username login: sign in with a username, no email needed — LIVE as commit `e785c6b6`
 The founder: "Also add an option where you can enter your account with your username so you don't need to put your email every time or your phone number every time. You can just enter your username and you will enter your account."
 
 What changed (HomeWork237 only):
