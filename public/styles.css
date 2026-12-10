@@ -984,7 +984,9 @@ html[data-theme="dark"] .profile-banner-default {
   /* Scale from the icon's own centre (SVG default origin is the
      viewport corner, which made the zoom drift off-centre). */
   transform-origin: center; transform-box: fill-box;
-  transition: transform 0.25s ease;
+  /* Quick 0.12s scale: the icon must snap to its zoomed size the
+     moment the tab switches, not lag 0.25s behind the bubble. */
+  transition: transform 0.12s ease-out;
 }
 .tab-btn:hover { color: var(--text); opacity: 1; }
 /* Hover: the icon lifts a little, so the tab feels interactive
@@ -1008,7 +1010,7 @@ html[data-theme="dark"] .profile-banner-default {
    dark mode when active (var(--text) via .tab-btn.active). The zoom
    is a pure centred scale, so the icon stays exactly in the middle
    of the bubble; the rise-into-the-bubble lift lives in
-   .tab-btn.is-zooming (the 380ms pop on landing, see app.js). */
+   .tab-btn.is-zooming (the 140ms pop on landing, see app.js). */
 .tab-btn.active svg, .tab-btn.drag-over svg { transform: scale(1.35); }
 .tab-btn.is-zooming svg { transform: translateY(-3px) scale(1.35); }
 /* No press-shrink on tab buttons: the old scale(0.96) on
@@ -1020,8 +1022,10 @@ html[data-theme="dark"] .profile-banner-default {
 /* Floating glass bubble: a frosted pill that hovers around the active
    tab's icon — the Muse app / iPhone floating tab indicator. It sits
    behind the tab buttons (z-index 0, pointer-events none, so taps
-   still land on the buttons) and glides to the tapped tab on a 0.28s
-   transition; while you drag it along the bar the transition is off
+   still land on the buttons) and glides to the tapped tab on a quick
+   0.16s ease-out — fast enough that the switch feels instant, with
+   no spring overshoot wobble; while you drag it along the bar the
+   transition is off
    and it follows your finger instead. Same frosted glass as the bars
    (strong glass tint + blur), so it reads as a brighter pill of glass
    on the glass bar, in light and dark mode. The icon inside stays a
@@ -1030,7 +1034,10 @@ html[data-theme="dark"] .profile-banner-default {
    Magnifying-glass effect: when you tap a tab the bubble pops out —
    it zooms up to 1.22× around the icon (and the icon itself rises up
    into the bubble and zooms to 1.35×, see .tab-btn.is-zooming), then
-   settles back to its resting size after a moment. While you drag it,
+   settles back to its resting size after a quick 140ms — a flash,
+   not a wait: the tab itself switches the instant you tap, the pop
+   just plays on top in parallel and never holds the switch back.
+   While you drag it,
    it stays zoomed to 1.14× so it keeps that magnified-lens look as
    it glides between tabs, and pops again when it lands.
    CENTRING (2026-12-10 fix): the bubble is centred on the ICON, not
@@ -1053,9 +1060,11 @@ html[data-theme="dark"] .profile-banner-default {
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   box-shadow: var(--glass-shadow);
-  /* Spring glide to the tapped tab (slight overshoot, Muse-like);
-     left/top are set by JS, transform by the zoom/drag classes. */
-  transition: left 0.32s cubic-bezier(0.22, 1.4, 0.36, 1), top 0.32s cubic-bezier(0.22, 1.4, 0.36, 1), width 0.28s ease, transform 0.28s ease;
+  /* Quick glide to the tapped tab (plain ease-out, no spring
+     overshoot — the old 0.32s spring made the bubble wobble back
+     slowly and the switch felt delayed); left/top are set by JS,
+     transform by the zoom/drag classes. */
+  transition: left 0.16s ease-out, top 0.16s ease-out, width 0.14s ease, transform 0.14s ease;
 }
 .tab-bubble.is-dragging { transition: none; transform: translate(-50%, -50%) scale(1.14); }
 .tab-bubble.is-zoom { transform: translate(-50%, -50%) scale(1.22); }
@@ -1076,8 +1085,8 @@ html[data-theme="dark"] .profile-banner-default {
    out around the tapped icon button — bell, eye, search-clear, ASK
    AI, voice-mic, theme/nav toggles, thread send — and magnifies the
    icon inside it like a zoom lens, the same effect as the tab bar
-   bubble. It settles back after 380ms (see showZoomBubble in
-   app.js). Icons stay colourless outline shapes, black in light
+   bubble. It settles back after a quick 140ms (see showZoomBubble in
+   app.js) — a flash, never a wait. Icons stay colourless outline shapes, black in light
    mode / white in dark mode. */
 .zoom-bubble {
   position: fixed; z-index: 9999; pointer-events: none;
@@ -1090,7 +1099,7 @@ html[data-theme="dark"] .profile-banner-default {
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   box-shadow: var(--glass-shadow);
-  transition: opacity 0.2s ease, transform 0.25s ease;
+  transition: opacity 0.12s ease, transform 0.14s ease;
 }
 .zoom-bubble.is-zoom { opacity: 1; transform: translate(-50%, -50%) scale(1.22); }
 /* The icon inside the bubble zooms with it, like a lens over it. */
@@ -1098,7 +1107,7 @@ html[data-theme="dark"] .profile-banner-default {
 .search-clear.is-zooming svg, .ask-ai-btn.is-zooming svg, #voiceBtn.is-zooming svg,
 .thread-send.is-zooming svg { transform: scale(1.35); }
 .icon-btn svg, .bell-btn svg, .pw-eye svg, .search-clear svg,
-.ask-ai-btn svg, #voiceBtn svg, .thread-send svg { transition: transform 0.25s ease; }
+.ask-ai-btn svg, #voiceBtn svg, .thread-send svg { transition: transform 0.12s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .zoom-bubble { transition: none; }
   .zoom-bubble.is-zoom { transform: translate(-50%, -50%) scale(1); }
@@ -1228,12 +1237,15 @@ html[data-theme="dark"] .profile-banner-default {
   box-shadow: 0 0 0 3px var(--accent-soft), var(--glass-shadow);
 }
 
-/* Sliding between tabs: the new panel glides in from the side you
-   came from, instead of a hard jump (see showTab in app.js). */
-@keyframes tabSlideRight { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
-@keyframes tabSlideLeft { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
-.tab-slide-right { animation: tabSlideRight 0.28s ease; }
-.tab-slide-left { animation: tabSlideLeft 0.28s ease; }
+/* Sliding between tabs: the new panel flicks in from the side you
+   came from, instead of a hard jump (see showTab in app.js). Kept
+   deliberately quick (0.15s, 12px) so the content is readable the
+   instant you tap — the old 0.28s slide with a fade from invisible
+   is what made the switch feel delayed. */
+@keyframes tabSlideRight { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@keyframes tabSlideLeft { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+.tab-slide-right { animation: tabSlideRight 0.15s ease-out; }
+.tab-slide-left { animation: tabSlideLeft 0.15s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .tab-slide-right, .tab-slide-left { animation: none; }
 }

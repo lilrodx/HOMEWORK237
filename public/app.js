@@ -1761,9 +1761,14 @@ function showView(name) {
 }
 
 /** Switch the dashboard tab: home | search | profile | messages | menu.
-    The new panel glides in from the side you came from (right when
-    moving forward through the tabs, left when going back) — a fluent
-    slide, not a hard jump. */
+    The switch itself is INSTANT — the new panel is shown and the tab
+    marked active synchronously, before any data loads (the per-tab
+    loaders render from cached state at once and refresh from the
+    server after, so a slow fetch can never hold the switch back).
+    The new panel then flicks in with a quick 0.15s slide (see
+    .tab-slide-left/right in styles.css) and the glass bubble glides
+    to the tab on a quick 0.16s ease-out; the magnifying zoom pop
+    (140ms) plays on top in parallel and never blocks anything. */
 const TAB_ORDER = ['home', 'search', 'profile', 'messages', 'menu'];
 function showTab(tab) {
   const prev = state.currentTab;
@@ -1805,11 +1810,15 @@ function showTab(tab) {
    you drag it along the bar, and on release showTab glides it the
    rest of the way to the tab you landed on. Magnifying-glass effect:
    when the bubble lands on a tab it pops out — zoomed up around the
-   icon — then settles back to resting size after 380ms; while you
-   drag it stays zoomed (see .is-dragging in CSS), so it keeps the
-   magnified-lens look as it glides between tabs. Skips quietly when
-   the dashboard is hidden (buttons measure 0 wide on the landing
-   page) — the bubble is re-placed when the dashboard opens. */
+   icon — then settles back to resting size after a quick 140ms; while
+   you drag it stays zoomed (see .is-dragging in CSS), so it keeps the
+   magnified-lens look as it glides between tabs. The pop is pure
+   decoration on top of the switch: showTab swaps the panel and marks
+   the tab active first, so the zoom never makes the switch wait —
+   the old 380ms settle is what made taps feel delayed, like the zoom
+   was slowly coming back. Skips quietly when the dashboard is hidden
+   (buttons measure 0 wide on the landing page) — the bubble is
+   re-placed when the dashboard opens. */
 let tabBubbleZoomTimer = null;
 function positionTabBubble(tab) {
   const bubble = document.getElementById('tabBubble');
@@ -1834,14 +1843,15 @@ function positionTabBubble(tab) {
   }
   // Zoom pop on landing: the bubble pops out and the icon rises up
   // into it (is-zooming: translateY(-3px) scale(1.35)), then both
-  // settle back exactly centred after 380ms.
+  // settle back exactly centred after a quick 140ms — the pop runs
+  // in parallel with the switch and never holds it back.
   bubble.classList.add('is-zoom');
   btn.classList.add('is-zooming');
   if (tabBubbleZoomTimer) clearTimeout(tabBubbleZoomTimer);
   tabBubbleZoomTimer = setTimeout(() => {
     bubble.classList.remove('is-zoom');
     document.querySelectorAll('.tab-btn.is-zooming').forEach(x => x.classList.remove('is-zooming'));
-  }, 380);
+  }, 140);
 }
 function dragTabBubble(clientX) {
   const bubble = document.getElementById('tabBubble');
@@ -1861,7 +1871,7 @@ function dragTabBubble(clientX) {
    toggles, the thread send button… Tapping one pops a frosted glass
    bubble out around it and magnifies the icon inside, like a zoom
    lens (the same effect as the tab bar bubble), then it settles
-   after 380ms. Icons stay colourless outline shapes. */
+   after a quick 140ms. Icons stay colourless outline shapes. */
 const ZOOM_SELECTOR = '.icon-btn, .bell-btn, .pw-eye, .search-clear, .ask-ai-btn, #voiceBtn, .thread-send';
 let zoomBubbleTimer = null;
 function showZoomBubble(el) {
@@ -1879,7 +1889,7 @@ function showZoomBubble(el) {
   zoomBubbleTimer = setTimeout(() => {
     bubble.classList.remove('is-zoom');
     document.querySelectorAll('.is-zooming').forEach(x => x.classList.remove('is-zooming'));
-  }, 380);
+  }, 140);
 }
 document.addEventListener('pointerdown', (ev) => {
   const el = ev.target.closest ? ev.target.closest(ZOOM_SELECTOR) : null;

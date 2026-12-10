@@ -1,3 +1,18 @@
+## 2026-12-10 — Instant tab switching, no more delay — LIVE
+
+The founder: "and also there's a little bit delay when you're switching from those action tabs and those icons down like it should just be smooth because i'm seeing it zooming coming back like there's a delay it should just swipe immediately when i open the other part"
+
+What the delay was: the switch itself was already synchronous, but everything around it was slow — the glass bubble glided on a 0.32s spring with overshoot (so it wobbled back slowly), the magnifying zoom pop took 380ms to settle back, the new panel slid/faded in over 0.28s, and the tab icon scaled over 0.25s. Together it read as the zoom "coming back" slowly after every tap.
+
+What changed (HomeWork237 only):
+- **Switch is instant:** `showTab` swaps the panel and marks the tab active synchronously, before any data loads; the per-tab loaders render from cached state at once and refresh from the server after, so a slow fetch can never hold the switch back.
+- **Zoom pop kept, shortened, parallel:** the 1.22x bubble / 1.35x icon pop still happens on tap and on drag-landing, but settles after a quick 140ms (was 380ms) and never blocks the switch — it plays on top while the new tab is already showing. Same for the magnifying zoom bubble on every icon button (bell, eye, ASK AI, mic, send…).
+- **Bubble glide quickened:** 0.32s spring with overshoot → 0.16s plain ease-out, no wobble; it still glides smoothly to the tapped tab and still follows the finger 1:1 while dragging (transitions off while dragging, `requestAnimationFrame`, 3px dead zone — untouched).
+- **Panel flick, not slide:** the tab slide is now 0.15s over 12px (was 0.28s over 24px with a fade from invisible), so the content is readable the instant you tap.
+- **Icon snaps:** tab-icon scale transition 0.25s → 0.12s, same for the icon-button icons.
+- Unchanged: bubble centred on the icon (not the button), no dot under the icon, 1:1 drag, glassy colourless outline icons, swipe between tabs, drag-to-switch on release.
+- Cache-buster `v=20261208ag` → `v=20261208ai`. Tests: +1 new check (instant tab switching, old slow timings gone); **317 passed, 0 failed**. Files changed: `public/index.html`, `public/app.js`, `public/styles.css`, `test/e2e.js`, `PORT_STATUS.md`.
+
 ## 2026-12-10 — Messages tab redesigned WhatsApp-style — LIVE
 
 The founder, on a voice call: "Can you see can we redesign the messaging tab to look like an actual messaging app maybe like WhatsApp where you see the user's profile even yes like you see you know WhatsApp is right you see the profile and you see the last message inside and you see the status whether somebody just sent you a message you see the count of the messages beside just just take WhatsApp and do something a little bit similar even the writings everything you should just be messages then under you have applications then under you have your text i don't know if you get the points like it should be like whatsapp it should not be because everything there is just it's just somehow even the text there are some texts are not supposed to be there it should just be messages then under you have the application then you have messages that are popping up i should not see any other writing"
