@@ -1,4 +1,4 @@
-## 2026-12-10 — Sign-up is minimal + real email checks + forgot-password 6-digit code — LIVE as commit `PENDING` (v=20261208ar)
+## 2026-12-10 — Sign-up is minimal + real email checks + forgot-password 6-digit code — LIVE as commit `9355993a` (v=20261208ar)
 
 CORRECTED SCOPE (founder, 2026-12-10 evening — this supersedes the two earlier steers in this same session): NO verification code at sign-up or log-in. Sign-up stays simple: Name, Email, Password, Confirm Password, Role. Log-in stays: Username or Email + Password. The 6-digit code is built ONLY for FORGOT PASSWORD. The earlier in-app email-verification design (email_verified column, email_verification_codes table, verify-email / resend-verification / verification-status endpoints, code box in the profile-completion nudge) was written in this session but NEVER pushed — it has been removed again in this same change, so it never reached live.
 
