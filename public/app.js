@@ -642,7 +642,7 @@ Object.assign(I18N.en, {
   verification: 'Verification: ', idVerified: 'ID card verified',
   notVerified: 'account not yet verified — check ratings and meet in person before paying anything.',
   noRatings: 'No ratings yet.',
-  reviewsSuffix: 'from {n} review(s)', ratingsCount: '({n} ratings)', profileLoadFail: 'Profile could not be loaded.',
+  profileLoadFail: 'Profile could not be loaded.',
   checkProfile: 'CHECK {NAME}’S PROFILE & RATINGS',
   managePost: 'MANAGE YOUR POST', editBtn: 'EDIT', deleteBtn: 'DELETE',
   yourPost: 'YOUR POST', appsReceived: '{n} application(s) received', noAppsYet: 'No applications yet',
@@ -1050,7 +1050,7 @@ Object.assign(I18N.fr, {
   verification: 'Vérification : ', idVerified: 'Carte d’identité vérifiée',
   notVerified: 'compte pas encore vérifié — vérifiez les avis et rencontrez la personne avant de payer quoi que ce soit.',
   noRatings: 'Aucun avis pour l’instant.',
-  reviewsSuffix: 'sur la base de {n} avis', ratingsCount: '({n} notes)', profileLoadFail: 'Impossible de charger le profil.',
+  profileLoadFail: 'Impossible de charger le profil.',
   checkProfile: 'VOIR LE PROFIL ET LES AVIS DE {NAME}',
   managePost: 'GÉRER VOTRE ANNONCE', editBtn: 'MODIFIER', deleteBtn: 'SUPPRIMER',
   yourPost: 'VOTRE ANNONCE', appsReceived: '{n} candidature(s) reçue(s)', noAppsYet: 'Aucune candidature pour l’instant',
@@ -1479,7 +1479,7 @@ Object.assign(I18N.pidgin, {
   verification: 'Verification: ', idVerified: 'ID card don verify',
   notVerified: 'account never verify yet — check rating dem and meet for person before you pay anything.',
   noRatings: 'No rating yet.',
-  reviewsSuffix: 'from {n} review(s)', ratingsCount: '({n} rating dem)', profileLoadFail: 'E no fit load profile.',
+  profileLoadFail: 'E no fit load profile.',
   checkProfile: 'CHECK {NAME} PROFILE & RATING DEM',
   managePost: 'MANAGE YOUR POST', editBtn: 'EDIT', deleteBtn: 'DELETE',
   yourPost: 'YOUR POST', appsReceived: '{n} application(s) don come', noAppsYet: 'No application yet',
@@ -3282,7 +3282,7 @@ function openApplication(a, kind) {
     info.className = 'dim';
     info.innerHTML = esc(a.seeker_city || '') +
       (a.seeker_has_id_card ? ' · <span class="id-badge">' + esc(t('verifiedId')) + '</span>' : '') +
-      (avg ? ' · ' + starsHtml(avg) + ' ' + avg.toFixed(1) + ' / 5' : '');
+      (avg ? ' · ' + starsHtml(avg) : '');
     body.appendChild(info);
     if (a.seeker_bio) {
       const bio = document.createElement('p');
@@ -3441,7 +3441,7 @@ function profileHeaderHtml(p, opts) {
     '<div class="profile-stats">' +
       '<span><strong>' + esc(posts) + '</strong> ' + esc(t('posts')) + '</span>' +
       (apps !== null ? '<span><strong>' + esc(apps) + '</strong> ' + esc(t('applications')) + '</span>' : '') +
-      '<span>' + (avg ? starsHtml(avg) + ' <strong>' + avg.toFixed(1) + '</strong>' : '<strong>—</strong>') + ' ' + esc(t('rating')) + '</span>' +
+      '<span>' + (avg ? starsHtml(avg) : '<strong>—</strong>') + ' ' + esc(t('rating')) + '</span>' +
       '<span><strong>' + esc(reviews) + '</strong> ' + esc(t('reviews')) + '</span>' +
     '</div>' +
     (o.showContact ? '<p>✉️ ' + esc(p.email || '') + (p.phone ? '<br>📞 ' + esc(p.phone) : '') + '</p>' : '') +
@@ -3470,9 +3470,11 @@ function profileGridHtml(listings) {
 
 /** Star ratings, out of 5.
     starsHtml(avg) renders the average as filled / half / empty stars:
-    4.2 -> ★★★★☆, 4.5 -> four full stars and one half-gold star.
-    avgStarsHtml(avg, count) is the full average line: stars + "4.2 / 5 (10 ratings)".
-    mean of every star rating the profile ever received, to one decimal. */
+    4.2 -> ★★★★☆, 4.5 -> four full stars and one half-gold star. The
+    display is stars ONLY, in gold — no numbers, no "4.2 / 5", no count
+    of ratings. Everybody understands stars. The average itself is the
+    mean of every star rating the profile ever received, to one decimal,
+    computed behind the scenes (server rounds rating_avg to 1 decimal). */
 function starsHtml(value) {
   const v = Math.max(0, Math.min(5, Number(value) || 0));
   const rounded = Math.round(v * 2) / 2;
@@ -3482,11 +3484,10 @@ function starsHtml(value) {
     else if (rounded >= i - 0.5) out += '<span class="star-half" aria-hidden="true">★</span>';
     else out += '<span class="star-empty">☆</span>';
   }
-  return '<span class="rating-stars" role="img" aria-label="' + esc(v.toFixed(1)) + ' / 5">' + out + '</span>';
+  return '<span class="rating-stars" role="img" aria-label="' + esc(t('rating')) + '">' + out + '</span>';
 }
 function avgStarsHtml(avg, count) {
-  const a = Number(avg);
-  return starsHtml(a) + ' ' + a.toFixed(1) + ' / 5 ' + esc(t('ratingsCount', { n: Number(count) || 0 }));
+  return starsHtml(Number(avg));
 }
 
 /** Tap-to-rate star picker: 5 star buttons + a hidden input named
