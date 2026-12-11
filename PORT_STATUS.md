@@ -1,4 +1,4 @@
-## 2026-12-11 — Action bar tabs clickable on web again, no drag needed (v=20261208at)
+## 2026-12-11 — Action bar tabs clickable on web again, no drag needed — LIVE as commit `0521c510` (v=20261208at)
 
 Founder: "for homework 237 action bar the tabs are not clickable on the web — I have to drag the bubble first and thats not good"
 
@@ -11,6 +11,8 @@ What changed (HomeWork237 only, `public/app.js`):
 - Cache-buster bumped `v=20261208as` → `v=20261208at`.
 - Tests: +1 regression check (capture only on drag, plain click switches, drag release still switches); **470 passed, 0 failed** (was 469). Handler logic also exercised in a DOM-stub harness: plain click switches + trailing click swallowed + no capture; drag shows drag-over preview without switching, release switches; right-click and drag-to-nowhere switch nothing. (Headless Chrome is policy-blocked on this machine, so no real-browser click test was possible here — a real web click is the final check.)
 - Files changed: `public/app.js`, `public/index.html`, `test/e2e.js`, `PORT_STATUS.md`.
+
+**Live verification (2026-12-11, after the Render redeploy of `0521c510`):** homepage serves `v=20261208at`; live `app.js` contains the plain-click switch (`Plain click/tap, no drag`); `/health` ok (`llmConfigured: true`, `emailConfigured: false`).
 
 **Hard-refresh instruction for his phone/computer:** close the tab completely and reopen https://homework237.onrender.com — the old build was cached under `v=20261208as`.
 
