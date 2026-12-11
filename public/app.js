@@ -5182,9 +5182,16 @@ function init() {
     // events never queues up layout work behind the finger. The
     // bubble and the icon under it have no transitions while dragging
     // (see .tabbar.is-dragging in CSS), so nothing lags behind.
-    // setPointerCapture keeps the moves flowing even when the finger
-    // slides off the bar, and the dead zone is 3px (not 8px) so the
-    // bubble starts moving the moment the hand does.
+    // The dead zone is 3px (not 8px) so the bubble starts moving the
+    // moment the hand does. Pointer capture is taken ONLY once that
+    // dead zone is crossed and a real drag has begun — it keeps the
+    // moves flowing even when the finger slides off the bar.
+    // Capturing on pointerdown (the old code) retargeted the whole
+    // press to the bar itself, so the click that followed a plain
+    // mouse click landed on .tabbar instead of the .tab-btn and the
+    // tabs looked dead on web: you had to drag the bubble to switch
+    // (founder report 2026-12-11). A plain click/tap must switch at
+    // once, with no drag needed.
     const applyTabDrag = () => {
       if (!tabDrag) return;
       tabDrag.raf = 0;
@@ -5205,19 +5212,27 @@ function init() {
       $$('.tab-btn').forEach(b => b.classList.toggle('drag-over', b === btn));
     };
     tabbar.addEventListener('pointerdown', (ev) => {
+      // Right/middle mouse buttons never start a tab press or drag.
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      // No setPointerCapture here — see the note above: capturing on
+      // pointerdown swallows the plain click on web.
       tabDrag = { x: ev.clientX, moved: false, over: null, raf: 0, pendingX: null, pendingY: null };
-      try { tabbar.setPointerCapture(ev.pointerId); } catch (e) {}
     });
     tabbar.addEventListener('pointermove', (ev) => {
       if (!tabDrag) return;
-      if (Math.abs(ev.clientX - tabDrag.x) > 3) tabDrag.moved = true;
+      if (!tabDrag.moved && Math.abs(ev.clientX - tabDrag.x) > 3) {
+        tabDrag.moved = true;
+        // A real drag has begun: NOW capture, so moves keep flowing
+        // even if the finger/mouse slides off the bar.
+        try { tabbar.setPointerCapture(ev.pointerId); } catch (e) {}
+      }
       if (!tabDrag.moved) return;
       tabbar.classList.add('is-dragging');
       tabDrag.pendingX = ev.clientX;
       tabDrag.pendingY = ev.clientY;
       if (!tabDrag.raf) tabDrag.raf = requestAnimationFrame(applyTabDrag);
     });
-    const endTabDrag = () => {
+    const endTabDrag = (ev) => {
       if (!tabDrag) return;
       if (tabDrag.raf) cancelAnimationFrame(tabDrag.raf);
       const d = tabDrag;
@@ -5225,9 +5240,25 @@ function init() {
       tabbar.classList.remove('is-dragging');
       $$('.tab-btn').forEach(b => b.classList.remove('drag-over'));
       if (d.moved && d.over) {
+        // Drag release on a hovered tab: switch to it (as before).
         suppressTabClick = true;
         setTimeout(() => { suppressTabClick = false; }, 80);
         showTab(d.over.dataset.tab);
+      } else if (!d.moved) {
+        // Plain click/tap, no drag: switch to the tab under the
+        // pointer right away. The click event that follows is
+        // swallowed (suppressTabClick) so the tab switches once,
+        // not twice. Keyboard activation never comes through here —
+        // it still uses the buttons' own click handler above.
+        const btn = (ev && ev.target && ev.target.closest && ev.target.closest('.tab-btn'))
+          || (ev ? tabAtPoint(ev.clientX) : null);
+        if (btn) {
+          suppressTabClick = true;
+          setTimeout(() => { suppressTabClick = false; }, 80);
+          showTab(btn.dataset.tab);
+        } else {
+          positionTabBubble(state.currentTab);
+        }
       } else {
         // A drag that went nowhere: glide the bubble back to the
         // tab we are actually on.

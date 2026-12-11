@@ -1,3 +1,19 @@
+## 2026-12-11 — Action bar tabs clickable on web again, no drag needed (v=20261208at)
+
+Founder: "for homework 237 action bar the tabs are not clickable on the web — I have to drag the bubble first and thats not good"
+
+Root cause: the tab-bar drag handler called `tabbar.setPointerCapture(ev.pointerId)` on every `pointerdown`. Pointer capture retargets the rest of the press to the bar itself, so the click after a plain mouse click landed on `.tabbar` instead of the `.tab-btn` and never switched tabs — only dragging the bubble (which switches on release in `endTabDrag`) worked.
+
+What changed (HomeWork237 only, `public/app.js`):
+- Pointer capture is now taken only once a real drag crosses the existing 3px dead zone, so drags still keep flowing off the bar, but a plain press is never retargeted.
+- A plain click/tap (pointerup with no movement) switches to the tab under the pointer immediately in `endTabDrag`; the trailing click event is swallowed so it switches once, not twice. Keyboard activation still uses the buttons' own click handler.
+- Dragging is unchanged: bubble magnets onto the hovered tab with the zoom preview, switch only on release, drag-to-nowhere glides back. Right/middle mouse buttons no longer start a tab press.
+- Cache-buster bumped `v=20261208as` → `v=20261208at`.
+- Tests: +1 regression check (capture only on drag, plain click switches, drag release still switches); **470 passed, 0 failed** (was 469). Handler logic also exercised in a DOM-stub harness: plain click switches + trailing click swallowed + no capture; drag shows drag-over preview without switching, release switches; right-click and drag-to-nowhere switch nothing. (Headless Chrome is policy-blocked on this machine, so no real-browser click test was possible here — a real web click is the final check.)
+- Files changed: `public/app.js`, `public/index.html`, `test/e2e.js`, `PORT_STATUS.md`.
+
+**Hard-refresh instruction for his phone/computer:** close the tab completely and reopen https://homework237.onrender.com — the old build was cached under `v=20261208as`.
+
 ## 2026-12-10 — "Find Work" is now "Find a Job" everywhere — LIVE as commit `4ff8660c` (v=20261208as)
 
 Founder (voice): everywhere the site says "Find Work", put "Find a Job" — "Find Work" does not look or sound nice.
