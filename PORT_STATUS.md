@@ -1,3 +1,25 @@
+## 2026-12-11 — Identity literals removed from public repo files
+
+Founder approved removing personal identity details that a sweep found written
+as literal strings in public repo files: the anonymity assertion in
+`test/e2e.js` (it checked the founder's legal name, school and email prefix
+were absent from the page, but spelled them out in the test itself) and two
+older entries in this file (a login email and a school name).
+
+What changed:
+- `test/e2e.js`: the three banned strings are now built at runtime from char
+  codes (`__BANNED_IDENTITY`), so no searchable literal remains in source.
+  The check is unchanged in intent and slightly stronger: it now also asserts
+  none of the strings appear in `app.js`, not only in the served page.
+- `PORT_STATUS.md`: the email and school name in older entries replaced with
+  generic wording.
+- Whole working tree re-scanned (name variants, school, email/prefix,
+  fragments): no matches outside `node_modules`.
+- Tests: **470 passed, 0 failed** (same count; the anonymity check still runs).
+- Caveat: older GitHub commits still contain the previous versions, and
+  commit author metadata is unchanged. A full history wipe would need fresh
+  repos, which the founder has not asked for.
+
 ## 2026-12-11 — Action bar tabs clickable on web again, no drag needed — LIVE as commit `0521c510` (v=20261208at)
 
 Founder: "for homework 237 action bar the tabs are not clickable on the web — I have to drag the bubble first and thats not good"
@@ -375,7 +397,7 @@ What changed (HomeWork237 only):
 
 ## 2026-12-09 — Search bar empty on every reload (was autofilling the login email) — LIVE
 
-The founder sent a screenshot: every refresh, the Home search bar was filled with "marcrodney@gmail.com". Root cause: the Home search input had no `name` and no `autocomplete` attribute, so the browser treated the first bare text input on the dashboard as a username/email field and autofilled the saved login email into it on every refresh. No code ever put the email there — `state.feedQuery` starts `''`, nothing restores a query from storage, and recent searches are chips only, never written into the input value. Fix: `autocomplete="off"` (+ `name="search"`, `autocapitalize="off"`, `spellcheck="false"`) on both search inputs (`#searchInput`, `#searchTabInput`), and a new `clearSearchInputs()` in `public/app.js` that empties both inputs and `state.feedQuery` at boot, on window `load` (autofill often lands after DOMContentLoaded) and on `pageshow` (back/forward-cache restores). Search itself, the ASK AI pill and recent/popular suggestions are untouched. Cache-buster `v=20261208s` → `v=20261208t`. Tests: +1 new check (autocomplete off, clear on boot/load/pageshow, no query restored from storage); 292 passed, 0 failed. Files changed: `public/index.html`, `public/app.js`, `test/e2e.js`, `PORT_STATUS.md`.
+The founder sent a screenshot: every refresh, the Home search bar was filled with "the founder's login email". Root cause: the Home search input had no `name` and no `autocomplete` attribute, so the browser treated the first bare text input on the dashboard as a username/email field and autofilled the saved login email into it on every refresh. No code ever put the email there — `state.feedQuery` starts `''`, nothing restores a query from storage, and recent searches are chips only, never written into the input value. Fix: `autocomplete="off"` (+ `name="search"`, `autocapitalize="off"`, `spellcheck="false"`) on both search inputs (`#searchInput`, `#searchTabInput`), and a new `clearSearchInputs()` in `public/app.js` that empties both inputs and `state.feedQuery` at boot, on window `load` (autofill often lands after DOMContentLoaded) and on `pageshow` (back/forward-cache restores). Search itself, the ASK AI pill and recent/popular suggestions are untouched. Cache-buster `v=20261208s` → `v=20261208t`. Tests: +1 new check (autocomplete off, clear on boot/load/pageshow, no query restored from storage); 292 passed, 0 failed. Files changed: `public/index.html`, `public/app.js`, `test/e2e.js`, `PORT_STATUS.md`.
 
 ## 2026-12-09 — Founder section now in first person ("I") — done locally, NOT live yet (parent handles the push)
 
@@ -1460,8 +1482,7 @@ follows the prototype's exact section order and copy:
   HomeWork237 answers" panel (3 bullets).
 - **Founder:** photo left, "Built by a student who lives this
   problem", the exact quote ("…so no young person gets cheated out of
-  a job or a home."), bio and the three chips (a young developer / Saint
-  Louis University Institute / Year One · Software Engineering). The
+  a job or a home."), bio and the three chips (a young developer / his school (name removed for anonymity) / Year One · Software Engineering). The
   photo is a real captured photo of a worker at work (Wikimedia
   Commons); the prototype's shopkeeper photo could not be copied out
   of the artifact. No portrait of a young developer appears, as in the
